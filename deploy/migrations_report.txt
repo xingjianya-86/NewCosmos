@@ -1,4 +1,2 @@
-﻿检查时间: 2026-11-19 15:54:57
+﻿检查时间: 2026-11-29 07:52:38
 [PENDING] 20261103_destitute_cancel_filing_categories.sql
-[PENDING] 20261104_archive_photo_name_backfill.sql
-[PENDING] 20261111_template_survey_date_bindings.sql
