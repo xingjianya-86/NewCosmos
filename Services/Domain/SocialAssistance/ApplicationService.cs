@@ -631,6 +631,12 @@ public class ApplicationService : BaseService, IApplicationService
             // 导入库 first_receive_month；edge/rigid 库无纳入时间则取建档时刻），
             // 不用 NOW() —— 否则存量导入户会被月报"新增救助"口径计成当期新增。
             // COALESCE 保持只写一次语义（与 ApproveAsync/CompleteArchiveAsync 一致）。
+            //
+            // ⚠️ 保持集必须含 Stopped / Refused：原实现只认 Approved/Completed，其余一律推进成
+            // Approved —— **已停保的半成品**（导入建档 + data_completed_at 为空 + 已 Stopped）
+            // 一旦触发补全收尾，会被改回 Approved，等于把停保档案复活成在保
+            // （在保口径污染，且违反「停旧建新旧档必须保持 Stopped」）。
+            // 只推进 Draft/Submitted 这类未定态；终态一律保持。
             var sql = $@"UPDATE nc_biz_applications SET
                 data_completed_at = NOW(),
                 status = CASE WHEN status = ANY($3) THEN status ELSE $4 END,
@@ -639,7 +645,13 @@ public class ApplicationService : BaseService, IApplicationService
                 updated_at = NOW()
                 WHERE id = $1 AND deleted_at IS NULL";
             var result = await _db.ExecuteNonQueryAsync(sql, ct, id, WorkflowSteps.ARCHIVED,
-                new List<string> { ApplicationStatusCodes.APPROVED, ApplicationStatusCodes.COMPLETED },
+                new List<string>
+                {
+                    ApplicationStatusCodes.APPROVED,
+                    ApplicationStatusCodes.COMPLETED,
+                    ApplicationStatusCodes.STOPPED,
+                    ApplicationStatusCodes.REFUSED
+                },
                 ApplicationStatusCodes.APPROVED);
             if (result.IsFailure)
                 return Result.Failure(result.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
