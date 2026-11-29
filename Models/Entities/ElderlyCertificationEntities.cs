@@ -97,6 +97,9 @@ public class ElderlyCertTask
 
     public string CertStatusName => ElderlyCertificationConstants.GetCertStatusName(CertStatus);
     public string VerifyMethodName => ElderlyCertificationConstants.GetVerifyMethodName(VerifyMethod);
+
+    /// <summary>类别中文名（快照只存类别码；与报表/明细表同用 GetCategoryName 口径）。</summary>
+    public string CategoryName => ElderlyBenefitConstants.GetCategoryName(Category);
     public string EvidenceStatusName => ElderlyCertificationConstants.GetEvidenceStatusName(EvidenceStatus);
     public string StopDecisionName => ElderlyCertificationConstants.GetStopDecisionName(StopDecision);
     public string EvidenceDisplay => ExpectedEvidenceCount > 0

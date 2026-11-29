@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
+             xmlns:results="clr-namespace:NewCosmos.Models.Results"
+             x:Class="NewCosmos.Pages.ElderlyBenefits.ElderlyCertificationImportPage"
+             x:DataType="ElderlyCertificationImportViewModel"
+             Title="年度认证批量导入"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource Background}">
+
+    <ContentPage.Resources>
+        <DataTemplate x:Key="IssueRow" x:DataType="results:ElderlyCertImportRowPreview">
+            <Border Style="{StaticResource CardBorder}" Padding="10" Margin="0,0,0,6">
+                <VerticalStackLayout Spacing="2">
+                    <HorizontalStackLayout Spacing="8">
+                        <Label Text="{Binding RowNo, StringFormat='第{0}行'}" FontSize="14" FontAttributes="Bold"
+                               TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                        <Label Text="{Binding Name}" FontSize="14" TextColor="{StaticResource TextPrimary}"
+                               VerticalOptions="Center"/>
+                        <Label Text="{Binding MatchStatusName}" FontSize="13"
+                               TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
+                    </HorizontalStackLayout>
+                    <Label Text="{Binding IdCard}" FontSize="13" TextColor="{StaticResource TextSecondary}"/>
+                    <Label Text="{Binding EvidenceStatusName, StringFormat='凭证: {0}'}" FontSize="13"
+                           TextColor="{StaticResource TextSecondary}"/>
+                    <Label Text="{Binding ErrorMessage}" FontSize="13" TextColor="{StaticResource Error}"
+                           LineBreakMode="WordWrap"/>
+                </VerticalStackLayout>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <components:PageHeaderView Grid.Row="0"
+                                   Glyph="{OnPlatform WinUI='&#xE8B5;', Android='&#x1F4E5;'}"
+                                   Title="年度认证批量导入"
+                                   Subtitle="Excel 名单 + 图片 ZIP · 预览后应用"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回认证名单"/>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16" Spacing="12">
+
+                <!-- 批次 -->
+                <Border Style="{StaticResource CardBorder}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="认证批次" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                        <Picker ItemsSource="{Binding Campaigns}"
+                                ItemDisplayBinding="{Binding DisplayName, x:DataType=ent:ElderlyCertCampaign}"
+                                SelectedItem="{Binding SelectedCampaign}"
+                                Style="{StaticResource FormFieldPickerStyle}"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 文件选择 -->
+                <Border Style="{StaticResource CardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="文件选择" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                        <Label Text="Excel 不超过 20MB；ZIP 单包建议不超过 200MB" FontSize="13"
+                               TextColor="{StaticResource TextSecondary}"/>
+
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="选择 Excel" Style="{StaticResource ButtonOutline}"
+                                    Command="{Binding PickExcelCommand}" HeightRequest="40"/>
+                            <Label Grid.Column="1" Text="{Binding ExcelFileName}" FontSize="14"
+                                   TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="选择 ZIP" Style="{StaticResource ButtonOutline}"
+                                    Command="{Binding PickZipCommand}" HeightRequest="40"/>
+                            <Label Grid.Column="1" Text="{Binding ZipFileName}" FontSize="14"
+                                   TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 预览 / 应用 -->
+                <Border Style="{StaticResource CardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="预览与应用" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+
+                        <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="预览" Style="{StaticResource ButtonPrimary}"
+                                    Command="{Binding PreviewImportCommand}" HeightRequest="40"/>
+                            <Button Grid.Column="1" Text="应用导入" Style="{StaticResource ButtonSuccess}"
+                                    Command="{Binding ApplyImportCommand}"
+                                    IsEnabled="{Binding CanManage}" HeightRequest="40"/>
+                            <Button Grid.Column="2" Text="清除" Style="{StaticResource ButtonOutline}"
+                                    Command="{Binding ClearPreviewCommand}" HeightRequest="40"/>
+                            <HorizontalStackLayout Grid.Column="3" Spacing="6" VerticalOptions="Center">
+                                <CheckBox IsChecked="{Binding AllowAdverseOverwrite}" Scale="0.9"/>
+                                <Label Text="允许覆盖已通过的不利结果" FontSize="13"
+                                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                            </HorizontalStackLayout>
+                        </Grid>
+
+                        <Label Text="{Binding PreviewSummary}" FontSize="14" LineBreakMode="WordWrap"
+                               TextColor="{StaticResource TextPrimary}"/>
+                        <Label Text="{Binding BatchStatusText}" FontSize="14" LineBreakMode="WordWrap"
+                               TextColor="{StaticResource TextSecondary}"/>
+                        <Button Text="查看未匹配图片" Command="{Binding OpenUnmatchedEvidenceCommand}"
+                                Style="{StaticResource ButtonOutline}" HeightRequest="34"
+                                HorizontalOptions="Start"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 异常/待处理行 -->
+                <Border Style="{StaticResource CardBorder}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="异常/待处理行（最多显示 300 行）" FontSize="15" FontAttributes="Bold"
+                               TextColor="{StaticResource TextPrimary}"/>
+                        <CollectionView ItemsSource="{Binding PreviewIssues}"
+                                        ItemTemplate="{StaticResource IssueRow}"
+                                        SelectionMode="None"
+                                        HeightRequest="360">
+                            <CollectionView.EmptyView>
+                                <Label Text="暂无异常行" FontSize="14" TextColor="{StaticResource TextSecondary}"
+                                       HorizontalOptions="Center" Margin="0,24"/>
+                            </CollectionView.EmptyView>
+                        </CollectionView>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <components:LoadingOverlay Grid.Row="0" Grid.RowSpan="2"
+                                   IsLoading="{Binding IsBusy}"
+                                   LoadingText="{Binding LoadingMessage}"/>
+    </Grid>
+</ContentPage>

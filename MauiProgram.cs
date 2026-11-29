@@ -472,6 +472,8 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<NewCosmos.ViewModels.BankFlow.BankFlowViewViewModel>();
         builder.Services.AddTransient<ElderlyReportViewModel>();
         builder.Services.AddTransient<ElderlyCertificationListViewModel>();
+        builder.Services.AddTransient<ElderlyCertificationImportViewModel>();
+        builder.Services.AddTransient<ElderlyCertificationDetailViewModel>();
         builder.Services.AddTransient<ElderlyCertificationStopPreviewViewModel>();
         builder.Services.AddTransient<ElderlyCertificationReportViewModel>();
         builder.Services.AddTransient<ElderlyInfoChangeListViewModel>();
@@ -636,6 +638,8 @@ builder.Services.AddTransient<Pages.ArchiveManagement.PendingPhotosPage>();
         builder.Services.AddTransient<Pages.SocialAssistance.GracePeriodExpiringListPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyReportPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyCertificationListPage>();
+        builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyCertificationImportPage>();
+        builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyCertificationDetailPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyCertificationStopPreviewPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyCertificationReportPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyInfoChangeListPage>();

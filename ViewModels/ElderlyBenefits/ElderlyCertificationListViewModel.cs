@@ -5,8 +5,6 @@ using NewCosmos.Models.Entities;
 using NewCosmos.Models.Results;
 using NewCosmos.Services.Core;
 using NewCosmos.Services.Domain.ElderlyBenefits;
-using NewCosmos.Services.Import;
-using NewCosmos.Services.Platform;
 using NewCosmos.Services.UserManagement;
 using NewCosmos.ViewModels.Base;
 using System.Collections.ObjectModel;
@@ -15,20 +13,23 @@ using System.Globalization;
 namespace NewCosmos.ViewModels.ElderlyBenefits;
 
 /// <summary>
-/// 普惠高龄年度认证工作台：批次、名单快照、Excel+ZIP 批量导入、认证结果手工更正、凭证查看。
+/// 普惠高龄年度认证工作台：批次、名单快照、统计、筛选与逐人详情/信息变更入口。
+/// 批量导入已拆到 <see cref="ElderlyCertificationImportViewModel"/>（与 Web 同为独立页）；
+/// 凭证与核查结果并入 <see cref="ElderlyCertificationDetailViewModel"/> 详情页。
 /// 停发走「停发预览」页逐人办理，停发成功后由停发页回写认证任务。
 /// </summary>
 public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBase
 {
     private readonly IElderlyCertificationService _certificationService;
-    private readonly IElderlyCertificationImportService _importService;
     private readonly IDialogService _dialogService;
     private readonly ILoggerService _logger;
     private readonly IServiceProvider _serviceProvider;
-    private readonly IFilePickerService _filePickerService;
     private readonly INewPermissionService _permissionService;
 
     private bool _suppressCampaignReload;
+
+    /// <summary>重置筛选时抑制下拉 setter 各自触发的重复加载。</summary>
+    private bool _suppressFilterReload;
 
     #region 抽象属性实现
 
@@ -41,7 +42,6 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
 
     public ObservableCollection<ElderlyCertCampaign> Campaigns { get; } = new();
     public ObservableCollection<ElderlyCertTask> Tasks { get; } = new();
-    public ObservableCollection<ElderlyCertImportRowPreview> PreviewIssues { get; } = new();
     public ObservableCollection<string> CertStatusOptions { get; } = new();
     public ObservableCollection<string> EvidenceStatusOptions { get; } = new();
 
@@ -58,33 +58,6 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
     private string _selectedEvidenceStatus = "全部";
 
     [ObservableProperty]
-    private string _selectedExcelPath = string.Empty;
-
-    [ObservableProperty]
-    private string _selectedZipPath = string.Empty;
-
-    [ObservableProperty]
-    private string _excelFileName = "未选择";
-
-    [ObservableProperty]
-    private string _zipFileName = "未选择";
-
-    [ObservableProperty]
-    private ElderlyCertImportPreview? _preview;
-
-    [ObservableProperty]
-    private bool _hasPreview;
-
-    [ObservableProperty]
-    private string _previewSummary = string.Empty;
-
-    [ObservableProperty]
-    private bool _allowAdverseOverwrite;
-
-    [ObservableProperty]
-    private string _batchStatusText = string.Empty;
-
-    [ObservableProperty]
     private string _totalText = "0";
 
     [ObservableProperty]
@@ -95,6 +68,12 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
 
     [ObservableProperty]
     private string _evidenceIssueText = "0";
+
+    [ObservableProperty]
+    private string _stopCandidateText = "0";
+
+    [ObservableProperty]
+    private string _completionRateText = "0%";
 
     [ObservableProperty]
     private string _campaignInfo = "请选择或新建认证批次";
@@ -110,19 +89,15 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
 
     public ElderlyCertificationListViewModel(
         IElderlyCertificationService certificationService,
-        IElderlyCertificationImportService importService,
         IDialogService dialogService,
         ILoggerService logger,
         IServiceProvider serviceProvider,
-        IFilePickerService filePickerService,
         INewPermissionService permissionService)
     {
         _certificationService = certificationService;
-        _importService = importService;
         _dialogService = dialogService;
         _logger = logger;
         _serviceProvider = serviceProvider;
-        _filePickerService = filePickerService;
         _permissionService = permissionService;
 
         Title = "高龄年度认证";
@@ -208,7 +183,6 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
 
     partial void OnSelectedCampaignChanged(ElderlyCertCampaign? value)
     {
-        ClearPreviewState();
         UpdateCampaignInfo();
 
         if (_suppressCampaignReload) return;
@@ -222,14 +196,14 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
 
     partial void OnSelectedCertStatusChanged(string value)
     {
-        if (SelectedCampaign == null) return;
+        if (_suppressFilterReload || SelectedCampaign == null) return;
         PageIndex = 1;
         SafeFireAndForget(LoadDataAsync);
     }
 
     partial void OnSelectedEvidenceStatusChanged(string value)
     {
-        if (SelectedCampaign == null) return;
+        if (_suppressFilterReload || SelectedCampaign == null) return;
         PageIndex = 1;
         SafeFireAndForget(LoadDataAsync);
     }
@@ -290,6 +264,8 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
             PendingText = stats.Pending.ToString("N0");
             VerifiedText = stats.Verified.ToString("N0");
             EvidenceIssueText = stats.EvidenceIssue.ToString("N0");
+            StopCandidateText = stats.StopCandidate.ToString("N0");
+            CompletionRateText = stats.CompletionRateText;
         }
         catch (Exception ex)
         {
@@ -481,253 +457,47 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
     }
 
     [RelayCommand]
-    private async Task PickExcelAsync()
+    private async Task OpenImportAsync()
     {
-        var result = await _filePickerService.PickFileAsync(
-            "选择认证名单 Excel", new[] { ".xlsx", ".xls" });
-        if (result.Status == FilePickStatus.Picked)
+        if (!CanManage)
         {
-            SelectedExcelPath = result.Path ?? string.Empty;
-            ExcelFileName = result.FileName ?? Path.GetFileName(SelectedExcelPath);
-            ClearPreviewState();
+            await _dialogService.DisplayAlertAsync("无权限", "当前账号没有高龄编辑权限，不能批量导入", "确定");
+            return;
         }
-        else if (result.Status == FilePickStatus.Failed)
-        {
-            await _dialogService.DisplayAlertAsync("选择失败", result.Error ?? "无法打开文件选择器", "确定");
-        }
-    }
-
-    [RelayCommand]
-    private async Task PickZipAsync()
-    {
-        var result = await _filePickerService.PickFileAsync(
-            "选择认证图片 ZIP", new[] { ".zip" });
-        if (result.Status == FilePickStatus.Picked)
-        {
-            SelectedZipPath = result.Path ?? string.Empty;
-            ZipFileName = result.FileName ?? Path.GetFileName(SelectedZipPath);
-            ClearPreviewState();
-        }
-        else if (result.Status == FilePickStatus.Failed)
-        {
-            await _dialogService.DisplayAlertAsync("选择失败", result.Error ?? "无法打开文件选择器", "确定");
-        }
-    }
-
-    [RelayCommand]
-    private async Task PreviewImportAsync()
-    {
         if (SelectedCampaign == null)
         {
             await _dialogService.DisplayAlertAsync("提示", "请先选择认证批次", "确定");
             return;
         }
-        if (string.IsNullOrWhiteSpace(SelectedExcelPath))
-        {
-            await _dialogService.DisplayAlertAsync("提示", "请先选择 Excel 名单", "确定");
-            return;
-        }
 
-        try
-        {
-            var result = await _importService.PreviewAsync(
-                SelectedCampaign.Id, SelectedExcelPath, SelectedZipPath, CancellationToken);
-            if (result.IsFailure)
-            {
-                ClearPreviewState();
-                PreviewSummary = $"预览失败：{UserFriendlyMessages.Get(result.ErrorCode!, result.Message)}";
-                await _dialogService.DisplayAlertAsync("预览失败", PreviewSummary, "确定");
-                return;
-            }
-
-            Preview = result.Value;
-            HasPreview = true;
-            PreviewSummary = Preview.SummaryText;
-
-            PreviewIssues.Clear();
-            foreach (var row in Preview.Rows
-                         .Where(r => !r.CanApply || r.EvidenceStatus is
-                             ElderlyCertificationConstants.EvidenceStatusPartial or
-                             ElderlyCertificationConstants.EvidenceStatusMissing or
-                             ElderlyCertificationConstants.EvidenceStatusAmbiguous)
-                         .Take(300))
-                PreviewIssues.Add(row);
-
-            BatchStatusText = Preview.Warnings.Count > 0
-                ? $"预览完成。提示：{string.Join("；", Preview.Warnings.Take(3))}"
-                : "预览完成，未发现额外提示。";
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "高龄认证导入预览异常");
-            ClearPreviewState();
-            await _dialogService.DisplayAlertAsync("预览失败", $"预览异常：{ex.Message}", "确定");
-        }
+        await NavigateToPageAsync<Pages.ElderlyBenefits.ElderlyCertificationImportPage, long>(
+            SelectedCampaign.Id);
     }
 
+    /// <summary>
+    /// 详情入口：人员信息 + 凭证图片 + 核查结果表单（与 Web 详情抽屉同口径）。
+    /// 原行内「凭证 Alert / 改结果 ActionSheet」两个零散弹窗并入本页。
+    /// </summary>
     [RelayCommand]
-    private async Task ApplyImportAsync()
-    {
-        if (!CanManage)
-        {
-            await _dialogService.DisplayAlertAsync("无权限", "当前账号没有高龄编辑权限，不能应用导入", "确定");
-            return;
-        }
-        if (Preview == null || !HasPreview)
-        {
-            await _dialogService.DisplayAlertAsync("提示", "请先预览导入", "确定");
-            return;
-        }
-
-        var confirm = await _dialogService.DisplayAlertAsync(
-            "确认应用导入",
-            $"{Preview.SummaryText}\n\n将写入认证结果和凭证，是否继续？",
-            "应用", "取消");
-        if (!confirm) return;
-
-        var options = new ElderlyCertImportApplyOptions
-        {
-            CampaignId = Preview.CampaignId,
-            ExcelPath = Preview.ExcelPath,
-            ZipPath = Preview.ZipPath,
-            OperatorName = App.CurrentUserName,
-            AllowAdverseOverwrite = AllowAdverseOverwrite,
-            ExcelHash = Preview.ExcelHash,
-            ZipHash = Preview.ZipHash
-        };
-
-        try
-        {
-            var result = await _importService.ApplyAsync(Preview, options, CancellationToken);
-            if (result.IsFailure)
-            {
-                await _dialogService.DisplayAlertAsync("导入失败", UserFriendlyMessages.Get(result.ErrorCode!, result.Message), "确定");
-                return;
-            }
-
-            BatchStatusText = result.Value.SummaryText;
-            await LoadDataAsync();
-            await LoadStatsAsync();
-            await _dialogService.DisplayAlertAsync("导入完成", result.Value.SummaryText, "确定");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "高龄认证导入应用异常");
-            await _dialogService.DisplayAlertAsync("导入失败", $"导入异常：{ex.Message}", "确定");
-        }
-    }
-
-    [RelayCommand]
-    private void ClearPreview()
-    {
-        ClearPreviewState();
-    }
-
-    [RelayCommand]
-    private async Task ViewEvidenceAsync(ElderlyCertTask? task)
+    private async Task OpenDetailAsync(ElderlyCertTask? task)
     {
         if (task == null) return;
-        var result = await _certificationService.GetEvidenceAsync(task.Id, includeData: false, ct: CancellationToken);
-        if (result.IsFailure)
-        {
-            await _dialogService.DisplayAlertAsync("查询失败", UserFriendlyMessages.Get(result.ErrorCode!, result.Message), "确定");
-            return;
-        }
-
-        var evidence = result.Value ?? new List<ElderlyCertEvidence>();
-        if (evidence.Count == 0)
-        {
-            await _dialogService.DisplayAlertAsync("凭证", "该人暂无已匹配凭证", "确定");
-            return;
-        }
-
-        var lines = evidence
-            .OrderBy(e => e.Seq)
-            .Select(e => $"{e.Seq}. {e.EvidenceTypeName} · {e.Display} · {e.FileSizeDisplay}")
-            .ToList();
-        await _dialogService.DisplayAlertAsync(
-            $"{task.Name} 的凭证（{evidence.Count} 张）",
-            string.Join("\n", lines),
-            "关闭");
+        await NavigateToPageAsync<Pages.ElderlyBenefits.ElderlyCertificationDetailPage, long>(task.Id);
     }
 
+    /// <summary>重置筛选（搜索词 + 两个状态下拉）并回到第一页，与 Web「重置」同口径。</summary>
     [RelayCommand]
-    private async Task ChangeResultAsync(ElderlyCertTask? task)
+    private async Task ResetSearchAsync()
     {
-        if (!CanManage)
-        {
-            await _dialogService.DisplayAlertAsync("无权限", "当前账号没有高龄编辑权限，不能修改认证结果", "确定");
-            return;
-        }
-        if (task == null) return;
+        // 下拉 setter 会各自触发一次加载，这里抑制掉，只在末尾统一加载一次
+        _suppressFilterReload = true;
+        SearchText = string.Empty;
+        SelectedCertStatus = "全部";
+        SelectedEvidenceStatus = "全部";
+        _suppressFilterReload = false;
 
-        var labels = ElderlyCertificationConstants.CertStatusOptions.Select(o => o.Name).ToArray();
-        var selected = await _dialogService.DisplayActionSheetAsync(
-            $"设置 {task.Name} 的认证结果", "取消", null, labels);
-        if (string.IsNullOrWhiteSpace(selected)) return;
-
-        var option = ElderlyCertificationConstants.CertStatusOptions.FirstOrDefault(o => o.Name == selected);
-        var statusKey = option.Key;
-        if (string.IsNullOrWhiteSpace(statusKey)) return;
-
-        DateTime? deathDate = task.DeathDate;
-        if (statusKey == ElderlyCertificationConstants.CertStatusDeceased && deathDate == null)
-        {
-            var text = await _dialogService.DisplayPromptAsync(
-                "死亡日期", "请输入死亡日期（yyyy-MM-dd）", "确定", "取消", DateTime.Today.ToString("yyyy-MM-dd"), 10);
-            if (string.IsNullOrWhiteSpace(text)) return;
-            if (!DateTime.TryParse(text, out var parsed))
-            {
-                await _dialogService.DisplayAlertAsync("提示", "日期格式不正确", "确定");
-                return;
-            }
-            deathDate = parsed.Date;
-        }
-
-        var result = await _certificationService.UpdateTaskResultAsync(
-            task.Id,
-            statusKey,
-            task.VerifyMethod ?? ElderlyCertificationConstants.VerifyMethodOther,
-            statusKey == ElderlyCertificationConstants.CertStatusPending ? task.VerifiedAt : DateTime.Today,
-            App.CurrentUserName,
-            task.ResultNote,
-            deathDate,
-            App.CurrentUserName,
-            CancellationToken);
-
-        if (result.IsFailure)
-        {
-            await _dialogService.DisplayAlertAsync("保存失败", UserFriendlyMessages.Get(result.ErrorCode!, result.Message), "确定");
-            return;
-        }
-
+        PageIndex = 1;
         await LoadDataAsync();
-        await LoadStatsAsync();
-        await _dialogService.ShowSnackBarAsync("认证结果已更新");
-    }
-
-    [RelayCommand]
-    private async Task OpenUnmatchedEvidenceAsync()
-    {
-        if (Preview == null)
-        {
-            await _dialogService.DisplayAlertAsync("提示", "请先预览导入", "确定");
-            return;
-        }
-        if (Preview.UnmatchedEntries.Count == 0)
-        {
-            await _dialogService.DisplayAlertAsync("未匹配图片", "本次 ZIP 没有多余图片", "确定");
-            return;
-        }
-
-        var lines = Preview.UnmatchedEntries.Take(30)
-            .Select(e => $"{e.FileName}（{e.DisplaySize}）")
-            .ToList();
-        var more = Preview.UnmatchedEntries.Count > 30 ? $"\n……共 {Preview.UnmatchedEntries.Count} 张" : string.Empty;
-        await _dialogService.DisplayAlertAsync(
-            "未匹配图片",
-            string.Join("\n", lines) + more,
-            "关闭");
     }
 
     #endregion
@@ -739,15 +509,6 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
 
     private string? GetEvidenceStatusKey(string label) =>
         string.IsNullOrWhiteSpace(label) || label == "全部" ? null : _evidenceStatusLabelToKey.GetValueOrDefault(label);
-
-    private void ClearPreviewState()
-    {
-        Preview = null;
-        HasPreview = false;
-        PreviewSummary = string.Empty;
-        BatchStatusText = string.Empty;
-        PreviewIssues.Clear();
-    }
 
     #endregion
 }
