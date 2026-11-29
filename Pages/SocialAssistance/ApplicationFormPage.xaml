@@ -5,7 +5,7 @@
                 x:Name="MainPage"
                 xmlns:entities="clr-namespace:NewCosmos.Models.Entities"
                 x:DataType="ApplicationFormViewModel"
-              Title="低收入人口认定申请"
+              Title="{Binding HeaderTitle}"
               NavigationPage.HasNavigationBar="False"
               BackgroundColor="{StaticResource Background}">
 
@@ -36,8 +36,8 @@
                 <HorizontalStackLayout Grid.Column="1" Spacing="16" VerticalOptions="Center">
                     <Label Text="{OnPlatform WinUI='&#xE8A5;', Android='&#x1F9FE;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="34" TextColor="{StaticResource White}"/>
                     <VerticalStackLayout Spacing="2">
-                        <Label Text="低收入人口认定申请" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource White}"/>
-                        <Label Text="家庭申请 · 信息录入 · 分类认定" FontSize="18" TextColor="{StaticResource PrimarySoft}" Opacity="0.9"/>
+                        <Label Text="{Binding HeaderTitle}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource White}"/>
+                        <Label Text="{Binding HeaderSubtitle}" FontSize="18" TextColor="{StaticResource PrimarySoft}" Opacity="0.9"/>
                     </VerticalStackLayout>
                 </HorizontalStackLayout>
                 <!-- 模式提醒徽章（仅补全/复核等特殊模式显示） -->
@@ -48,6 +48,23 @@
                            TextColor="{StaticResource Primary}" VerticalOptions="Center"
                            LineBreakMode="WordWrap"/>
                 </Border>
+                <!-- 异地协助专用：标记徽章（户籍迁出）+ 出文书（入户调查表 + 邻里访问调查表）；
+                     普通认定不占此位（无标记时徽章隐藏、按钮按 IsRemoteDocumentsVisible 隐藏） -->
+                <VerticalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center">
+                    <Border BackgroundColor="#FDF3DD" StrokeThickness="0"
+                            StrokeShape="RoundRectangle 6" Padding="10,4"
+                            HorizontalOptions="End"
+                            IsVisible="{Binding RemoteMarkerText, Converter={StaticResource StringNotEmptyConverter}}">
+                        <Label Text="{Binding RemoteMarkerText}" FontSize="13" FontAttributes="Bold"
+                               TextColor="#8A5A00" VerticalOptions="Center"/>
+                    </Border>
+                    <Button Text="出文书"
+                            Style="{StaticResource ButtonOutline}"
+                            Command="{Binding OpenRemoteDocumentsCommand}"
+                            IsVisible="{Binding IsRemoteDocumentsVisible}"
+                            TextColor="White" BorderColor="White"
+                            VerticalOptions="Center"/>
+                </VerticalStackLayout>
             </Grid>
         </Border>
 
@@ -666,7 +683,7 @@
                 <Shadow Brush="{StaticResource Black}" Offset="0,-2" Radius="4" Opacity="0.1"/>
             </Border.Shadow>
             <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12" RowDefinitions="Auto,*" RowSpacing="6">
-                <Button Grid.Column="0" Text="放弃申请" Style="{StaticResource ButtonOutline}"
+                <Button Grid.Column="0" Text="{Binding AbandonButtonText}" Style="{StaticResource ButtonOutline}"
                         Command="{Binding AbandonCommand}"
                         IsVisible="{Binding IsEditable}" TextColor="{StaticResource Error}"/>
                 <Button Grid.Column="1" Text="保存草稿" Style="{StaticResource ButtonOutline}"
@@ -676,9 +693,13 @@
                         Command="{Binding PreviousStepCommand}" IsVisible="{Binding IsNotFirstStep}" MinimumWidthRequest="100"/>
                 <Button Grid.Column="3" Text="下一步 →" Style="{StaticResource ButtonPrimary}"
                         Command="{Binding NextStepCommand}" IsVisible="{Binding IsNotLastStep}" MinimumWidthRequest="100"/>
+                <!-- 提交（普通认定）与办结（异地协助）互斥占用第 5 格，二者 IsRemoteAssistance 相反不会同时出现 -->
                 <Button Grid.Column="4" Text="提交" Style="{StaticResource ButtonSuccess}"
                         Command="{Binding SaveCommand}" IsVisible="{Binding IsSubmitVisible}"
                         IsEnabled="{Binding IsClassificationDone}" MinimumWidthRequest="100"/>
+                <Button Grid.Column="4" Text="办结" Style="{StaticResource ButtonSuccess}"
+                        Command="{Binding CompleteRemoteAssistanceCommand}"
+                        IsVisible="{Binding IsCompleteVisible}" MinimumWidthRequest="100"/>
                 <!-- 灰禁原因提示：提交按钮不可用时给出可操作文案（原灰禁无说明，用户不知所措） -->
                 <Label Grid.Row="1" Grid.ColumnSpan="5"
                        Text="{Binding SubmitDisabledReason}"

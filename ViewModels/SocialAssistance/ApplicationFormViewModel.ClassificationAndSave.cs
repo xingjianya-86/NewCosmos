@@ -161,6 +161,14 @@ public partial class ApplicationFormViewModel
     {
         if (IsDetermining) return;
 
+        // 异地协助不走分类认定（与服务端 ClassifyAsync「异地协助不走分类认定流程」同口径）
+        if (IsRemoteAssistance)
+        {
+            await _serviceProvider.GetRequiredService<IDialogService>()
+                .DisplayAlertAsync("提示", "异地协助不走分类认定流程，请填写基本信息与入户调查后点击「办结」", "确定");
+            return;
+        }
+
         // 补全模式：认定结果锁定，不允许重新判定（补全不应改变认定结果）
         if (IsCompletionMode)
         {
@@ -951,7 +959,8 @@ public partial class ApplicationFormViewModel
             if (wasCreateMode)
             {
                 _applicationId = 0;
-                OperationMode = FormOperationMode.Create;
+                OperationMode = IsRemoteAssistance ? FormOperationMode.RemoteAssistance : FormOperationMode.Create;
+                NotifyModeDependentProperties();
                 _loadedUpdatedAt = null;
                 _loadedCurrentStep = 0;
             }
@@ -1005,7 +1014,10 @@ public partial class ApplicationFormViewModel
                 _logger.Error($"申请创建失败: {createResult.Message}");
             createResult.ThrowIfFailure("申请创建");
             _applicationId = createResult.Value;
-            OperationMode = FormOperationMode.Edit;
+            // 异地协助建档后仍须停留在异地协助模式：转 Edit 会让 IsRemoteAssistance 变 false，
+            // 「办结/出文书」按钮消失、保存状态退回 DRAFT（而非 RemoteAssistanceDraft）。
+            OperationMode = IsRemoteAssistance ? FormOperationMode.RemoteAssistance : FormOperationMode.Edit;
+            NotifyModeDependentProperties();
         }
 
         // 保存家庭成员（失败抛异常），返回 IdCard → 新 ID 映射

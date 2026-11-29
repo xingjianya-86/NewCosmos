@@ -1113,6 +1113,55 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     /// </summary>
     public bool IsRemoteAssistance => OperationMode == FormOperationMode.RemoteAssistance;
 
+    /// <summary>顶部标题栏主标题（异地协助模式与低收入认定区分）</summary>
+    public string HeaderTitle => IsRemoteAssistance ? "异地协助" : "低收入人口认定申请";
+
+    /// <summary>顶部标题栏副标题</summary>
+    public string HeaderSubtitle => IsRemoteAssistance
+        ? "入户调查 · 邻里走访 · 本地留存"
+        : "家庭申请 · 信息录入 · 分类认定";
+
+    /// <summary>左下角退出按钮文案（异地协助回协助列表）</summary>
+    public string AbandonButtonText => IsRemoteAssistance ? "返回列表" : "放弃申请";
+
+    /// <summary>
+    /// OperationMode 变更后刷新所有由它派生的只读属性。
+    /// XAML 绑定不会从 OperationMode 自动级联，而 OperationMode 在「新建→保存后转 Edit」「办结→转 View」
+    /// 等时机会就地改变，必须显式通知，否则按钮可见性停留在旧模式（历史上新增异地协助保存后
+    /// 「办结/出文书」按钮消失、提交按钮出现即由此而来）。
+    /// </summary>
+    private void NotifyModeDependentProperties()
+    {
+        OnPropertyChanged(nameof(IsRemoteAssistance));
+        OnPropertyChanged(nameof(HeaderTitle));
+        OnPropertyChanged(nameof(HeaderSubtitle));
+        OnPropertyChanged(nameof(AbandonButtonText));
+        OnPropertyChanged(nameof(IsCompleteVisible));
+        OnPropertyChanged(nameof(IsRemoteDocumentsVisible));
+
+        OnPropertyChanged(nameof(IsCompletionMode));
+        OnPropertyChanged(nameof(IsReviewMode));
+        OnPropertyChanged(nameof(IsFamilyCorrectionMode));
+        OnPropertyChanged(nameof(IsEditFamilyInfoMode));
+        OnPropertyChanged(nameof(IsMemberChangeMode));
+        OnPropertyChanged(nameof(IsViewMode));
+        OnPropertyChanged(nameof(IsEditable));
+        OnPropertyChanged(nameof(IsSavable));
+        OnPropertyChanged(nameof(IsNotCompletionMode));
+        OnPropertyChanged(nameof(IsSaveDraftVisible));
+        OnPropertyChanged(nameof(IsSubmitVisible));
+        OnPropertyChanged(nameof(SubmitDisabledReason));
+        OnPropertyChanged(nameof(IsModeBannerVisible));
+        OnPropertyChanged(nameof(ModeBannerText));
+        OnPropertyChanged(nameof(ModeDescription));
+
+        OnPropertyChanged(nameof(IsStep1Editable));
+        OnPropertyChanged(nameof(IsStep2Editable));
+        OnPropertyChanged(nameof(IsEconomyEditable));
+        OnPropertyChanged(nameof(IsClassificationLocked));
+        OnPropertyChanged(nameof(IsApplicantIdentityLocked));
+    }
+
     /// <summary>
     /// 业务类型（LowIncome=低收入认定 / RemoteAssistance=异地协助；存量 NULL 按 LowIncome）
     /// </summary>
@@ -1120,19 +1169,28 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private string _applicationType = ApplicationTypeConstants.LOW_INCOME;
 
     /// <summary>
-    /// 是否查看模式（档案只读查看：全部字段不可编辑，仅浏览）
+    /// 异地协助标记显示名（如「户籍迁出」；无标记为空串，界面按空串隐藏徽章）
     /// </summary>
-    public bool IsViewMode => OperationMode == FormOperationMode.View;
+    [ObservableProperty]
+    private string _remoteMarkerText = string.Empty;
+
+    /// <summary>
+    /// 是否查看模式（档案只读查看：全部字段不可编辑，仅浏览）。
+    /// 异地协助已办结是终态，同样按查看处理——但 OperationMode 仍保持 RemoteAssistance，
+    /// 否则标题/横幅/办结按钮会退回普通低收入认定样式。
+    /// </summary>
+    public bool IsViewMode => OperationMode == FormOperationMode.View
+        || (IsRemoteAssistance && ApplicationStatus == ApplicationStatusCodes.REMOTE_ASSISTANCE_COMPLETED);
 
     /// <summary>
     /// 是否可编辑（非查看模式）
     /// </summary>
-    public bool IsEditable => OperationMode != FormOperationMode.View;
+    public bool IsEditable => !IsViewMode;
 
     /// <summary>
     /// 是否可保存（草稿/提交按钮可见性）
     /// </summary>
-    public bool IsSavable => OperationMode != FormOperationMode.View && !HasInitializationError;
+    public bool IsSavable => IsEditable && !HasInitializationError;
 
     /// <summary>
     /// 保存草稿按钮可见（非查看、非补全、非复核；基础数据不完整时禁用）
@@ -1140,9 +1198,16 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     public bool IsSaveDraftVisible => IsNotCompletionMode && IsEditable && !HasInitializationError;
 
     /// <summary>
-    /// 提交按钮可见（最后一步且可编辑；基础数据不完整时禁用）
+    /// 提交按钮可见（最后一步且可编辑；基础数据不完整时禁用）。
+    /// 异地协助不走提交归档——出口是「办结」，故此处排除。
     /// </summary>
-    public bool IsSubmitVisible => IsLastStep && IsEditable && !HasInitializationError;
+    public bool IsSubmitVisible => IsLastStep && IsEditable && !HasInitializationError && !IsRemoteAssistance;
+
+    /// <summary>异地协助「办结」按钮可见（办理中且可编辑；办结后终态只读不再显示）</summary>
+    public bool IsCompleteVisible => IsRemoteAssistance && IsEditable && !HasInitializationError;
+
+    /// <summary>异地协助「出文书」按钮可见（已保存出过记录即可出，只出两张调查表）</summary>
+    public bool IsRemoteDocumentsVisible => IsRemoteAssistance && _applicationId > 0;
 
     /// <summary>
     /// 是否非特殊模式（控制"保存草稿"按钮可见性：补全/复核/家庭修正/编辑家庭信息/成员变更模式隐藏）
@@ -1184,7 +1249,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     /// <summary>
     /// 经济状况是否可编辑（草稿状态或补全/复核/家庭修正/编辑家庭信息/成员变更模式可编辑，其他状态锁定）
     /// </summary>
-    public bool IsEconomyEditable => (ApplicationStatus == ApplicationStatusCodes.DRAFT || IsCompletionMode || IsReviewMode || IsFamilyCorrectionMode || IsEditFamilyInfoMode || IsMemberChangeMode) && !IsSingleRescueApplication && !IsViewMode;
+    public bool IsEconomyEditable => (ApplicationStatus == ApplicationStatusCodes.DRAFT || IsCompletionMode || IsReviewMode || IsFamilyCorrectionMode || IsEditFamilyInfoMode || IsMemberChangeMode || IsRemoteAssistance) && !IsSingleRescueApplication && !IsViewMode;
 
     #endregion
 
@@ -2249,13 +2314,14 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         FormOperationMode.View => "查看申请",
         FormOperationMode.Completion => "数据补全",
         FormOperationMode.Review => "经济状况复核",
+        FormOperationMode.RemoteAssistance => "异地协助",
         _ => "新建申请"
     };
 
     /// <summary>
-    /// 模式横幅是否可见（特殊模式：补全/复核/家庭修正/编辑家庭信息/成员变更显示，提醒用户当前处于何种操作模式）
+    /// 模式横幅是否可见（特殊模式：补全/复核/家庭修正/编辑家庭信息/成员变更/异地协助显示，提醒用户当前处于何种操作模式）
     /// </summary>
-    public bool IsModeBannerVisible => OperationMode is FormOperationMode.Completion or FormOperationMode.Review or FormOperationMode.ReviewWithFamilyCorrection or FormOperationMode.EditFamilyInfo or FormOperationMode.MemberChange;
+    public bool IsModeBannerVisible => OperationMode is FormOperationMode.Completion or FormOperationMode.Review or FormOperationMode.ReviewWithFamilyCorrection or FormOperationMode.EditFamilyInfo or FormOperationMode.MemberChange or FormOperationMode.RemoteAssistance;
 
     /// <summary>
     /// 模式横幅提示文案（含图标与说明）
@@ -2267,6 +2333,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         FormOperationMode.ReviewWithFamilyCorrection => "家庭信息修正模式\n可修正家庭信息并重新认定（户主姓名/身份证锁定）",
         FormOperationMode.EditFamilyInfo => "编辑家庭信息模式\n可编辑家庭信息（户主姓名/身份证锁定）",
         FormOperationMode.MemberChange => "家庭成员变更模式\n可增减家庭成员并调整经济，重新认定后旧档案停用、生成新档案",
+        FormOperationMode.RemoteAssistance => "异地协助模式\n填写基本信息与入户调查，办结后只出《入户调查表》《邻里访问调查表》",
         _ => string.Empty
     };
 

@@ -65,6 +65,13 @@ public partial class ApplicationFormViewModel
             IsBusy = true;
             LoadingMessage = "正在加载基础数据...";
 
+            // 异地协助：业务类型从建档起就按远程口径（保存时 BuildApplication 直接取本属性；
+            // 编辑路径随后由 LoadApplicationAsync 按库内值覆盖）
+            if (IsRemoteAssistance)
+            {
+                ApplicationType = ApplicationTypeConstants.REMOTE_ASSISTANCE;
+            }
+
             // 加载字典数据
             await LoadDictionariesAsync();
 
@@ -771,6 +778,7 @@ public partial class ApplicationFormViewModel
                 var app = result.Value;
                 // 异地协助模式加载
                 ApplicationType = app.ApplicationType ?? ApplicationTypeConstants.LOW_INCOME;
+                RemoteMarkerText = RemoteAssistanceConstants.MarkerDisplay(app.RemoteMarker) ?? string.Empty;
                 // 向导入口固化复核前快照：Step5 判定与 SaveEconomicDetailsAsync 随后会覆写本档，
                 // 此后读库不再是复核前状态（真旧值口径与 _loadedClassification 一致）
                 _entryApplicationSnapshot = app;
@@ -1056,25 +1064,8 @@ public partial class ApplicationFormViewModel
                     IsClassificationDone = true;
                 }
 
-                // 通知补全/复核模式相关属性刷新（OperationMode 变化后依赖属性需手动通知）
-                OnPropertyChanged(nameof(IsCompletionMode));
-                OnPropertyChanged(nameof(IsReviewMode));
-                OnPropertyChanged(nameof(IsViewMode));
-                OnPropertyChanged(nameof(IsEditable));
-                OnPropertyChanged(nameof(IsSavable));
-                OnPropertyChanged(nameof(IsNotCompletionMode));
-                OnPropertyChanged(nameof(IsSaveDraftVisible));
-                OnPropertyChanged(nameof(IsSubmitVisible));
-                OnPropertyChanged(nameof(IsStep1Editable));
-                OnPropertyChanged(nameof(IsStep2Editable));
-                OnPropertyChanged(nameof(IsEconomyEditable));
-                OnPropertyChanged(nameof(IsClassificationLocked));
-                OnPropertyChanged(nameof(IsModeBannerVisible));
-                OnPropertyChanged(nameof(ModeBannerText));
-                OnPropertyChanged(nameof(IsFamilyCorrectionMode));
-                OnPropertyChanged(nameof(IsEditFamilyInfoMode));
-                OnPropertyChanged(nameof(IsMemberChangeMode));
-                OnPropertyChanged(nameof(IsApplicantIdentityLocked));
+                // 通知模式相关属性刷新（OperationMode 变化后依赖属性需手动通知）
+                NotifyModeDependentProperties();
 
                 // 恢复当前步骤：补全模式 UI 归位到第5步（展示认定结果、提交按钮可见），
                 // 复核模式 UI 归位到第3步（从经济步骤开始）；

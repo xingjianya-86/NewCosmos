@@ -30,7 +30,7 @@ public partial class ApplicationFormViewModel
 
         var proceed = await _serviceProvider.GetRequiredService<IDialogService>().DisplayAlertAsync(
             "确认办结",
-            "确定办结这条异地协助吗？办结后不可再编辑。",
+            $"确定办结「{ApplicantName}」的异地协助吗？办结后不可再编辑。",
             "确认办结", "取消");
         if (!proceed) return;
 
@@ -47,7 +47,9 @@ public partial class ApplicationFormViewModel
 
             ApplicationStatus = ApplicationStatusCodes.REMOTE_ASSISTANCE_COMPLETED;
             _originalStatus = ApplicationStatusCodes.REMOTE_ASSISTANCE_COMPLETED;
-            OperationMode = FormOperationMode.View;
+            // OperationMode 保持 RemoteAssistance：IsViewMode 由「已办结」状态判定为只读，
+            // 标题/横幅/出文书按钮仍按异地协助展示（切 View 会退回普通低收入认定样式）
+            NotifyModeDependentProperties();
             await ShowSnackBarAsync("异地协助已办结");
         }, "办结中...");
     }

@@ -35,6 +35,8 @@
             <converters:IndexToRowColorConverter x:Key="IndexToRowColorConverter"/>
             <converters:DataScopeToDisplayConverter x:Key="DataScopeToDisplayConverter"/>
             <converters:RelationshipDisplayConverter x:Key="RelationshipDisplayConverter"/>
+            <converters:RemoteAssistanceStatusConverter x:Key="RemoteAssistanceStatusConverter"/>
+            <converters:RemoteMarkerConverter x:Key="RemoteMarkerConverter"/>
         </ResourceDictionary>
     </Application.Resources>
     

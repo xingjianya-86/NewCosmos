@@ -463,6 +463,11 @@ public partial class ApplicationFormViewModel
         // 查看模式禁止保存
         if (IsViewMode) return Result.Failure(ErrorCodes.VALIDATION_FAILED, "查看模式不可保存");
 
+        // 异地协助不走「提交 → 档案制作」：出口是办结（CompleteRemoteAssistanceCommand），
+        // 且提交前的 Step5 分类判定对异地协助不适用——直接拦下，避免误存 DRAFT 覆盖协助状态。
+        if (IsRemoteAssistance)
+            return Result.Failure(ErrorCodes.VALIDATION_FAILED, "异地协助不走提交归档，请点击「办结」");
+
         var validation = ValidateStep1();
         if (!validation.IsSuccess) return validation;
 

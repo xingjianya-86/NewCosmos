@@ -392,6 +392,10 @@ tables:
         nullable: true
         defaultValue: 'LowIncome'
         comment: 业务类型（LowIncome 低收入认定 / RemoteAssistance 异地协助；存量 NULL 按 LowIncome）
+      - name: remote_marker
+        type: VARCHAR(32)
+        nullable: true
+        comment: 异地协助标记（HukouMovedOut=原本地档案已停保，按户籍迁出处理；仅 RemoteAssistance 使用）
       - name: source_type
         type: VARCHAR(50)
         nullable: true

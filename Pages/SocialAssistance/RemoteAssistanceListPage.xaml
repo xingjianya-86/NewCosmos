@@ -47,7 +47,8 @@
                 </Border>
                 <Picker Grid.Column="1"
                         ItemsSource="{Binding StatusOptions}"
-                        SelectedItem="{Binding SelectedStatus}"
+                        ItemDisplayBinding="{Binding Label}"
+                        SelectedItem="{Binding SelectedStatusOption}"
                         Title="全部状态"
                         FontSize="{OnPlatform WinUI=16, Android=15, Default=16}"/>
                 <Button Grid.Column="2"
@@ -80,7 +81,7 @@
                 Margin="24,16"
                 MinimumWidthRequest="720">
 
-            <Grid RowDefinitions="Auto, Auto, *">
+            <Grid RowDefinitions="Auto, Auto, *, Auto">
 
                 <!-- 标题行 -->
                 <Grid Grid.Row="0" Padding="16,14,16,10" ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -88,7 +89,7 @@
                         <Label Text="异地协助记录" FontSize="{OnPlatform WinUI=21, Android=18, Default=21}" FontAttributes="Bold"
                                FontFamily="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"
                                TextColor="{StaticResource TextPrimary}"/>
-                        <Label Text="{Binding StatusText}"
+                        <Label Text="{Binding PageStatusText}"
                                FontFamily="{OnPlatform WinUI='DM Mono', Android='dmmono', Default='DM Mono'}"
                                FontSize="14" TextColor="{StaticResource Muted}"
                                VerticalOptions="Center"/>
@@ -195,12 +196,19 @@
                                                 </FormattedString>
                                             </Label.FormattedText>
                                         </Label>
+                                        <!-- 异地协助标记（户籍迁出等）；无标记时文案为空、不占位 -->
+                                        <Label Text="{Binding RemoteMarker, Converter={StaticResource RemoteMarkerConverter}}"
+                                               FontSize="{OnPlatform WinUI=13, Android=12, Default=13}"
+                                               TextColor="{StaticResource WarningDark}"/>
                                     </HorizontalStackLayout>
                                 </Grid>
                             </Border>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
                 </CollectionView>
+
+                <!-- 分页控件（基类标准分页契约：PageStatusText / PageIndex / TotalPages / 上下页命令） -->
+                <components:PaginationBarView Grid.Row="3" BackgroundColor="{StaticResource Gray50}"/>
             </Grid>
         </Border>
     </Grid>

@@ -132,14 +132,19 @@ public partial class ApplicationFormPage : ContentPage,
     Task IParameterizedPage<FormPageParameter>.SetParameterAsync(FormPageParameter parameter)
         => SetOperationModeCoreAsync(parameter.Mode, parameter.ApplicationId);
 
-    /// <summary>设置操作模式核心逻辑（Create/Edit/View/Review/Completion）</summary>
+    /// <summary>设置操作模式核心逻辑（Create/Edit/View/Review/Completion/RemoteAssistance）</summary>
     private async Task SetOperationModeCoreAsync(FormOperationMode mode, long? applicationId = null)
     {
         _logger.Debug($"[PAGE] 设置操作模式: {mode}");
 
         _viewModel.OperationMode = mode;
 
-        if (mode == FormOperationMode.Create)
+        // 异地协助新增（无 applicationId）走与 Create 相同的初始化路径——
+        // 原先只判 Create，RemoteAssistance 新增会既不初始化也不加载，打开即空白表单。
+        var needsInitialization = mode == FormOperationMode.Create
+            || (mode == FormOperationMode.RemoteAssistance && !(applicationId is > 0));
+
+        if (needsInitialization)
         {
             await _viewModel.InitializeAsync();
         }
@@ -173,7 +178,9 @@ public partial class ApplicationFormPage : ContentPage,
 
         try
         {
-            if (_viewModel.OperationMode == FormOperationMode.Create && !_viewModel.IsInitialized)
+            if ((_viewModel.OperationMode == FormOperationMode.Create
+                    || _viewModel.OperationMode == FormOperationMode.RemoteAssistance)
+                && !_viewModel.IsInitialized)
             {
                 _logger.Info("[PAGE] 开始初始化 ApplicationFormViewModel");
                 await _viewModel.InitializeAsync();

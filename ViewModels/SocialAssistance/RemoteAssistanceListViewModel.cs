@@ -41,20 +41,26 @@ public partial class RemoteAssistanceListViewModel : PagedSearchViewModelBase
     [ObservableProperty]
     private string _selectedStatus = string.Empty;
 
+    /// <summary>
+    /// 状态下拉当前项（中文标签在 <see cref="RemoteAssistanceStatusOption.Label"/>，
+    /// Picker 的 ItemDisplayBinding 只能绑对象属性，故用选项对象而非裸状态码）。
+    /// </summary>
     [ObservableProperty]
-    private string _statusText = string.Empty;
+    private RemoteAssistanceStatusOption? _selectedStatusOption;
 
-    /// <summary>状态筛选选项</summary>
-    public string[] StatusOptions { get; } = ["", "RemoteAssistanceDraft", "RemoteAssistanceCompleted"];
+    /// <summary>状态筛选选项（首项=全部状态）</summary>
+    public IReadOnlyList<RemoteAssistanceStatusOption> StatusOptions { get; } =
+    [
+        new RemoteAssistanceStatusOption(string.Empty, "全部状态"),
+        new RemoteAssistanceStatusOption(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, "办理中"),
+        new RemoteAssistanceStatusOption(ApplicationStatusCodes.REMOTE_ASSISTANCE_COMPLETED, "已办结"),
+    ];
 
-    /// <summary>下拉框显示文本转换</summary>
-    public string GetStatusLabel(string value) => value switch
+    partial void OnSelectedStatusOptionChanged(RemoteAssistanceStatusOption? value)
     {
-        "" => "全部状态",
-        ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT => "办理中",
-        ApplicationStatusCodes.REMOTE_ASSISTANCE_COMPLETED => "已办结",
-        _ => value
-    };
+        // 选项对象是 Picker 的实际绑定目标，状态码才是查询入参（变更即触发重查）
+        SelectedStatus = value?.Key ?? string.Empty;
+    }
 
     #endregion
 
@@ -217,9 +223,12 @@ public partial class RemoteAssistanceListViewModel : PagedSearchViewModelBase
             return;
         }
 
+        var noPart = string.IsNullOrWhiteSpace(item.ApplicationNo)
+            ? string.Empty
+            : $"（{item.ApplicationNo}）";
         var proceed = await _dialogService.DisplayAlertAsync(
             "确认删除",
-            $"确定删除「{item.ApplicantName}」的异地协助记录吗？此操作不可恢复。",
+            $"确定删除「{item.ApplicantName}」{noPart}的异地协助记录吗？此操作不可恢复。",
             "删除", "取消");
         if (!proceed) return;
 
@@ -242,3 +251,6 @@ public partial class RemoteAssistanceListViewModel : PagedSearchViewModelBase
         _ => status ?? "—"
     };
 }
+
+/// <summary>状态下拉选项（Key=查询入参状态码，Label=界面中文标签）。</summary>
+public sealed record RemoteAssistanceStatusOption(string Key, string Label);

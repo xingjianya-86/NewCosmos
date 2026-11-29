@@ -497,6 +497,12 @@ public class Application
     public string? ApplicationType { get; set; } = ApplicationTypeConstants.LOW_INCOME;
 
     /// <summary>
+    /// 异地协助标记（仅 application_type=RemoteAssistance 使用）：
+    /// HukouMovedOut = 原本地档案已停保，按「户籍迁出」处理；其余为空。
+    /// </summary>
+    public string? RemoteMarker { get; set; }
+
+    /// <summary>
     /// 数据来源类型（NewApplication 原生 / ImportedArchive 导入库建档等）
     /// </summary>
     public string? SourceType { get; set; }

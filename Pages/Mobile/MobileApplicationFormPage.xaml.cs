@@ -143,7 +143,12 @@ public partial class MobileApplicationFormPage : ContentPage,
     {
         _viewModel.OperationMode = mode;
 
-        if (mode == FormOperationMode.Create)
+        // 与桌面 ApplicationFormPage 同口径：异地协助新增（无 applicationId）也要初始化，
+        // 否则既不初始化也不加载，打开即空白表单。
+        var needsInitialization = mode == FormOperationMode.Create
+            || (mode == FormOperationMode.RemoteAssistance && !(applicationId is > 0));
+
+        if (needsInitialization)
         {
             await _viewModel.InitializeAsync();
         }

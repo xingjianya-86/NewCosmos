@@ -218,12 +218,27 @@ public class ApplicationService : BaseService, IApplicationService
 
         try
         {
-            // 异地协助跳过身份证唯一校验（允许同一人多条协助记录，不影响低收入认定去重）
-            if (!string.Equals(
-                    application.ApplicationType,
-                    ApplicationTypeConstants.REMOTE_ASSISTANCE,
-                    StringComparison.OrdinalIgnoreCase))
+            // 异地协助按方案 A 准入：本地无在享档案才可办理；仅停保允许并标记「户籍迁出」；
+            // 其它本地状态或历史导入库已有该人 → 拒绝，避免绕过本地认定重复建户。
+            var isRemoteAssistance = string.Equals(
+                application.ApplicationType,
+                ApplicationTypeConstants.REMOTE_ASSISTANCE,
+                StringComparison.OrdinalIgnoreCase);
+
+            if (isRemoteAssistance)
             {
+                var gateResult = await ResolveRemoteAssistanceMarkerAsync(application.ApplicantIdCard, ct);
+                if (gateResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return Result.Failure<long>(gateResult.ErrorCode!, gateResult.Message!);
+                }
+
+                application.RemoteMarker = gateResult.Value;
+            }
+            else
+            {
+                // 普通认定仍走身份证唯一校验（异地协助跳过，允许同一人多条协助记录）
                 var existsResult = await CheckIdCardExistsAsync(application.ApplicantIdCard, null, ct);
                 if (existsResult.IsSuccess && existsResult.Value)
                 {
@@ -266,7 +281,7 @@ public class ApplicationService : BaseService, IApplicationService
               is_special_approval, special_approval_id,
               application_type,
               status, current_step, created_by, created_at, updated_at, bank_name, bank_account,
-              medical_self_paid_12m)
+              medical_self_paid_12m, remote_marker)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
                     $11,$12,$13,$14,$15,$16,$17,$18,
                     $19,$20,$21,$22,$23,$24,$25,$26,
@@ -275,7 +290,7 @@ public class ApplicationService : BaseService, IApplicationService
                     $44,$45,$46,$47,$48,$49,$50,$51,$52,$53,
                     $54,$55,$56,$57,$58,$59,$60,$61,$62,$63,
                     $64,$65,$66,$67,$68,$69,$70,$71,$72,$73,
-                    $74,$75,$76,$77,$78,$79,$80,$81,$82)
+                    $74,$75,$76,$77,$78,$79,$80,$81,$82,$83)
             RETURNING id";
 
             var insertResult = await _db.ExecuteScalarAsync(sql, ct,
@@ -315,7 +330,8 @@ public class ApplicationService : BaseService, IApplicationService
                 application.CreatedAt == default ? DateTime.Now : application.CreatedAt,
                 DateTime.Now,
                 application.BankName ?? string.Empty, application.BankAccount ?? string.Empty,
-                (object?)application.MedicalSelfPaid12m);
+                (object?)application.MedicalSelfPaid12m,
+                (object?)application.RemoteMarker);
 
             if (insertResult.IsFailure)
             {
@@ -335,6 +351,84 @@ public class ApplicationService : BaseService, IApplicationService
             LogError($"创建申请失败: {ex.Message}");
             return Result.Failure<long>(ErrorCodes.DB_CONNECTION_FAILED, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// 异地协助准入判定（方案 A，与 Web 侧 ApplicationService.ResolveRemoteAssistanceMarkerAsync 同源）：
+    /// 本地在享/其它未闭环状态 → 拒绝；仅停保 → 允许并返回「户籍迁出」标记；
+    /// 本地无档案但历史导入库有该人 → 拒绝（应先建档）。
+    /// </summary>
+    private async Task<Result<string?>> ResolveRemoteAssistanceMarkerAsync(
+        string? idCard, CancellationToken ct = default)
+    {
+        var id = (idCard ?? string.Empty).Trim();
+        if (id.Length == 0)
+        {
+            return Result.Failure<string?>(
+                ErrorCodes.REQUIRED_FIELD_MISSING, "异地协助需要填写申请人身份证号");
+        }
+
+        var statusResult = await _db.QueryAsync<RemoteAssistanceStatusRow>(
+            "SELECT status FROM nc_biz_applications " +
+            "WHERE applicant_id_card = $1 AND deleted_at IS NULL " +
+            "AND COALESCE(application_type, 'LowIncome') <> 'RemoteAssistance'",
+            ct,
+            id);
+        if (statusResult.IsFailure)
+        {
+            return Result.Failure<string?>(statusResult.ErrorCode!, statusResult.Message!);
+        }
+
+        var gate = RemoteAssistanceRules.Resolve(
+            (statusResult.Value ?? []).Select(row => row.Status ?? string.Empty));
+        switch (gate)
+        {
+            case RemoteAssistanceGate.BlockedActive:
+                return Result.Failure<string?>(
+                    ErrorCodes.DUPLICATE_ID_CARD,
+                    "该身份证在本地已有在享保障档案，请通过『保障对象动态管理』办理；异地协助仅用于本地无在享档案人员");
+            case RemoteAssistanceGate.BlockedLocalArchive:
+                return Result.Failure<string?>(
+                    ErrorCodes.DUPLICATE_ID_CARD,
+                    "该身份证在本地已有未闭环档案（草稿/已提交/不予受理等），请先在本地流程处理后再办理异地协助");
+            case RemoteAssistanceGate.AllowedHukouMovedOut:
+                return Result.Success<string?>(RemoteAssistanceConstants.MarkerHukouMovedOut);
+        }
+
+        // 本地无档案：历史导入库存在该人则要求先建档，避免绕过本地认定。
+        var imported = await _db.ExecuteScalarAsync<string?>(
+            """
+            SELECT src FROM (
+                SELECT '农村低保' AS src FROM nc_biz_rural_subsistence_persons WHERE id_card = $1
+                UNION ALL SELECT '城市低保' FROM nc_biz_urban_subsistence_persons WHERE id_card = $1
+                UNION ALL SELECT '低保边缘' FROM nc_biz_low_income_edge_persons WHERE id_card = $1
+                UNION ALL SELECT '特困供养' FROM nc_biz_destitute_persons WHERE id_card = $1
+                UNION ALL SELECT '刚性支出' FROM nc_biz_rigid_expenditure_persons WHERE id_card = $1
+                UNION ALL SELECT '其他困难' FROM nc_biz_other_difficulty_persons WHERE id_card = $1
+            ) t LIMIT 1
+            """,
+            ct,
+            id);
+        if (imported.IsFailure)
+        {
+            LogWarn($"异地协助导入库查重失败（按未命中继续）: {imported.ErrorCode} {imported.Message}");
+            return Result.Success<string?>(null);
+        }
+
+        if (!string.IsNullOrWhiteSpace(imported.Value))
+        {
+            return Result.Failure<string?>(
+                ErrorCodes.DUPLICATE_ID_CARD,
+                $"该身份证已在历史导入库（{imported.Value}），请先在本地建档后再办理异地协助");
+        }
+
+        return Result.Success<string?>(null);
+    }
+
+    /// <summary>准入判定用的状态投影（只取 status 列）。</summary>
+    public sealed class RemoteAssistanceStatusRow
+    {
+        public string? Status { get; set; }
     }
 
     public async Task<Result> UpdateAsync(ApplicationUpdateRequest request, CancellationToken ct = default, bool allowNonEditable = false)
