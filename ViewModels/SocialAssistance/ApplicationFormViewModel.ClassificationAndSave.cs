@@ -43,7 +43,9 @@ public partial class ApplicationFormViewModel
 
         foreach (var reg in LandRegistrations)
         {
-            switch (reg.LandUsage)
+            // 归一后再 switch：历史写法有 4 种（含 Rust 侧标准显示「自行耕种」），
+            // 原样比对会静默落到分支外、该行面积不计入任何一桶。
+            switch (DictionaryConstants.LandUsage.Normalize(reg.LandUsage))
             {
                 case DictionaryConstants.LandUsage.SELF_FARM:
                     selfFarmed += (decimal)reg.Area;

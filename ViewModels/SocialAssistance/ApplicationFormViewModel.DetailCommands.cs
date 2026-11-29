@@ -1519,7 +1519,8 @@ public partial class ApplicationFormViewModel
 
     public decimal GetUnitPriceByLandUsage(string landUsage)
     {
-        return landUsage switch
+        // 归一后再匹配：历史写法含「自行耕种」等，原样比对会取到 0 单价。
+        return DictionaryConstants.LandUsage.Normalize(landUsage) switch
         {
             DictionaryConstants.LandUsage.SELF_FARM => SelfFarmUnitPrice,
             DictionaryConstants.LandUsage.SUBLEASE => SubleaseUnitPrice,
@@ -1651,8 +1652,8 @@ public partial class ApplicationFormViewModel
 
         _logger.LogBusiness("批量设置土地用途", ("LandUsage", landUsage));
 
-        // 根据用途设置默认单价
-        decimal defaultPrice = landUsage switch
+        // 根据用途设置默认单价（归一后再匹配，口径与 GetUnitPriceByLandUsage 一致）
+        decimal defaultPrice = DictionaryConstants.LandUsage.Normalize(landUsage) switch
         {
             DictionaryConstants.LandUsage.SELF_FARM => SelfFarmUnitPrice,
             DictionaryConstants.LandUsage.SUBLEASE => SubleaseUnitPrice,
@@ -1719,7 +1720,8 @@ public partial class ApplicationFormViewModel
         {
             foreach (var record in group.Records)
             {
-                switch (record.LandUsage)
+                // 归一后再 switch：历史写法有 4 种（含「自行耕种」），原样比对会静默丢面积。
+                switch (DictionaryConstants.LandUsage.Normalize(record.LandUsage))
                 {
                     case DictionaryConstants.LandUsage.SELF_FARM:
                         selfFarmed += record.LandArea;

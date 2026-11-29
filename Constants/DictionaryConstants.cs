@@ -271,6 +271,47 @@ public static class DictionaryConstants
         public const string CONTRACT = "承包土地";
 
         public static readonly string[] All = { SELF_FARM, SUBLEASE, CONTRACT };
+
+        /// <summary>
+        /// **读取侧**历史写法归一（不改历史值 —— 见 NewCosmosWeb
+        /// docs/SCHEMA_RECONCILIATION.md 6.5「必须先定标准与别名，禁止批量改历史值」）。
+        /// <para><c>land_usage</c> 列实测 4 种写法：转包他人 203 / 自行种植 20 /
+        /// <b>自行耕种 14</b> / 承包土地 2。而各处 switch 只认上面 3 个常量且**没有 default 分支** ——
+        /// 「自行耕种」（Rust 侧 <c>LandUseTypes</c> 的标准显示值）会静默落到分支外，
+        /// <b>该行面积不计入自营/转包/承包任一桶</b>；<c>GetUnitPriceByLandUsage</c> 还会取到 0 单价。</para>
+        /// <para>归一目标取**代码常量**而非字典标准：switch 比对的就是这 3 个值；
+        /// 两套标准（代码「承包土地」 vs 字典 <c>LandUseTypes</c>「承包经营」）谁当权威属待确认项，
+        /// 定了再统一改这里一处即可。未识别的值原样返回，交由调用方 default 分支处理。</para>
+        /// <para>与 NewCosmosWeb 的 <c>DictionaryConstants.LandUsage.Normalize</c> 必须保持同口径。</para>
+        /// </summary>
+        public static string Normalize(string? landUsage)
+        {
+            var value = landUsage?.Trim();
+            if (string.IsNullOrEmpty(value))
+            {
+                return string.Empty;
+            }
+
+            // 自营：代码「自行种植」/ 字典标准「自行耕种」/ 别名「自耕」「自种」
+            if (value is SELF_FARM or "自行耕种" or "自耕" or "自种")
+            {
+                return SELF_FARM;
+            }
+
+            // 转包：代码与字典标准同为「转包他人」/ 别名「转包经营」「转包」
+            if (value is SUBLEASE or "转包经营" or "转包")
+            {
+                return SUBLEASE;
+            }
+
+            // 承包：代码「承包土地」/ 字典标准「承包经营」/ 别名「承包」
+            if (value is CONTRACT or "承包经营" or "承包")
+            {
+                return CONTRACT;
+            }
+
+            return value;
+        }
     }
 
     /// <summary>

@@ -1281,13 +1281,28 @@ public partial class ApplicationFormViewModel
                     // Step3 金融资产区块绑定单对象：与集合首行同引用（改动即入集合，保存链路不变）
                     FinancialAsset = FinancialAssets.FirstOrDefault() ?? new FinancialAsset();
 
-                    // 加载土地详情
+                    // 加载土地详情：读取侧把历史写法归一（land_usage 列实测 4 种写法，
+                    // 含 Rust 侧标准显示「自行耕种」），否则下拉 LandUsageOptions 只有 3 个标准值、
+                    // 该行显示空白；保存时写回标准值（自愈），**不主动改历史库值**
+                    //（SCHEMA_RECONCILIATION 6.5「禁止批量改历史值」）。
                     LandRegistrations.Clear();
-                    foreach (var item in economicResult.Value.LandRegistrations) LandRegistrations.Add(item);
+                    foreach (var item in economicResult.Value.LandRegistrations)
+                    {
+                        item.LandUsage = DictionaryConstants.LandUsage.Normalize(item.LandUsage);
+                        LandRegistrations.Add(item);
+                    }
 
                     // 加载土地确权归户表
                     LandConfirmationGroups.Clear();
-                    foreach (var item in economicResult.Value.LandConfirmationGroups) LandConfirmationGroups.Add(item);
+                    foreach (var item in economicResult.Value.LandConfirmationGroups)
+                    {
+                        foreach (var record in item.Records)
+                        {
+                            record.LandUsage = DictionaryConstants.LandUsage.Normalize(record.LandUsage);
+                        }
+
+                        LandConfirmationGroups.Add(item);
+                    }
 
                     // 为归户表自动补充缺失的家庭成员人员
                     if (LandConfirmationGroups.Count > 0)
