@@ -1,8 +1,10 @@
 using NewCosmos.Constants;
+using NewCosmos.Helpers;
 using NewCosmos.Models.Entities;
 using NewCosmos.Models.Results;
 using NewCosmos.Services.Core;
 using NewCosmos.Services.Database;
+using NewCosmos.Services.System;
 
 namespace NewCosmos.Services.Domain.ElderlyBenefits;
 
@@ -45,11 +47,18 @@ public class ElderlyInfoChangeService : BaseService, IElderlyInfoChangeService
 
     private readonly IDatabaseService _db;
 
+    /// <summary>
+    /// family_address 审批写回时按新文本重解区划 ID（见 RegionAddressTextResolver）：
+    /// 只写文本列会让 family_*_id 停在旧区划，与 VillageScopeResolver 的数据范围判定脱节。
+    /// </summary>
+    private readonly IRegionService _regions;
+
     protected override string ServiceName => "ElderlyInfoChangeService";
 
-    public ElderlyInfoChangeService(IDatabaseService db, ILoggerService logger) : base(logger)
+    public ElderlyInfoChangeService(IDatabaseService db, IRegionService regions, ILoggerService logger) : base(logger)
     {
         _db = db;
+        _regions = regions;
     }
 
     public async Task<Result<PagedResult<ElderlyInfoChangeRecord>>> GetPagedAsync(
@@ -356,6 +365,7 @@ public class ElderlyInfoChangeService : BaseService, IElderlyInfoChangeService
 
             var updateSets = new List<string>();
             var updateParameters = new List<object?> { application.Id };
+            string? newFamilyAddress = null;
             foreach (var detail in details)
             {
                 var key = ElderlyInfoChangeConstants.NormalizeFieldKey(detail.FieldKey);
@@ -376,6 +386,33 @@ public class ElderlyInfoChangeService : BaseService, IElderlyInfoChangeService
 
                 updateSets.Add($"{key} = ${updateParameters.Count + 1}");
                 updateParameters.Add(newValue);
+
+                // family_address 变更 → 同步重解区划 ID，避免文本与 family_*_id 脱节。
+                if (string.Equals(key, ElderlyInfoChangeConstants.FieldFamilyAddress, StringComparison.Ordinal))
+                {
+                    newFamilyAddress = newValue;
+                }
+            }
+
+            if (newFamilyAddress != null)
+            {
+                var regionIds = await RegionAddressTextResolver.ResolveAsync(_regions, newFamilyAddress, ct);
+                if (regionIds is null)
+                {
+                    // 市/县级匹配不到或区划查询失败：保留原 ID，只写文本（不清空历史值）。
+                    LogWarn($"审批写回 family_address 未能解析区划 ID，保留原 ID: ChangeId={changeId}");
+                }
+                else
+                {
+                    updateSets.Add($"family_city_id = ${updateParameters.Count + 1}");
+                    updateParameters.Add(regionIds.CityId);
+                    updateSets.Add($"family_county_id = ${updateParameters.Count + 1}");
+                    updateParameters.Add(regionIds.CountyId);
+                    updateSets.Add($"family_town_id = ${updateParameters.Count + 1}");
+                    updateParameters.Add(regionIds.TownId);
+                    updateSets.Add($"family_village_id = ${updateParameters.Count + 1}");
+                    updateParameters.Add(regionIds.VillageId);
+                }
             }
 
             updateSets.Add("updated_at = NOW()");

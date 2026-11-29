@@ -10,7 +10,9 @@ public sealed record FormPageParameter(FormOperationMode Mode, long? Application
 /// <summary>
 /// 高龄津贴申请表单页导航参数：保存后跳转停发办理的可选联动；
 /// Create 模式可选预填身份证/姓名（下月待办「待新增」快捷办理用，预填后自动判类）；
-/// ReturnToReview = 复核前置补全来源（保存后返回复核页继续办理，不跳档案输出页）。
+/// ReturnToReview = 复核前置补全来源（保存后返回复核页继续办理，不跳档案输出页）；
+/// InfoChangeTaskId = 年度认证「信息变更」入口（>0 时进入信息变更模式：只放行合同白名单字段，
+/// 保存不写申请主表，改为比对差异提交 Pending 变更单）。
 /// </summary>
 public sealed record ElderlyFormPageParameter(
     FormOperationMode Mode,
@@ -18,7 +20,8 @@ public sealed record ElderlyFormPageParameter(
     bool NavigateToStopAfterSave = false,
     string? PrefillIdCard = null,
     string? PrefillName = null,
-    bool ReturnToReview = false);
+    bool ReturnToReview = false,
+    long InfoChangeTaskId = 0);
 
 /// <summary>
 /// 高龄类别复核页导航参数：队列记录 / 在享档案 / 名册记录 三选一定位人员。

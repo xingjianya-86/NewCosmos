@@ -37,21 +37,23 @@ public partial class ElderlyApplicationFormViewModel
     /// <summary>是否可保存（编辑模式或新建，且非查看）</summary>
     public bool IsSavable => OperationMode != FormOperationMode.View;
 
-    /// <summary>是否显示模式横幅（补全模式：停发联动 / 复核前置补全）</summary>
-    public bool IsModeBannerVisible => IsCompletionMode;
+    /// <summary>是否显示模式横幅（补全模式：停发联动 / 复核前置补全；信息变更模式同用）</summary>
+    public bool IsModeBannerVisible => IsCompletionMode || IsInfoChangeMode;
 
     /// <summary>模式横幅文案</summary>
-    public string ModeBannerText => NavigateToStopAfterSave
-        ? "数据补全模式\n补全建档缺失信息，保存后进入停发登记"
-        : ReturnToReview
-            ? "数据补全模式\n补全完成缺失信息，保存后返回复核页继续办理"
-            : string.Empty;
+    public string ModeBannerText => IsInfoChangeMode
+        ? "信息变更模式\n仅可修改电话/住址/社保卡/代办人，保存生成待审批变更单"
+        : NavigateToStopAfterSave
+            ? "数据补全模式\n补全建档缺失信息，保存后进入停发登记"
+            : ReturnToReview
+                ? "数据补全模式\n补全完成缺失信息，保存后返回复核页继续办理"
+                : string.Empty;
 
-    /// <summary>保存草稿按钮（补全模式隐藏：该模式档案已确认，改显示"保存并继续"）</summary>
-    public bool IsDraftSaveVisible => IsSavable && !IsCompletionMode;
+    /// <summary>保存草稿按钮（补全/信息变更模式隐藏：前者改「保存并继续」，后者改「提交变更」）</summary>
+    public bool IsDraftSaveVisible => IsSavable && !IsCompletionMode && !IsInfoChangeMode;
 
     /// <summary>补全模式主按钮（保存并按入口继续：进入停发 / 返回复核；已确认档保存后不再重复确认）</summary>
-    public bool IsCompletionSaveVisible => IsSavable && IsCompletionMode;
+    public bool IsCompletionSaveVisible => IsSavable && IsCompletionMode && !IsInfoChangeMode;
 
     #endregion
 
@@ -67,11 +69,18 @@ public partial class ElderlyApplicationFormViewModel
     /// <summary>上一页可用（非第一个 Tab，XAML IsEnabled 绑定用）</summary>
     public bool CanGoPrevious => SelectedSection > 0;
 
-    /// <summary>下一页可用（非最后一个 Tab，XAML IsEnabled 绑定用）</summary>
-    public bool CanGoNext => SelectedSection < 2;
+    /// <summary>
+    /// 下一页可用（非最后一个 Tab，XAML IsEnabled 绑定用）。
+    /// 信息变更模式只有「基本信息 / 代办代领」两节 —— 判定认证不走信息变更（合同 §1）。
+    /// </summary>
+    public bool CanGoNext => SelectedSection < MaxSectionIndex;
+
+    /// <summary>当前模式最后一节下标（信息变更=1，其余=2）。</summary>
+    private int MaxSectionIndex => IsInfoChangeMode ? 1 : 2;
 
     /// <summary>保存并确认仅在最后一个 Tab（判定认证）显示；补全模式走"保存并继续"，不显示确认</summary>
-    public bool IsSaveAndConfirmVisible => IsSavable && !IsCompletionMode && IsSection2Selected;
+    public bool IsSaveAndConfirmVisible =>
+        IsSavable && !IsCompletionMode && !IsInfoChangeMode && IsSection2Selected;
 
     partial void OnSelectedSectionChanged(int value)
     {
@@ -88,21 +97,23 @@ public partial class ElderlyApplicationFormViewModel
     // CanExecute 用方法（CommunityToolkit 惯例；属性仅供 XAML IsEnabled 绑定）
     private bool CanGoPreviousMethod() => SelectedSection > 0;
 
-    private bool CanGoNextMethod() => SelectedSection < 2;
+    private bool CanGoNextMethod() => SelectedSection < MaxSectionIndex;
 
     [RelayCommand(CanExecute = nameof(CanGoPreviousMethod))]
     private void PreviousSection() => SelectedSection = Math.Max(0, SelectedSection - 1);
 
     [RelayCommand(CanExecute = nameof(CanGoNextMethod))]
-    private void NextSection() => SelectedSection = Math.Min(2, SelectedSection + 1);
+    private void NextSection() => SelectedSection = Math.Min(MaxSectionIndex, SelectedSection + 1);
 
     [RelayCommand]
     private void SwitchSection(string? sectionIndex)
     {
-        if (int.TryParse(sectionIndex, out var idx))
-        {
-            SelectedSection = idx;
-        }
+        if (!int.TryParse(sectionIndex, out var idx)) return;
+
+        // 信息变更模式没有「判定认证」节（合同 §1：类别/补发不走信息变更）
+        if (IsInfoChangeMode && idx > MaxSectionIndex) return;
+
+        SelectedSection = idx;
     }
 
     #endregion
@@ -132,12 +143,13 @@ public partial class ElderlyApplicationFormViewModel
     /// <summary>省名 → 省ID（按省筛市；省表缺失时为空 → 市回退全量）</summary>
     private readonly Dictionary<string, int> _provinceIdMap = new();
 
-    /// <summary>户籍级锁定（账号绑定级别及以上 → Picker 置灰禁点）</summary>
-    public bool IsHukouProvinceLocked => _addressScope?.IsProvinceLocked == true;
-    public bool IsHukouCityLocked => _addressScope?.IsCityLocked == true;
-    public bool IsHukouCountyLocked => _addressScope?.IsCountyLocked == true;
-    public bool IsHukouTownLocked => _addressScope?.IsTownLocked == true;
-    public bool IsHukouVillageLocked => _addressScope?.IsVillageLocked == true;
+    /// <summary>户籍级锁定（账号绑定级别及以上 → Picker 置灰禁点）。
+    /// 信息变更模式同样锁死户籍整块 —— 合同 §1：hukou_* 不允许走信息变更。</summary>
+    public bool IsHukouProvinceLocked => _addressScope?.IsProvinceLocked == true || IsInfoChangeMode;
+    public bool IsHukouCityLocked => _addressScope?.IsCityLocked == true || IsInfoChangeMode;
+    public bool IsHukouCountyLocked => _addressScope?.IsCountyLocked == true || IsInfoChangeMode;
+    public bool IsHukouTownLocked => _addressScope?.IsTownLocked == true || IsInfoChangeMode;
+    public bool IsHukouVillageLocked => _addressScope?.IsVillageLocked == true || IsInfoChangeMode;
 
     /// <summary>地址区是否可用（false=未绑区划 → 整个地址区禁用）</summary>
     public bool IsAddressScopeAvailable => _addressScope?.IsAvailable != false;
@@ -1131,6 +1143,14 @@ public partial class ElderlyApplicationFormViewModel
         _logger.LogBusiness("[保存草稿] 命令触发",
             ("IsBusy", IsBusy), ("OperationMode", OperationMode.ToString()), ("HasEvaluate", HasEvaluateResult),
             ("HukouCity", SelectedHukouCity), ("HukouVillage", SelectedHukouVillage));
+
+        // 信息变更模式：不写申请主表，改为比对差异生成 Pending 变更单（合同 §5）
+        if (IsInfoChangeMode)
+        {
+            await SubmitInfoChangeAsync();
+            return;
+        }
+
         var validation = Validate();
         _logger.LogBusiness("[保存草稿] Validate", ("Result", validation ?? "OK"));
         if (validation != null)
@@ -1217,6 +1237,14 @@ public partial class ElderlyApplicationFormViewModel
         _logger.LogBusiness("[保存并确认] 命令触发",
             ("IsBusy", IsBusy), ("IsSavable", IsSavable), ("OperationMode", OperationMode.ToString()), ("HasEvaluate", HasEvaluateResult),
             ("HukouCity", SelectedHukouCity), ("HukouVillage", SelectedHukouVillage));
+
+        // 信息变更模式无「保存并确认」语义（保存=提交变更单），转提交路径
+        if (IsInfoChangeMode)
+        {
+            await SubmitInfoChangeAsync();
+            return;
+        }
+
         if (!IsSavable)
         {
             _logger.LogBusiness("[保存并确认] 非可保存模式，直接返回");

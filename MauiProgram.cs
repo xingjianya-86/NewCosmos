@@ -475,7 +475,6 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<ElderlyCertificationStopPreviewViewModel>();
         builder.Services.AddTransient<ElderlyCertificationReportViewModel>();
         builder.Services.AddTransient<ElderlyInfoChangeListViewModel>();
-        builder.Services.AddTransient<ElderlyInfoChangeFormViewModel>();
         builder.Services.AddTransient<ElderlyPendingListViewModel>();
         builder.Services.AddTransient<ElderlyReviewListViewModel>();
         builder.Services.AddTransient<ElderlyReviewViewModel>();
@@ -640,7 +639,6 @@ builder.Services.AddTransient<Pages.ArchiveManagement.PendingPhotosPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyCertificationStopPreviewPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyCertificationReportPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyInfoChangeListPage>();
-        builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyInfoChangeFormPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyPendingListPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyReviewListPage>();
         builder.Services.AddTransient<Pages.ElderlyBenefits.ElderlyReviewPage>();

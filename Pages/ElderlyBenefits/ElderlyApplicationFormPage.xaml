@@ -48,13 +48,14 @@
         </Border>
 
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- Tab 栏：基本信息 / 代办代领 / 判定认证 -->
+        <!-- Tab 栏：基本信息 / 代办代领 / 判定认证（普通与补全模式）        -->
         <!-- ═══════════════════════════════════════════════════════════ -->
         <Grid Grid.Row="1"
               ColumnDefinitions="*,*,*"
               Padding="16,12"
               BackgroundColor="{StaticResource White}"
-              ColumnSpacing="8">
+              ColumnSpacing="8"
+              IsVisible="{Binding IsNormalTabBarVisible}">
 
             <Border Grid.Column="0"
                     StrokeShape="RoundRectangle 8"
@@ -133,6 +134,67 @@
         </Grid>
 
         <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- Tab 栏（信息变更模式）：基本信息 / 代办代领 —— 判定认证不走信息变更 -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <Grid Grid.Row="1"
+              ColumnDefinitions="*,*"
+              Padding="16,12"
+              BackgroundColor="{StaticResource White}"
+              ColumnSpacing="8"
+              IsVisible="{Binding IsInfoChangeTabBarVisible}">
+
+            <Border Grid.Column="0"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="12,10"
+                    BackgroundColor="{Binding IsSection0Selected, Converter={StaticResource BoolToColorConverter}}">
+                <Border.Stroke>
+                    <SolidColorBrush Color="{StaticResource Primary}" />
+                </Border.Stroke>
+                <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6">
+                    <Label Text="{OnPlatform WinUI='&#xE77B;', Android='&#x1F464;'}"
+                           FontFamily="{OnPlatform WinUI='Segoe MDL2 Assets', Android=''}"
+                           FontSize="16"
+                           VerticalOptions="Center"
+                           TextColor="{StaticResource Primary}"/>
+                    <Label Grid.Column="1"
+                           Text="基本信息"
+                           FontSize="15"
+                           FontAttributes="{Binding IsSection0Selected, Converter={StaticResource BoolToFontAttributeConverter}}"
+                           VerticalOptions="Center"
+                           TextColor="{StaticResource TextPrimary}"/>
+                </Grid>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding SwitchSectionCommand}" CommandParameter="0"/>
+                </Border.GestureRecognizers>
+            </Border>
+
+            <Border Grid.Column="1"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="12,10"
+                    BackgroundColor="{Binding IsSection1Selected, Converter={StaticResource BoolToColorConverter}}">
+                <Border.Stroke>
+                    <SolidColorBrush Color="{StaticResource Primary}" />
+                </Border.Stroke>
+                <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="6">
+                    <Label Text="{OnPlatform WinUI='&#xE7A6;', Android='&#x1F4CE;'}"
+                           FontFamily="{OnPlatform WinUI='Segoe MDL2 Assets', Android=''}"
+                           FontSize="16"
+                           VerticalOptions="Center"
+                           TextColor="{StaticResource Primary}"/>
+                    <Label Grid.Column="1"
+                           Text="代办代领"
+                           FontSize="15"
+                           FontAttributes="{Binding IsSection1Selected, Converter={StaticResource BoolToFontAttributeConverter}}"
+                           VerticalOptions="Center"
+                           TextColor="{StaticResource TextPrimary}"/>
+                </Grid>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding SwitchSectionCommand}" CommandParameter="1"/>
+                </Border.GestureRecognizers>
+            </Border>
+        </Grid>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
         <!-- 表单内容区 -->
         <!-- ═══════════════════════════════════════════════════════════ -->
         <ScrollView Grid.Row="2">
@@ -162,12 +224,14 @@
                             <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
                                 <VerticalStackLayout Grid.Row="0" Spacing="6">
                                     <Label Text="申请人姓名 *" Style="{StaticResource FormFieldLabelStyle}"/>
-                                    <Entry Text="{Binding Name}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                    <Entry Text="{Binding Name}" Style="{StaticResource FormFieldEntryStyle}"
+                                           IsEnabled="{Binding IsNameIdCardEditable}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="6">
                                     <Label Text="身份证号码 *" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                        <Entry Text="{Binding IdCard}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                        <Entry Text="{Binding IdCard}" Style="{StaticResource FormFieldEntryStyle}"
+                                               IsEnabled="{Binding IsNameIdCardEditable}"/>
                                         <Button Grid.Column="1" Text="照片" Style="{StaticResource ButtonSmall}"
                                                 Command="{Binding OpenPhotosCommand}" VerticalOptions="Center"/>
                                     </Grid>
@@ -262,7 +326,8 @@
                                 <VerticalStackLayout Spacing="6">
                                     <Label Text="户籍详细地址（门牌号）" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <Entry Text="{Binding HukouDetailAddress}" Placeholder="如：柳树村99号"
-                                           Style="{StaticResource FormFieldEntryStyle}"/>
+                                           Style="{StaticResource FormFieldEntryStyle}"
+                                           IsEnabled="{Binding IsHukouAddressEditable}"/>
                                 </VerticalStackLayout>
                             </Grid>
 
@@ -390,7 +455,8 @@
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="6">
                                     <Label Text="代领原因" Style="{StaticResource FormFieldLabelStyle}"/>
-                                    <Entry Text="{Binding AgentReceiveReason}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                    <Entry Text="{Binding AgentReceiveReason}" Style="{StaticResource FormFieldEntryStyle}"
+                                           IsEnabled="{Binding IsAgentReceiveReasonEditable}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="6">
                                     <Label Text="代领人社保卡开户行" Style="{StaticResource FormFieldLabelStyle}"/>
@@ -401,6 +467,53 @@
                                     <Entry Text="{Binding AgentReceiveBankAccount}" Style="{StaticResource FormFieldEntryStyle}"/>
                                 </VerticalStackLayout>
                             </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- ══════════════════════════════════════════════════ -->
+                <!-- 信息变更模式：变更原因 / 银行卡生效月 / 阻断与待审批提示 -->
+                <!-- ══════════════════════════════════════════════════ -->
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding IsInfoChangeInputVisible}">
+                    <Border BackgroundColor="#FEF3C7" StrokeThickness="0" Padding="12,10">
+                        <Label Text="{Binding InfoChangePendingText}" FontSize="14"
+                               TextColor="#7F5A12" LineBreakMode="WordWrap"
+                               IsVisible="{Binding InfoChangePendingText, Converter={StaticResource StringNotEmptyConverter}}"/>
+                    </Border>
+
+                    <Border BackgroundColor="#FEE2E2" StrokeThickness="0" Padding="12,10"
+                            IsVisible="{Binding InfoChangeBlockedReason, Converter={StaticResource StringNotEmptyConverter}}">
+                        <Label Text="{Binding InfoChangeBlockedReason}" FontSize="14"
+                               TextColor="#7F1D1D" LineBreakMode="WordWrap"/>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorder}">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20"
+                                        BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0" Padding="0">
+                                    <Label Text="{OnPlatform WinUI='&#xE8C7;', Android='&#x270F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="20"
+                                           TextColor="{StaticResource Warning}"
+                                           HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                                <Label Grid.Column="1" Text="变更说明" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
+                            </Grid>
+                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
+
+                            <Label Text="仅可修改：联系电话、家庭住址（五级区划 + 门牌）、社保卡、代办人 / 代领人。姓名、身份证、户籍、享受类别与身份比对结果不能通过信息变更修改。提交后为待审批状态，不会立即改档案。"
+                                   FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"/>
+
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="变更原因 *" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Editor Text="{Binding InfoChangeReason}" HeightRequest="90"
+                                        Placeholder="如：老人更换社保卡 / 联系电话已停用"/>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="银行卡生效月（YYYY-MM，改社保卡/代领账号时填；不填默认下个月）"
+                                       Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Entry Text="{Binding InfoChangeEffectiveMonth}" Placeholder="2026-12" MaxLength="7"/>
+                            </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
@@ -583,6 +696,10 @@
                 <Button Grid.Column="2" Text="保存草稿" Style="{StaticResource ButtonOutline}"
                         Command="{Binding SaveCommand}"
                         IsVisible="{Binding IsDraftSaveVisible}" HeightRequest="44"/>
+                <!-- 信息变更模式：第 2 列改放取消（返回认证名单），主按钮为「提交变更」 -->
+                <Button Grid.Column="2" Text="取消" Style="{StaticResource ButtonOutline}"
+                        Command="{Binding CancelCommand}"
+                        IsVisible="{Binding IsInfoChangeSubmitVisible}" HeightRequest="44"/>
                 <Button Grid.Column="3" Text="保存并确认" Style="{StaticResource ButtonPrimary}"
                         Command="{Binding SaveAndConfirmCommand}"
                         IsVisible="{Binding IsSaveAndConfirmVisible}" HeightRequest="44"/>
@@ -590,6 +707,10 @@
                 <Button Grid.Column="3" Text="{Binding CompletionSaveButtonText}" Style="{StaticResource ButtonPrimary}"
                         Command="{Binding SaveAndConfirmCommand}"
                         IsVisible="{Binding IsCompletionSaveVisible}" HeightRequest="44"/>
+                <!-- 信息变更模式（年度认证入口）：不写申请主表，提交待审批变更单 -->
+                <Button Grid.Column="3" Text="提交变更" Style="{StaticResource ButtonPrimary}"
+                        Command="{Binding SubmitInfoChangeCommand}"
+                        IsVisible="{Binding IsInfoChangeSubmitVisible}" HeightRequest="44"/>
             </Grid>
         </Border>
 

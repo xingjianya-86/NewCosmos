@@ -20,6 +20,8 @@ namespace NewCosmos.ViewModels.ElderlyBenefits;
 public partial class ElderlyApplicationFormViewModel : ViewModelBase
 {
     private readonly IElderlyApplicationService _applicationService = null!;
+    private readonly IElderlyCertificationService _certificationService = null!;
+    private readonly IElderlyInfoChangeService _infoChangeService = null!;
     private readonly ILoggerService _logger = null!;
     private readonly IServiceProvider _serviceProvider = null!;
     private readonly IDialogService _dialogService = null!;
@@ -132,6 +134,8 @@ public partial class ElderlyApplicationFormViewModel : ViewModelBase
 
     public ElderlyApplicationFormViewModel(
         IElderlyApplicationService applicationService,
+        IElderlyCertificationService certificationService,
+        IElderlyInfoChangeService infoChangeService,
         ILoggerService logger,
         IServiceProvider serviceProvider,
         IDialogService dialogService,
@@ -142,6 +146,8 @@ public partial class ElderlyApplicationFormViewModel : ViewModelBase
         IDictCacheService dictCache)
     {
         _applicationService = applicationService;
+        _certificationService = certificationService;
+        _infoChangeService = infoChangeService;
         _logger = logger;
         _serviceProvider = serviceProvider;
         _dialogService = dialogService;

@@ -389,7 +389,10 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
         await _dialogService.DisplayAlertAsync("提示", $"名单已刷新，本次新增 {result.Value} 人", "确定");
     }
 
-    /// <summary>信息变更入口：填写新值提交 Pending（权限 ELDERLY_EDIT）。</summary>
+    /// <summary>
+    /// 信息变更入口：改走档案补全页承载录入（合同 §6），保存时按白名单字段 diff 提交 Pending 变更单。
+    /// 权限 ELDERLY_EDIT；名册未建档（ApplicationId 为空）先补建档 —— 合同 §4.1 只有已确认档案可写。
+    /// </summary>
     [RelayCommand]
     private async Task OpenInfoChangeAsync(ElderlyCertTask? task)
     {
@@ -401,7 +404,24 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
         }
         if (task == null) return;
 
-        await NavigateToPageAsync<Pages.ElderlyBenefits.ElderlyInfoChangeFormPage, long>(task.Id);
+        if (task.ApplicationId is not > 0)
+        {
+            var goCreate = await _dialogService.DisplayAlertAsync(
+                "未建档",
+                $"[{task.Name}] 名册尚未建档，无法提交信息变更。\n是否现在补建档？建档后请回到本名单再点「信息变更」。",
+                "去建档", "取消");
+            if (goCreate)
+            {
+                await NavigateToPageAsync<Pages.ElderlyBenefits.ElderlyApplicationFormPage, ElderlyFormPageParameter>(
+                    new ElderlyFormPageParameter(FormOperationMode.Create,
+                        PrefillIdCard: task.IdCard, PrefillName: task.Name));
+            }
+            return;
+        }
+
+        await NavigateToPageAsync<Pages.ElderlyBenefits.ElderlyApplicationFormPage, ElderlyFormPageParameter>(
+            new ElderlyFormPageParameter(FormOperationMode.Edit, task.ApplicationId,
+                InfoChangeTaskId: task.Id));
     }
 
     /// <summary>变更审批入口：查看用 ELDERLY_VIEW；通过/驳回在审批页再校验 ELDERLY_EDIT。</summary>
