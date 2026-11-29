@@ -527,6 +527,24 @@ public partial class ChangeViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// 变更入口权限门（6 个入口共用：经济复核/家庭信息修正/编辑家庭信息/家庭成员变更/户主变更/恢复保障）：
+    /// 办理信息变更需 CHANGE_MANAGE，对齐 Web 端 ChangeManagementEndpoints 所有写端点的强制权限。
+    /// 置于各入口最前——未授权时在导航与"导入库自动建档"副作用之前拦截，与死亡待办"去办理"入口时机一致。
+    /// </summary>
+    private async Task<bool> EnsureChangeManagePermissionAsync()
+    {
+        var userId = App.CurrentUserId ?? 0;
+        var canManage = userId > 0 &&
+            await _permissionService.HasPermissionAsync(userId, PermissionCodes.CHANGE_MANAGE, CancellationToken);
+        if (!canManage)
+        {
+            await ShowTipAsync("当前账号无「办理信息变更」权限（CHANGE_MANAGE），不能办理该业务");
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
     /// 变更操作统一前置：读取数据来源 → 判断建档状态 → 导入库档案自动建档后进入对应变更流程
     /// </summary>
     private async Task<bool> PrepareForChangeAsync()
@@ -917,6 +935,7 @@ public partial class ChangeViewModel : ViewModelBase
     [RelayCommand]
     private async Task NavigateToEconomicReviewAsync()
     {
+        if (!await EnsureChangeManagePermissionAsync()) return;
         if (!await EnsureApplicationSelectedAsync()) return;
         if (!await PrepareForChangeAsync()) return;
         if (!await EnsureValidApplicationIdAsync()) return;
@@ -957,6 +976,7 @@ public partial class ChangeViewModel : ViewModelBase
     [RelayCommand]
     private async Task NavigateToFamilyCorrectionAsync()
     {
+        if (!await EnsureChangeManagePermissionAsync()) return;
         if (!await EnsureApplicationSelectedAsync()) return;
         if (!await PrepareForChangeAsync()) return;
         if (!await EnsureValidApplicationIdAsync()) return;
@@ -984,6 +1004,7 @@ public partial class ChangeViewModel : ViewModelBase
     [RelayCommand]
     private async Task NavigateToEditFamilyInfoAsync()
     {
+        if (!await EnsureChangeManagePermissionAsync()) return;
         if (!await EnsureApplicationSelectedAsync()) return;
         if (!await PrepareForChangeAsync()) return;
         if (!await EnsureValidApplicationIdAsync()) return;
@@ -1058,6 +1079,7 @@ public partial class ChangeViewModel : ViewModelBase
     [RelayCommand]
     private async Task NavigateToMemberChangeAsync()
     {
+        if (!await EnsureChangeManagePermissionAsync()) return;
         if (!await EnsureApplicationSelectedAsync()) return;
         if (!await PrepareForChangeAsync()) return;
         if (!await EnsureValidApplicationIdAsync()) return;
@@ -1100,6 +1122,7 @@ public partial class ChangeViewModel : ViewModelBase
     [RelayCommand]
     private async Task NavigateToHeadChangeAsync()
     {
+        if (!await EnsureChangeManagePermissionAsync()) return;
         if (!await EnsureApplicationSelectedAsync()) return;
         if (!await PrepareForChangeAsync()) return;
         if (!await EnsureValidApplicationIdAsync()) return;
@@ -1125,6 +1148,7 @@ public partial class ChangeViewModel : ViewModelBase
     [RelayCommand]
     private async Task ResumeGuaranteeAsync()
     {
+        if (!await EnsureChangeManagePermissionAsync()) return;
         if (!await EnsureApplicationSelectedAsync()) return;
 
         // 先判停保再走 PrepareForChange：导入库档案 IsApplicationStopped 恒为 false，
