@@ -31,6 +31,8 @@
 - **OCR 识别期间屏幕常亮**：新增 `IScreenAwakeService`（引用计数租约；Android 窗口 `KeepScreenOn`、Windows `SetThreadExecutionState`，两端 DI 注册）；证件扫描页取景+识别全程、档案照片「批量扫描识别」执行期间申请常亮，离页/识别结束自动释放——模型冷启动数十秒不再被系统熄屏打断
 
 ### 变更
+- **核对月报表（周报）改自选起止日期**：2026-08 起的周报模式把「选择周」改为起止日期选择（默认所选月第一个自然周，可跨月；起止倒置拦截导出）。整周（周一~周日）沿用「年第X周」文案与「本周合计」，非整周显示日期区间与「区间合计」；月报模式（2026-08 前月份，A 线周期）行为不变。
+- **周报打印 BusinessId 改为 yyyyMM**：与月报同编码，修复周报任务在档案输出页被按 6 位年月解析成「2026年47月」的错位；查询区间不受影响。
 - 依赖升级：EPPlus 8.7.3、NPOI 2.8.1、Npgsql 10.0.4、PDFsharp 6.5.0；PDFsharp 6.5.0 起改为 AGPL/商业双许可，已按 AGPL 显式加载（`PdfSharpLicenseBootstrap`，本项目 GPL-3.0 与 AGPLv3 兼容）。
 - 统一发布入口新增**预设菜单**（无参数运行或双击 `publish-all.bat` 进入）与「本次涉及的服务器路径」摘要；修复版本号提示被跳过、stdin 无输入时 `Read-Host` 返回 null 导致报错两个问题。
 - 安全包对齐最新：`System.Security.Cryptography.Pkcs` / `System.Security.Cryptography.Xml` 10.0.15、`Microsoft.Build.Tasks.Git` 10.0.404、`System.Management` / `ProtectedData` 10.0.15、SkiaSharp 3.119.4。
@@ -45,6 +47,7 @@
 - 照片三处重复实现收敛为共用单点：推送打印（权限门控/组任务/入队 → `PhotoPrintPushHelper`）、缩略图与 WebP 预览转码（→ `PhotoDisplayHelper`）、导出文件名（→ `PhotoNameBuilder.BuildExportFileName`）、版式选项与「按默认」解析（→ `PhotoLayoutConstants`），行为与文案保持一致
 
 ### 修复
+- 特困供养人员取消备案表：业务审批时间（村委会/乡镇两处共用同键）原取首次审批时间（= 纳入时间），改为**停发办理日**（`stop_date`），与取消时间同口径；`DestitutePrintDataBuilder` 单点修正，退出直出与档案制作中心同时生效
 - 消除编译警告 CS8601（临时救助表单户籍快照赋值补空值兜底）；Code 构建现为 **0 警告 0 错误**。
 - **户主死亡/变更新建新档的"本人字段/豁免标记"残留修复（张桂秋 app115 实测）**：停旧建新主表从旧户主整行复制（仅换姓名/证件/性别等），换户主后新户主的健康/疾病/残疾/就业/收入来源等本人字段会带上**死者/旧户主**的数据（并出现"健康=重病、重病勾选=否"的自相矛盾）；死亡原户主被剔除后，原照顾者的"因照顾重病重残亲属免于劳动力判定"在户内已无照顾目标却保留，新档表单保存被联动校验拦截、业务卡死。修复：①停旧建新成员复制后统一清理"无照顾目标"的豁免残留（死亡新建/户主变更/成员变更共用，幂等，`ChangeService.MemberIntegrity.ClearInvalidLaborExemptAsync`）；②换户主（户主死亡/户主变更）后主表本人字段从**新户主成员行**镜像、无成员来源的身体状况与残疾证号清空（`SyncHeadPersonFieldsAsync`）；③保存校验文案补齐"含户主本人"口径。存量数据：档案115（张桂秋）已修复（豁免清除、主表病情清空，快照见 backup），全库同型扫描 0 例
 - 手机采集页「已回填 N 条识别结果」与 OCR 分配页「已全部标记为不使用」两条轻提示此前**不显示**（页面无页内 SnackBar 宿主）——改走全局 SnackBar 宿主恢复显示
