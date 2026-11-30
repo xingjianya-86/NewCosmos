@@ -36,8 +36,8 @@
 		<ApplicationId>com.newcosmos.app</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>2.2.20261201</ApplicationDisplayVersion>
-		<ApplicationVersion>20261201</ApplicationVersion>
+		<ApplicationDisplayVersion>2.2.20261202</ApplicationDisplayVersion>
+		<ApplicationVersion>20261202</ApplicationVersion>
 
 		<!-- MSIX Packaging -->
 		<WindowsPackageType Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">None</WindowsPackageType>
@@ -215,6 +215,15 @@
 	     显式引用 SkiaSharp，确保其 Android 资产被纳入发布与 AOT 输入。仅 Android。 -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<PackageReference Include="SkiaSharp" Version="3.119.4" />
+	</ItemGroup>
+
+	<!-- Android Release 默认 PublishTrimmed=true/TrimMode=partial，PdfSharp 自称 IsTrimmable
+	     被裁剪，而 PDFsharp 6.5.0 许可初始化靠字符串反射读写 PrepareForSaveCallback 的
+	     setter 等成员（静态代码无引用）→ 裁掉后 MauiProgram.CreateMauiApp 第一行
+	     SetAgplLicense() 抛 TypeInitializationException，启动即闪退（2026-11-30 实机验证）。
+	     保留描述见 PdfSharp.trim.xml；Windows 侧 PublishTrimmed=false，不受影响。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<TrimmerRootDescriptor Include="PdfSharp.trim.xml" />
 	</ItemGroup>
 
 	<!-- 档案照片 WebP 编解码（Helpers/ImageCompressor、ImageTranscoder）。
