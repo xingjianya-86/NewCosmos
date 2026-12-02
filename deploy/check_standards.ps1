@@ -58,8 +58,14 @@ foreach ($f in $files) {
         #      生成，无外部输入（白名单背书见该类 probes 定义处注释）。
         #   ⑤ cols：FamilyMemberService.AddRangeAsync 的本地 const 列清单（50 列硬编码常量，
         #      与 ApplicationColumns 同模式）；values 由硬编码 rowTpl + 请求对象字段生成，无外部 SQL 输入。
+        #   ⑥ identitySql：PdfVerificationService.BuildIdentityExistsSql 产出的 10 源身份判定片段，
+        #      私有静态 builder 以硬编码表名 + $1..$n 位置参数占位符拼装（调用点只传 "$1"/"c.head_id_card"
+        #      这类内部字面量），无任何外部输入——与 ④ unionSql 同类；背书见该方法 XML 注释
+        #      「idCardExpr / statusesParam / categoriesParam 均为内部常量或位置参数占位符」。
+        #      注：本项按**变量名**识别——把外部值拼进 SQL（WHERE 条件、IN 列表等）的值插值
+        #      不在豁免内，仍会被报出。
         # 动态标识符插值仍应在调用点有白名单背书注释（本项靠评审把关）。
-        $sql1Exempt = '\{(ApplicationColumns|WideTableColumns|SelectColumns|ApplicationFillColumns|where|conditions|valuesClause|updateSets|colList|cols|fromClause|filter|def\.TableName|definition\.TableName|def\.PersonsTable|def\.FamiliesTable|probe\.Table|TableName|PersonTableName|FamilyTableName|FamiliesTable|PersonsTable|tableName|table|detailSb|unionSql|unionParts|values|t)[.A-Za-z0-9_]*\}'
+        $sql1Exempt = '\{(ApplicationColumns|WideTableColumns|SelectColumns|ApplicationFillColumns|where|conditions|valuesClause|updateSets|colList|cols|fromClause|filter|def\.TableName|definition\.TableName|def\.PersonsTable|def\.FamiliesTable|probe\.Table|TableName|PersonTableName|FamilyTableName|FamiliesTable|PersonsTable|tableName|table|detailSb|unionSql|identitySql|unionParts|values|t)[.A-Za-z0-9_]*\}'
         if ($Category -in 'ALL','SQL' -and $t -match '\$"?(SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)\s' -and $t -match '\{[^$]' -and $t -notmatch $sql1Exempt) {
             Hit 'SQL1' $f $n $t
         }
