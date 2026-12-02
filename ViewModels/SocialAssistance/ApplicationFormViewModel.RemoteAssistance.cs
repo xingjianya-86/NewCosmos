@@ -14,19 +14,17 @@ namespace NewCosmos.ViewModels.SocialAssistance;
 public partial class ApplicationFormViewModel
 {
     /// <summary>
-    /// 异地协助办结：保存后将状态置为 RemoteAssistanceCompleted（终态只读）。
+    /// 异地协助办结：先保存（未建档的记录在此建档）再置终态 RemoteAssistanceCompleted（终态只读）。
+    /// 与 Web 端「persist → complete」同口径：一次点击完成保存 + 办结。
     /// </summary>
     [RelayCommand]
     private async Task CompleteRemoteAssistanceAsync()
     {
         if (IsViewMode) return;
         if (!IsRemoteAssistance) return;
-        if (_applicationId <= 0)
-        {
-            await _serviceProvider.GetRequiredService<IDialogService>()
-                .DisplayAlertAsync("提示", "请先保存记录后再办结", "确定");
-            return;
-        }
+
+        // 草稿最小验证与「保存草稿」同口径，避免绕过校验建出空记录
+        if (!await ValidateDraftBasicsAsync()) return;
 
         var proceed = await _serviceProvider.GetRequiredService<IDialogService>().DisplayAlertAsync(
             "确认办结",
@@ -36,8 +34,12 @@ public partial class ApplicationFormViewModel
 
         await ExecuteAsync(async ct =>
         {
-            // 先保存当前表单内容
+            // 先保存当前表单内容（新建记录在此回填 _applicationId）
             await SaveApplicationInternalAsync(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, ct);
+            if (_applicationId <= 0)
+            {
+                throw new BusinessException(ErrorCodes.VALIDATION_FAILED, "保存后未取得申请编号，无法办结");
+            }
 
             // 再办结
             var appService = _serviceProvider.GetRequiredService<NewCosmos.Services.Domain.SocialAssistance.IApplicationService>();

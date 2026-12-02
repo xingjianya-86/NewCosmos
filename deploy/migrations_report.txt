@@ -1,2 +1,1 @@
-﻿检查时间: 2026-11-29 17:32:19
-[VERIFY-APPLIED] 20261129_remote_assistance_marker.sql
+﻿检查时间: 2026-12-01 10:17:26

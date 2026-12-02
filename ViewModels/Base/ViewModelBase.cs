@@ -1094,6 +1094,23 @@ public abstract partial class FormViewModelBase : ViewModelBase
     }
 
     /// <summary>
+    /// OperationMode 变化时的分部方法实现，转调虚拟方法供派生类刷新模式派生绑定。
+    /// 生成器只在声明字段的类生成该 partial，基类必须在此转虚方法（派生类无法直接挂钩）。
+    /// </summary>
+    partial void OnOperationModeChanged(FormOperationMode value)
+    {
+        OnOperationModeChangedCore(value);
+    }
+
+    /// <summary>
+    /// OperationMode 变化时调用的虚拟方法，子类可重写以刷新模式派生的只读属性
+    /// （标题/横幅/提交·办结按钮可见性等，XAML 不会从 OperationMode 自动级联）。
+    /// </summary>
+    protected virtual void OnOperationModeChangedCore(FormOperationMode value)
+    {
+    }
+
+    /// <summary>
     /// 步骤变化时调用的虚拟方法，子类可重写以通知额外的属性变化
     /// </summary>
     protected virtual void OnStepChanged()

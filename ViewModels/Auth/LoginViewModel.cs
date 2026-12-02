@@ -93,6 +93,9 @@ public partial class LoginViewModel : ViewModelBase
     {
         try
         {
+            // 一次性闸：与主页的启动检查共用，同进程只真正检查一次（谁先到谁执行）
+            if (!_updateService.TryBeginStartupCheck()) return;
+
             var options = _configService.GetUpdateOptions();
             if (!options.Enabled || !options.CheckOnStartup) return;
 

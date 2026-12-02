@@ -389,7 +389,7 @@ public static partial class FieldKeys
     public const string DESTITUTE_CANCEL_ANNUAL_AMOUNT = "DESTITUTE_CANCEL_ANNUAL_AMOUNT"; // 年保障金额 = 特困供养标准(月)×12，一次舍入（§9 口径）
     public const string DESTITUTE_CANCEL_STOP_REASON = "DESTITUTE_CANCEL_STOP_REASON";     // 取消（停止）原因（☑/□ 勾选文本）
     public const string DESTITUTE_CANCEL_STOP_TIME = "DESTITUTE_CANCEL_STOP_TIME";         // 取消（停止）时间
-    public const string DESTITUTE_CANCEL_APPROVAL_DATE = "DESTITUTE_CANCEL_APPROVAL_DATE"; // 业务审批时间（村委会/乡镇两处共用同键）
+    public const string DESTITUTE_CANCEL_APPROVAL_DATE = "DESTITUTE_CANCEL_APPROVAL_DATE"; // 业务审批时间（村委会/乡镇两处共用同键）= 停发办理日 StopDate（非纳入时间）
 
     // 能力鉴定（六项考核指标）
     public const string CAPABILITY_ASSESSMENT_DATE = "CAPABILITY_ASSESSMENT_DATE";  // 评估日期

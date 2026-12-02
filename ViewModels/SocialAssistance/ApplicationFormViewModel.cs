@@ -471,12 +471,50 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     }
 
     /// <summary>
-    /// 加载供养机构选项
+    /// 加载供养机构选项。
+    /// 数据源 = 机构管理页勾选「特困供养机构」的机构（nc_sys_organizations）；
+    /// 旧表 nc_biz_support_institutions 已废弃，原实现是空操作，导致集中供养时下拉永远为空。
     /// </summary>
     private async Task LoadInstitutionOptionsAsync()
     {
-        // 供养机构表(nc_biz_support_institutions)已不存在，此方法为空操作
-        await Task.CompletedTask;
+        try
+        {
+            var result = await _organizationService.GetSpecialCareInstitutionsAsync(CancellationToken);
+            if (result.IsFailure)
+            {
+                _logger.Error($"加载供养机构失败: {result.ErrorCode} {result.Message}");
+                return;
+            }
+
+            InstitutionOptions.Clear();
+            foreach (var org in result.Value ?? [])
+            {
+                // 机构管理只维护名称/地址/电话等，费用与床位无来源 → 保持 0，界面按无数据显示并隐藏
+                InstitutionOptions.Add(new SupportInstitution
+                {
+                    Id = org.Id,
+                    Name = org.Name,
+                    Abbreviation = org.Abbreviation,
+                    Principal = org.Principal,
+                    Phone = org.Phone,
+                    Address = org.Address,
+                    InstitutionType = org.InstitutionType,
+                    InstitutionCategory = org.InstitutionCategory,
+                    IsActive = true,
+                    IsSpecialCare = true,
+                });
+            }
+
+            // 编辑打开：把库内已保存的机构回填为选中项（用户未手动改选时）
+            if (SelectedInstitution is null && _loadedSupportInstitutionId > 0)
+            {
+                SelectedInstitution = InstitutionOptions.FirstOrDefault(o => o.Id == _loadedSupportInstitutionId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"加载供养机构异常: {ex.Message}");
+        }
     }
 
     [ObservableProperty]
@@ -1125,6 +1163,16 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     public string AbandonButtonText => IsRemoteAssistance ? "返回列表" : "放弃申请";
 
     /// <summary>
+    /// OperationMode 在任何入口就地改变（页面入口 / 保存后转 Edit / 办结后 / 未来新增入口）
+    /// 都统一刷新模式派生绑定。新建异地协助只设模式、不走 LoadApplicationAsync，
+    /// 漏通知会导致「办结」按钮永不显示（2026-11 死路 bug 的根因）。
+    /// </summary>
+    protected override void OnOperationModeChangedCore(FormOperationMode value)
+    {
+        NotifyModeDependentProperties();
+    }
+
+    /// <summary>
     /// OperationMode 变更后刷新所有由它派生的只读属性。
     /// XAML 绑定不会从 OperationMode 自动级联，而 OperationMode 在「新建→保存后转 Edit」「办结→转 View」
     /// 等时机会就地改变，必须显式通知，否则按钮可见性停留在旧模式（历史上新增异地协助保存后
@@ -1366,6 +1414,11 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     /// 选中的供养机构
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedInstitution))]
+    [NotifyPropertyChangedFor(nameof(SelectedInstitutionFeeDisplay))]
+    [NotifyPropertyChangedFor(nameof(SelectedInstitutionBedDisplay))]
+    [NotifyPropertyChangedFor(nameof(HasInstitutionFeeInfo))]
+    [NotifyPropertyChangedFor(nameof(HasInstitutionBedInfo))]
     private SupportInstitution? _selectedInstitution;
 
     /// <summary>
@@ -1374,17 +1427,27 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     public bool HasSelectedInstitution => SelectedInstitution != null;
 
     /// <summary>
+    /// 机构是否维护了费用（机构管理不存费用，未维护时隐藏，避免打出「费用: 0元/月」）
+    /// </summary>
+    public bool HasInstitutionFeeInfo => SelectedInstitution is { TotalFee: > 0 };
+
+    /// <summary>
+    /// 机构是否维护了床位（机构管理不存床位，未维护时隐藏，避免打出「床位: 0/0」）
+    /// </summary>
+    public bool HasInstitutionBedInfo => SelectedInstitution is { Capacity: > 0 };
+
+    /// <summary>
     /// 选中机构的费用显示
     /// </summary>
-    public string SelectedInstitutionFeeDisplay => SelectedInstitution != null
-        ? $"费用: {SelectedInstitution.TotalFee:F0}元/月"
+    public string SelectedInstitutionFeeDisplay => HasInstitutionFeeInfo
+        ? $"费用: {SelectedInstitution!.TotalFee:F0}元/月"
         : string.Empty;
 
     /// <summary>
     /// 选中机构的床位显示
     /// </summary>
-    public string SelectedInstitutionBedDisplay => SelectedInstitution != null
-        ? $"床位: {SelectedInstitution.CurrentOccupancy}/{SelectedInstitution.Capacity} (可用{SelectedInstitution.AvailableBeds})"
+    public string SelectedInstitutionBedDisplay => HasInstitutionBedInfo
+        ? $"床位: {SelectedInstitution!.CurrentOccupancy}/{SelectedInstitution!.Capacity} (可用{SelectedInstitution!.AvailableBeds})"
         : string.Empty;
 
     #region 集合属性

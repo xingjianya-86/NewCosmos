@@ -43,7 +43,7 @@ public static class DestitutePrintDataBuilder
             [FieldKeys.DESTITUTE_CANCEL_ANNUAL_AMOUNT] = annualGuaranteeAmount.HasValue ? FormatAmount(annualGuaranteeAmount.Value) : string.Empty,
             [FieldKeys.DESTITUTE_CANCEL_STOP_REASON] = DestituteStopReason.BuildCheckText(stopReasonKey),
             [FieldKeys.DESTITUTE_CANCEL_STOP_TIME] = FormatDate(app.StopDate),
-            [FieldKeys.DESTITUTE_CANCEL_APPROVAL_DATE] = FormatDate(app.FirstApprovedAt)
+            [FieldKeys.DESTITUTE_CANCEL_APPROVAL_DATE] = FormatDate(app.StopDate)
         };
     }
 

@@ -22,6 +22,7 @@ public partial class MobileMainViewModel : ViewModelBase
     private readonly IWindowTitleService _windowTitleService;
     private readonly IStatisticsService _statisticsService;
     private readonly IAppUpdateCoordinator _updateCoordinator;
+    private readonly IUpdateService _updateService;
     private readonly ISessionStore _sessionStore;
     private readonly INavigationService _navigationService;
     private readonly IUserSessionService _sessionService;
@@ -31,7 +32,6 @@ public partial class MobileMainViewModel : ViewModelBase
     private int _permissionRetryCount;
     private bool _hasAnyModulePermission;
     private bool _redirectingToLogin;
-    private bool _updateStartupChecked;
 
     protected override IServiceProvider ServiceProvider => _serviceProvider;
     protected override ILoggerService Logger => _logger;
@@ -98,6 +98,7 @@ public partial class MobileMainViewModel : ViewModelBase
         IWindowTitleService windowTitleService,
         IStatisticsService statisticsService,
         IAppUpdateCoordinator updateCoordinator,
+        IUpdateService updateService,
         ISessionStore sessionStore,
         INavigationService navigationService,
         IUserSessionService sessionService,
@@ -111,6 +112,7 @@ public partial class MobileMainViewModel : ViewModelBase
         _windowTitleService = windowTitleService;
         _statisticsService = statisticsService;
         _updateCoordinator = updateCoordinator;
+        _updateService = updateService;
         _sessionStore = sessionStore;
         _navigationService = navigationService;
         _sessionService = sessionService;
@@ -423,8 +425,8 @@ public partial class MobileMainViewModel : ViewModelBase
     /// </summary>
     private async Task CheckForUpdatesOnStartupAsync()
     {
-        if (_updateStartupChecked) return;
-        _updateStartupChecked = true;
+        // 一次性闸：与登录页/Windows 主页的启动检查共用，同进程只真正检查一次
+        if (!_updateService.TryBeginStartupCheck()) return;
 
         try
         {

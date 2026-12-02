@@ -1,6 +1,7 @@
 using NewCosmos.Constants;
 using NewCosmos.Models.Results;
 using NewCosmos.Services.Core;
+using NewCosmos.Services.Domain.AssetVerification;
 
 namespace NewCosmos.Services.Import;
 
@@ -55,18 +56,21 @@ public class ImportServiceManager : BaseService, IImportServiceManager
     private readonly IEnumerable<IImportService> _singleFileServices;
     private readonly Services.Core.IDatabaseBackupService _backupService;
     private readonly Models.Options.StorageOptions _storageOptions;
+    private readonly IPdfVerificationService _pdfVerificationService;
 
     public ImportServiceManager(
         IEnumerable<ICombinedImportService> combinedServices,
         IEnumerable<IImportService> singleFileServices,
         Services.Core.IDatabaseBackupService backupService,
         Models.Options.StorageOptions storageOptions,
+        IPdfVerificationService pdfVerificationService,
         ILoggerService logger) : base(logger)
     {
         _combinedServices = combinedServices.ToDictionary(s => s.ImportTypeName, s => s);
         _singleFileServices = singleFileServices;
         _backupService = backupService;
         _storageOptions = storageOptions;
+        _pdfVerificationService = pdfVerificationService;
         LogInfo($"已注册{_combinedServices.Count}个整合导入服务, {_singleFileServices.Count()}个单文件服务");
     }
 
@@ -107,7 +111,8 @@ public class ImportServiceManager : BaseService, IImportServiceManager
             if (backup.IsFailure)
                 return new CombinedImportResult { ErrorMessage = backup.Message };
         }
-        return await service.ImportCombinedAsync(familyFilePath, personFilePath, clearBeforeImport, progress, ct);
+        var result = await service.ImportCombinedAsync(familyFilePath, personFilePath, clearBeforeImport, progress, ct);
+        return await ReconcileAfterImportAsync(importType, result, progress, ct);
     }
 
     public async Task<CombinedImportResult> ImportFromFolderAsync(string importType, string folderPath,  bool clearBeforeImport, IProgress<string> progress = null, CancellationToken ct = default)
@@ -138,7 +143,47 @@ public class ImportServiceManager : BaseService, IImportServiceManager
             if (backup.IsFailure)
                 return new CombinedImportResult { ErrorMessage = backup.Message };
         }
-        return await service.ImportCombinedAsync(familyPath, personPath, clearBeforeImport, progress, ct);
+        var result = await service.ImportCombinedAsync(familyPath, personPath, clearBeforeImport, progress, ct);
+        return await ReconcileAfterImportAsync(importType, result, progress, ct);
+    }
+
+    /// <summary>
+    /// 受保护身份名单（低保/城市低保/边缘/特困）导入成功提交后，按统一口径对账资产核查状态：
+    /// 把已具有身份的 0/1 核查行升级为 2。对账失败只记警告，不阻断/不改变导入结果。
+    /// </summary>
+    private async Task<CombinedImportResult> ReconcileAfterImportAsync(
+        string importType, CombinedImportResult result, IProgress<string>? progress, CancellationToken ct)
+    {
+        if (!result.Success || !ImportTypeCodes.IsProtectedIdentityType(importType))
+            return result;
+
+        try
+        {
+            var reconcile = await _pdfVerificationService.ReconcileIncludedFromIdentityAsync(ct);
+            if (reconcile.IsFailure)
+            {
+                var warning = $"资产核查状态联动失败（不影响导入结果）：{reconcile.Message}";
+                result.Warnings.Add(warning);
+                LogWarn(warning);
+                return result;
+            }
+
+            if (reconcile.Value > 0)
+            {
+                var message = $"资产核查状态联动：{reconcile.Value} 条记录已更新为已建档";
+                progress?.Report(message);
+                Logger.LogBusiness("资产核查状态联动",
+                    ("ImportType", importType),
+                    ("Updated", reconcile.Value));
+            }
+        }
+        catch (Exception ex)
+        {
+            // 导入已提交，联动异常不得回滚/中断导入
+            LogException(ex, "资产核查状态联动异常");
+        }
+
+        return result;
     }
 
     /// <summary>

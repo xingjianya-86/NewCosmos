@@ -68,6 +68,19 @@ public static class ImportTypeCodes
         _ => false
     };
 
+    /// <summary>
+    /// 该导入类型是否提供「受保护低收入身份」台账（低保/城市低保/边缘/特困）。
+    /// 只有这 4 类导入成功后需要联动资产核查；刚性支出、其他困难不算受保护身份。
+    /// </summary>
+    public static bool IsProtectedIdentityType(string code) => code switch
+    {
+        RURAL_SUBSISTENCE => true,
+        URBAN_SUBSISTENCE => true,
+        LOW_INCOME_EDGE => true,
+        DESTITUTE => true,
+        _ => false
+    };
+
     public static readonly string[] SingleFileTypes =
     {
         ELDERLY_SUBSIDY,

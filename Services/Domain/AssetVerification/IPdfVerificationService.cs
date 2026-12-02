@@ -21,6 +21,12 @@ public interface IPdfVerificationService
     Task<Result> MarkIncludedByIdCardAsync(
         string idCard, CancellationToken ct = default);
 
+    /// <summary>
+    /// 按统一身份口径批量联动资产核查：把已具有受保护低收入身份（导入台账/在享档案/家庭成员）
+    /// 的未终态核查行（0/1）升级为已纳入(2)。导入名单后调用，只升不降、幂等，返回更新行数。
+    /// </summary>
+    Task<Result<int>> ReconcileIncludedFromIdentityAsync(CancellationToken ct = default);
+
     Task<Result> UploadReportAsync(
         long checkId, string batchId, string applicantName, string applicantIdCard,
         string fileName, byte[] fileData, string fileHash, bool isValid, string notes,

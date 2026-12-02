@@ -486,6 +486,12 @@ public partial class MainViewModel : ViewModelBase
         // 登录后定时检查更新（间隔来自 update.ini；仅发现新版本时提示）
         StartUpdateTimer();
 
+        // 启动静默检查更新：会话恢复时 App 直接 SwitchToMainPage，登录页（其 OnAppearing 才是原检查点）
+        // 根本不出现，启动后要等定时器首跳（240 分钟）才检查——此处兜底，保证进主页即查。
+        // 与登录页共用 UpdateService 的一次性闸：同进程只真正检查一次，不连弹两次。
+        // 失败仅记日志不阻断主页初始化（断网/清单不可达时放行）。
+        _ = CheckForUpdatesOnStartupAsync();
+
         _logger.Info($"主页初始化开始");
 
 #if WINDOWS
@@ -696,6 +702,28 @@ public partial class MainViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.Warn($"客户端版本上报异常: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 启动静默检查更新（每次进程一次）：会话恢复时 App 直接进主页、登录页不出现，
+    /// 登录页的启动检查不会执行；与登录页共用 UpdateService 的一次性闸去重。
+    /// 失败仅记日志，不阻断主页初始化（与登录页检查同策略）。
+    /// </summary>
+    private async Task CheckForUpdatesOnStartupAsync()
+    {
+        if (!_updateService.TryBeginStartupCheck()) return;
+
+        try
+        {
+            var options = _updateService.Options;
+            if (!options.Enabled || !options.CheckOnStartup) return;
+
+            await CheckForUpdatesInternalAsync(manual: false);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"启动更新检查异常（放行）: {ex.Message}");
         }
     }
 

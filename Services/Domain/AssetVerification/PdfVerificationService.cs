@@ -30,33 +30,9 @@ public class PdfVerificationService : BaseService, IPdfVerificationService
         //    原实现只查导入台账，2026-10 起大量人员只在当前库建档（如仲立亮 app95），
         //    会被误判为"无低收入身份"→ 月报核查状态回写成"有报告未建档"（实测错例）。
         // ③ 当前库家庭成员行（非户主、非赡养义务人）同样计入。
-        var sql = @"SELECT (
-               EXISTS (SELECT 1 FROM nc_biz_rural_subsistence_persons  WHERE id_card = $1)
-            OR EXISTS (SELECT 1 FROM nc_biz_urban_subsistence_persons  WHERE id_card = $1)
-            OR EXISTS (SELECT 1 FROM nc_biz_low_income_edge_persons    WHERE id_card = $1)
-            OR EXISTS (SELECT 1 FROM nc_biz_destitute_persons          WHERE id_card = $1)
-            OR EXISTS (SELECT 1 FROM nc_biz_rural_subsistence_families WHERE applicant_id_card = $1)
-            OR EXISTS (SELECT 1 FROM nc_biz_urban_subsistence_families WHERE applicant_id_card = $1)
-            OR EXISTS (SELECT 1 FROM nc_biz_low_income_edge_families   WHERE applicant_id_card = $1)
-            OR EXISTS (SELECT 1 FROM nc_biz_destitute_families         WHERE applicant_id_card = $1)
-            OR EXISTS (
-                SELECT 1 FROM nc_biz_applications a
-                WHERE a.applicant_id_card = $1
-                  AND a.deleted_at IS NULL
-                  AND a.status = ANY($2::text[])
-                  AND a.classification_result = ANY($3::text[])
-            )
-            OR EXISTS (
-                SELECT 1 FROM nc_biz_family_members m
-                JOIN nc_biz_applications a ON a.id = m.application_id
-                WHERE m.id_card = $1
-                  AND m.deleted_at IS NULL
-                  AND a.deleted_at IS NULL
-                  AND a.status = ANY($2::text[])
-                  AND a.classification_result = ANY($3::text[])
-                  AND (m.is_applicant = TRUE OR COALESCE(m.member_category, '') <> 'Support')
-            )
-        )::int";
+        // 10 个身份源统一由 BuildIdentityExistsSql 构造，避免与导入后对账口径分叉。
+        var identitySql = BuildIdentityExistsSql("$1", "$2", "$3");
+        var sql = $"SELECT ({identitySql})::int";
         try
         {
             var activeStatuses = new[] { ApplicationStatusCodes.APPROVED, ApplicationStatusCodes.COMPLETED };
@@ -74,6 +50,72 @@ public class PdfVerificationService : BaseService, IPdfVerificationService
             return Result.Failure<bool>(ErrorCodes.UNKNOWN_ERROR, "低收入身份查询失败: " + ex.Message);
         }
     }
+
+    /// <summary>
+    /// 按统一身份口径批量联动资产核查：把 head_id_card 已具有受保护低收入身份
+    /// （导入台账 + 当前库在享档案 + 家庭成员）的未终态核查行（0/1）升级为已纳入(2)。
+    /// 用于导入低保/边缘/特困名单后的状态对账；只升不降，幂等，返回更新行数。
+    /// </summary>
+    public async Task<Result<int>> ReconcileIncludedFromIdentityAsync(CancellationToken ct = default)
+    {
+        var identitySql = BuildIdentityExistsSql("c.head_id_card", "$3", "$4");
+        var sql = $@"UPDATE nc_biz_asset_checks c
+SET status = $1, updated_at = NOW()
+WHERE c.status = ANY($2)
+  AND c.deleted_at IS NULL
+  AND ({identitySql})";
+        try
+        {
+            var activeStatuses = new[] { ApplicationStatusCodes.APPROVED, ApplicationStatusCodes.COMPLETED };
+            var result = await _db.ExecuteNonQueryAsync(sql, ct,
+                AssetCheckStatusConstants.INCLUDED,
+                new[] { AssetCheckStatusConstants.SUBMITTED, AssetCheckStatusConstants.VERIFIED },
+                activeStatuses,
+                ClassificationConstants.ProtectedLowIncomeCategoryCodes);
+            if (result.IsFailure)
+                return Result.Failure<int>(result.ErrorCode!, result.Message!);
+
+            LogInfo("资产核查身份对账完成: 更新行数=" + result.Value);
+            return Result.Success(result.Value);
+        }
+        catch (Exception ex)
+        {
+            LogException(ex, "资产核查身份对账失败");
+            return Result.Failure<int>(ErrorCodes.UNKNOWN_ERROR, "资产核查身份对账失败: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// 受保护低收入身份的统一判定条件（HasLowIncomeIdentityAsync / ReconcileIncludedFromIdentityAsync 共用）：
+    /// 4 类导入台账（低保/城市低保/边缘/特困）的人员 + 家庭表、当前库在享档案、家庭成员。
+    /// idCardExpr / statusesParam / categoriesParam 均为内部常量或位置参数占位符，不含用户输入。
+    /// </summary>
+    private static string BuildIdentityExistsSql(string idCardExpr, string statusesParam, string categoriesParam) => $@"
+               EXISTS (SELECT 1 FROM nc_biz_rural_subsistence_persons  WHERE id_card = {idCardExpr})
+            OR EXISTS (SELECT 1 FROM nc_biz_urban_subsistence_persons  WHERE id_card = {idCardExpr})
+            OR EXISTS (SELECT 1 FROM nc_biz_low_income_edge_persons    WHERE id_card = {idCardExpr})
+            OR EXISTS (SELECT 1 FROM nc_biz_destitute_persons          WHERE id_card = {idCardExpr})
+            OR EXISTS (SELECT 1 FROM nc_biz_rural_subsistence_families WHERE applicant_id_card = {idCardExpr})
+            OR EXISTS (SELECT 1 FROM nc_biz_urban_subsistence_families WHERE applicant_id_card = {idCardExpr})
+            OR EXISTS (SELECT 1 FROM nc_biz_low_income_edge_families   WHERE applicant_id_card = {idCardExpr})
+            OR EXISTS (SELECT 1 FROM nc_biz_destitute_families         WHERE applicant_id_card = {idCardExpr})
+            OR EXISTS (
+                SELECT 1 FROM nc_biz_applications a
+                WHERE a.applicant_id_card = {idCardExpr}
+                  AND a.deleted_at IS NULL
+                  AND a.status = ANY({statusesParam}::text[])
+                  AND a.classification_result = ANY({categoriesParam}::text[])
+            )
+            OR EXISTS (
+                SELECT 1 FROM nc_biz_family_members m
+                JOIN nc_biz_applications a ON a.id = m.application_id
+                WHERE m.id_card = {idCardExpr}
+                  AND m.deleted_at IS NULL
+                  AND a.deleted_at IS NULL
+                  AND a.status = ANY({statusesParam}::text[])
+                  AND a.classification_result = ANY({categoriesParam}::text[])
+                  AND (m.is_applicant = TRUE OR COALESCE(m.member_category, '') <> 'Support')
+            )";
 
     // UpdateCheckStatusAsync（按户更新核查状态）副本已删除（2026-11）：唯一调用方走
     // IAssetVerificationService.UpdateCheckStatusAsync（带终态守卫），本副本零调用方且无守卫。

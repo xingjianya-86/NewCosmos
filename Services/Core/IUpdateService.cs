@@ -37,6 +37,12 @@ public interface IUpdateService
     /// <summary>检查更新（多源按序回退；验签失败不采用该源）</summary>
     Task<Result<UpdateCheckResult>> CheckAsync(bool manual, CancellationToken ct = default);
 
+    /// <summary>
+    /// 启动检查一次性闸：进程内首次调用返回 true（放行本次启动检查），之后恒为 false。
+    /// 登录页与主页的启动检查共用此闸，避免同一次进程连弹两次更新提示。
+    /// </summary>
+    bool TryBeginStartupCheck();
+
     /// <summary>下载安装包到本地缓存并校验 SHA-256，返回安装包路径</summary>
     Task<Result<string>> DownloadAsync(UpdateInfo info, Action<double>? onProgress, CancellationToken ct = default);
 

@@ -1061,8 +1061,14 @@ public partial class ApplicationFormViewModel
     /// </summary>
     private async Task<Result?> TryTakeOverMemberChangeAsync()
     {
-        // 无可比对基准时不做接管：新档/补全模式下加载快照为空，若放行会把全部成员误判为"增员"
-        if (_applicationId <= 0 || IsCompletionMode || _loadedMemberEntities.Count == 0)
+        // 仅已进入保障的档案才允许停旧建新：草稿/异地协助/已提交没有旧档案可停
+        //（状态机 Draft→Stopped 非法，StopAsync 会拒绝），成员增减属于普通编辑、原地保存。
+        // 原实现只判"有加载基准"，导致草稿保存后再点提交时把新增成员误判为增员并弹
+        //"停止旧档案并建立新档案"（2026-12 邹吉伦实测）。与 Web 服务端守卫同口径。
+        // 无可比对基准时同样不接管：新档/补全模式下加载快照为空，放行会把全部成员误判为"增员"。
+        if (_applicationId <= 0
+            || !MemberChangeTakeoverPolicy.IsAllowed(
+                ApplicationStatus, IsCompletionMode, _loadedMemberEntities.Count > 0))
             return null;
 
         var loadedIdCardSet = new HashSet<string>(

@@ -30,7 +30,8 @@ public partial class MonthlyReportPage : ContentPage
     private async void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MonthlyReportViewModel.SelectedMonth)
-            || e.PropertyName == nameof(MonthlyReportViewModel.SelectedWeek))
+            || e.PropertyName == nameof(MonthlyReportViewModel.CustomStartDate)
+            || e.PropertyName == nameof(MonthlyReportViewModel.CustomEndDate))
         {
             await _viewModel.LoadStatsCommand.ExecuteAsync(null);
         }

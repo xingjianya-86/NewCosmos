@@ -752,6 +752,20 @@ public class ApplicationService : BaseService, IApplicationService
                     result.Message ?? "标记数据补全完成失败");
 
             LogInfo($"标记数据补全完成: ApplicationId={id}");
+
+            // 补全收尾若把档案推进为在保（Approved/Completed），联动升级资产核查状态；
+            // 已停保/拒保（Stopped/Refused）保持终态，不联动（与 ApproveAsync/CompleteArchiveAsync 同口径）。
+            // 窄列重读避免宽表全行；失败仅记日志不阻断补全主流程。
+            var linkLookup = await _db.QuerySingleAsync<AssetLinkLookup>(
+                "SELECT id, classification_result, applicant_id_card, status FROM nc_biz_applications WHERE id = $1 AND deleted_at IS NULL",
+                ct, id);
+            if (linkLookup.IsSuccess
+                && linkLookup.Value is { Status: ApplicationStatusCodes.APPROVED or ApplicationStatusCodes.COMPLETED })
+            {
+                await TryMarkAssetChecksIncludedAsync(
+                    (linkLookup.Value.Id, linkLookup.Value.ClassificationResult, linkLookup.Value.ApplicantIdCard), ct);
+            }
+
             return Result.Success();
         }
         catch (Exception ex)
@@ -759,6 +773,15 @@ public class ApplicationService : BaseService, IApplicationService
             LogException(ex, "标记数据补全完成失败");
             return Result.FromException(ex);
         }
+    }
+
+    /// <summary>补全收尾联动资产核查所需的窄列（避免宽表全行读取）。</summary>
+    private sealed class AssetLinkLookup
+    {
+        public long Id { get; set; }
+        public string? ClassificationResult { get; set; }
+        public string? ApplicantIdCard { get; set; }
+        public string? Status { get; set; }
     }
 
     public async Task<Result> DeleteAsync(long id, CancellationToken ct = default)

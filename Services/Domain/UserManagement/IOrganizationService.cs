@@ -24,6 +24,13 @@ public interface IOrganizationService
     Task<Result<List<Organization>>> GetAllAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// 获取特困供养机构列表（nc_sys_organizations.is_special_care_institution = true）。
+    /// 供申请表单第 5 步「供养机构」下拉使用——旧表 nc_biz_support_institutions 已废弃，
+    /// 机构唯一来源是机构管理页维护的 nc_sys_organizations。
+    /// </summary>
+    Task<Result<List<Organization>>> GetSpecialCareInstitutionsAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// 获取子组织列
 /// </summary>
     Task<Result<List<Organization>>> GetChildrenAsync(int parentId, CancellationToken ct = default);

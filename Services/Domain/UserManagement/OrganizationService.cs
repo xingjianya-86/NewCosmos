@@ -63,6 +63,18 @@ public class OrganizationService : BaseService, IOrganizationService
         return await _db.QueryAsync<Organization>(sql, ct);
     }
 
+    /// <summary>
+    /// 特困供养机构列表：机构管理页勾了「特困供养机构」的机构。
+    /// 表单第 5 步「供养机构」下拉数据源（旧表 nc_biz_support_institutions 已废弃）。
+    /// </summary>
+    public async Task<Result<List<Organization>>> GetSpecialCareInstitutionsAsync(CancellationToken ct = default)
+    {
+        LogInfo("获取特困供养机构列表");
+        // is_special_care_institution 可空：NULL 一律不算特困供养机构（SQL 三值逻辑自动排除）
+        var sql = OrgSelect + " WHERE o.is_special_care_institution ORDER BY o.name";
+        return await _db.QueryAsync<Organization>(sql, ct);
+    }
+
     public async Task<Result<List<Organization>>> GetChildrenAsync(int parentId, CancellationToken ct = default)
     {
         LogInfo($"获取子组织: ParentId={parentId}");

@@ -48,19 +48,30 @@
                                    Margin="0" VerticalOptions="Center"/>
                         </Grid>
 
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                             <Picker Grid.Column="0" Title="选择年份"
                                     ItemsSource="{Binding YearOptions}"
                                     SelectedItem="{Binding SelectedYear}"/>
                             <Picker Grid.Column="1" Title="选择月份"
                                     ItemsSource="{Binding MonthOptions}"
                                     SelectedItem="{Binding SelectedMonth}"/>
-                            <Picker Grid.Column="2" Title="选择周"
-                                    ItemsSource="{Binding WeekOptions}"
-                                    SelectedItem="{Binding SelectedWeek}"
-                                    ItemDisplayBinding="{Binding DisplayText}"
-                                    IsVisible="{Binding IsWeeklyMode}"/>
                         </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12"
+                              IsVisible="{Binding IsWeeklyMode}">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label Text="起始日期" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                <DatePicker Date="{Binding CustomStartDate}" Format="yyyy-MM-dd"/>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="结束日期" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                <DatePicker Date="{Binding CustomEndDate}" Format="yyyy-MM-dd"/>
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <Label Text="周报统计区间可跨月；结束日期早于起始日期时无法导出。"
+                               FontSize="13" TextColor="{StaticResource TextSecondary}"
+                               IsVisible="{Binding IsWeeklyMode}"/>
                     </VerticalStackLayout>
                 </Border>
 

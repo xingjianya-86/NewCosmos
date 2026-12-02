@@ -57,18 +57,51 @@ public partial class MonthlyReportViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isWeeklyMode;
 
-    [ObservableProperty]
-    private WeekInfo? _selectedWeek;
+    /// <summary>周报模式下的自选起始日（含当天）；月报模式不使用。</summary>
+    private DateTime _customStartDate;
 
-    [ObservableProperty]
-    private List<WeekInfo> _weekOptions = new();
+    /// <summary>周报模式下的自选结束日（含当天）；月报模式不使用。</summary>
+    private DateTime _customEndDate;
 
-    /// <summary>当前选中的周序号（从 SelectedWeek 派生）</summary>
-    public int? SelectedWeekNumber => SelectedWeek?.WeekNumber;
+    /// <summary>年月切换时整体重置起止区间的同步标志，避免中间态触发统计。</summary>
+    private bool _isSyncingRange;
+
+    public DateTime CustomStartDate
+    {
+        get => _customStartDate;
+        set
+        {
+            if (_customStartDate == value) return;
+            _customStartDate = value;
+            if (_isSyncingRange) return;
+            OnPropertyChanged();
+            ApplyRangeChanged();
+        }
+    }
+
+    public DateTime CustomEndDate
+    {
+        get => _customEndDate;
+        set
+        {
+            if (_customEndDate == value) return;
+            _customEndDate = value;
+            if (_isSyncingRange) return;
+            OnPropertyChanged();
+            ApplyRangeChanged();
+        }
+    }
 
     public bool CanExport => SelectedMonth.HasValue;
 
-    public string TotalLabel => IsWeeklyMode ? "本周合计" : "本月合计";
+    /// <summary>所选起止是否恰为一个自然周（周一~周日）。</summary>
+    public bool IsWholeWeekRange =>
+        IsWeeklyMode
+        && CustomStartDate.DayOfWeek == DayOfWeek.Monday
+        && CustomEndDate.Date == CustomStartDate.Date.AddDays(6);
+
+    public string TotalLabel =>
+        !IsWeeklyMode ? "本月合计" : IsWholeWeekRange ? "本周合计" : "区间合计";
 
     public string ReportTypeLabel => IsWeeklyMode ? "周报" : "月报";
 
@@ -116,9 +149,16 @@ public partial class MonthlyReportViewModel : ViewModelBase
         RefreshModeAndWeeks();
     }
 
-    partial void OnSelectedWeekChanged(WeekInfo? value)
+    private void ApplyRangeChanged()
     {
-        OnPropertyChanged(nameof(SelectedWeekNumber));
+        // 年月切换时内部整体重置起止，两个字段都写好后再通知，避免中间态（新起 + 旧止）触发统计。
+        if (_isSyncingRange)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(IsWholeWeekRange));
+        OnPropertyChanged(nameof(TotalLabel));
         UpdatePeriodText();
     }
 
@@ -128,10 +168,9 @@ public partial class MonthlyReportViewModel : ViewModelBase
         {
             ReportMode = ReportPeriodMode.Monthly;
             IsWeeklyMode = false;
-            SelectedWeek = null;
-            WeekOptions = new();
             UpdatePeriodText();
             OnPropertyChanged(nameof(Title));
+            OnPropertyChanged(nameof(IsWholeWeekRange));
             OnPropertyChanged(nameof(TotalLabel));
             OnPropertyChanged(nameof(ReportTypeLabel));
             OnPropertyChanged(nameof(CanExport));
@@ -143,17 +182,50 @@ public partial class MonthlyReportViewModel : ViewModelBase
 
         if (IsWeeklyMode)
         {
-            WeekOptions = ReportPeriodHelper.GetWeeksInMonth(SelectedYear, SelectedMonth.Value);
-            SelectedWeek = WeekOptions.FirstOrDefault();
-        }
-        else
-        {
-            SelectedWeek = null;
-            WeekOptions = new();
+            // 默认区间 = 所选月第一个自然周（周一~周日），与旧版默认选中第一周一致。
+            var firstWeek = ReportPeriodHelper
+                .GetWeeksInMonth(SelectedYear, SelectedMonth.Value)
+                .FirstOrDefault();
+
+            if (firstWeek != null)
+            {
+                _isSyncingRange = true;
+                try
+                {
+                    CustomStartDate = firstWeek.StartDate;
+                    CustomEndDate = firstWeek.EndDate;
+                }
+                finally
+                {
+                    _isSyncingRange = false;
+                }
+            }
+            else
+            {
+                var monday = new DateTime(SelectedYear, SelectedMonth.Value, 1);
+                while (monday.DayOfWeek != DayOfWeek.Monday)
+                {
+                    monday = monday.AddDays(1);
+                }
+
+                _isSyncingRange = true;
+                try
+                {
+                    CustomStartDate = monday;
+                    CustomEndDate = monday.AddDays(6);
+                }
+                finally
+                {
+                    _isSyncingRange = false;
+                }
+            }
         }
 
         UpdatePeriodText();
         Title = IsWeeklyMode ? "核查周报表" : "核查月报表";
+        OnPropertyChanged(nameof(CustomStartDate));
+        OnPropertyChanged(nameof(CustomEndDate));
+        OnPropertyChanged(nameof(IsWholeWeekRange));
         OnPropertyChanged(nameof(TotalLabel));
         OnPropertyChanged(nameof(ReportTypeLabel));
         OnPropertyChanged(nameof(CanExport));
@@ -161,18 +233,12 @@ public partial class MonthlyReportViewModel : ViewModelBase
 
     private void UpdatePeriodText()
     {
-        if (IsWeeklyMode && SelectedWeekNumber.HasValue)
+        if (IsWeeklyMode)
         {
-            if (SelectedWeekNumber == 0)
-            {
-                var (start, end) = ReportPeriodHelper.GetWeeklyPeriod(SelectedYear, 0);
-                PeriodText = $"A线 核查周期（过渡周）：{start:yyyy-MM-dd} ~ {end.AddDays(-1):yyyy-MM-dd}";
-            }
-            else
-            {
-                var (start, end) = ReportPeriodHelper.GetWeeklyPeriod(SelectedYear, SelectedWeekNumber.Value);
-                PeriodText = $"A线 核查周期（周报）：{start:yyyy-MM-dd} ~ {end.AddDays(-1):yyyy-MM-dd}";
-            }
+            var (start, end) = ResolvePeriodRange();
+            var lastDay = end.AddDays(-1);
+            var prefix = IsWholeWeekRange ? "A线 核查周期（周报）" : "自定义区间";
+            PeriodText = $"{prefix}：{start:yyyy-MM-dd} ~ {lastDay:yyyy-MM-dd}";
         }
         else if (SelectedMonth.HasValue)
         {
@@ -188,6 +254,22 @@ public partial class MonthlyReportViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// 解析当前统计/导出区间，返回 (起始日含, 排他上界)：
+    /// 周报 = 自选起止日期（结束日次日的 00:00）；月报 = A 线周期。
+    /// </summary>
+    private (DateTime start, DateTime end) ResolvePeriodRange()
+    {
+        if (IsWeeklyMode)
+        {
+            var start = CustomStartDate.Date;
+            var end = CustomEndDate.Date;
+            return (start, end.AddDays(1));
+        }
+
+        return GetALinePeriod(SelectedYear, SelectedMonth);
+    }
+
     private static (DateTime start, DateTime end) GetALinePeriod(int year, int? month)
     {
         return month.HasValue
@@ -200,11 +282,15 @@ public partial class MonthlyReportViewModel : ViewModelBase
     {
         if (!SelectedMonth.HasValue) return;
 
+        if (IsWeeklyMode && CustomStartDate.Date > CustomEndDate.Date)
+        {
+            ErrorMessage = "起始日期不能晚于结束日期";
+            return;
+        }
+
         await ExecuteAsync(async ct =>
         {
-            var (start, end) = IsWeeklyMode && SelectedWeekNumber.HasValue
-                ? ReportPeriodHelper.GetWeeklyPeriod(SelectedYear, SelectedWeekNumber.Value)
-                : GetALinePeriod(SelectedYear, SelectedMonth);
+            var (start, end) = ResolvePeriodRange();
 
             var result = await _verificationService.GetStatsByDateRangeAsync(start, end, ct);
             if (result.IsFailure || result.Value == null)
@@ -332,27 +418,26 @@ public partial class MonthlyReportViewModel : ViewModelBase
             return;
         }
 
-        if (IsWeeklyMode && !SelectedWeekNumber.HasValue)
+        if (IsWeeklyMode && CustomStartDate.Date > CustomEndDate.Date)
         {
-            await _dialogService.DisplayAlertAsync("提示", "请先选择周", "确定");
+            await _dialogService.DisplayAlertAsync("提示", "起始日期不能晚于结束日期", "确定");
             return;
         }
 
         await ExecuteAsync(async ct =>
         {
-            var (start, end) = IsWeeklyMode && SelectedWeekNumber.HasValue
-                ? ReportPeriodHelper.GetWeeklyPeriod(SelectedYear, SelectedWeekNumber.Value)
-                : GetALinePeriod(SelectedYear, SelectedMonth);
+            var (start, end) = ResolvePeriodRange();
 
-            var periodDesc = IsWeeklyMode && SelectedWeekNumber.HasValue
-                ? (SelectedWeekNumber == 0
-                    ? $"{SelectedYear}年过渡周(7.11~8.2)"
-                    : $"{SelectedYear}年第{SelectedWeekNumber}周")
+            var periodDesc = IsWeeklyMode
+                ? (IsWholeWeekRange
+                    ? $"{ReportPeriodHelper.GetWeekYear(start)}年第{ReportPeriodHelper.GetWeekOfYear(start)}周"
+                    : $"{start:yyyy-MM-dd}~{CustomEndDate.Date:yyyy-MM-dd}")
                 : $"{SelectedYear}年{SelectedMonth!.Value}月";
 
             _logger.LogBusiness($"核查报表-{label}",
                 ("Year", SelectedYear), ("Month", SelectedMonth!.Value),
-                ("WeekNumber", SelectedWeekNumber?.ToString() ?? ""),
+                ("StartDate", start.ToString("yyyy-MM-dd")),
+                ("EndDate", end.AddDays(-1).ToString("yyyy-MM-dd")),
                 ("PeriodType", IsWeeklyMode ? "weekly" : "monthly"),
                 ("Status", statusFilter ?? "全部"));
 
@@ -398,10 +483,9 @@ public partial class MonthlyReportViewModel : ViewModelBase
             // 整档入口：先清文书模式上下文，防上一次「仅出文书」的静态残留被继承
             PrintNavigationData.ClearDocumentMode();
             PrintNavigationData.BusinessType = PrintBusinessTypes.AssetVerificationMonthlyReport;
-            // BusinessId 编码：月报=year*100+month，周报=year*100+weekNumber
-            PrintNavigationData.BusinessId = IsWeeklyMode && SelectedWeekNumber.HasValue
-                ? long.Parse($"{SelectedYear}{SelectedWeekNumber.Value:D2}")
-                : long.Parse($"{SelectedYear}{SelectedMonth!.Value:D2}");
+            // BusinessId 编码统一按所选年月（yyyyMM）：周报/自定义区间与月报同编码，
+            // 避免旧的 yyyyWW 被 LoadMonthlyReportDataAsync 按 6 位年月解析成“2026年47月”。
+            PrintNavigationData.BusinessId = long.Parse($"{SelectedYear}{SelectedMonth!.Value:D2}");
             PrintNavigationData.Classification = ClassificationConstants.AssetVerification;
             PrintNavigationData.FieldData = new Dictionary<string, string>
             {

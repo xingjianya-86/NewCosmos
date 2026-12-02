@@ -26,6 +26,13 @@ public class UpdateService : BaseService, IUpdateService
     private readonly IConfigService _configService;
     private readonly Services.Platform.IAppPackageInstaller _packageInstaller;
 
+    /// <summary>
+    /// 启动检查一次性闸（进程级）：登录页与主页都会请求启动检查，会话恢复直接进主页时登录页不出现、
+    /// 登录进主页时两处都会命中——本闸保证每次进程只真正检查一次，避免连弹两次更新框。
+    /// 服务是 Singleton，实例字段即进程级；用 Interlocked 保证并发下只放行一个。
+    /// </summary>
+    private int _startupCheckTaken;
+
     public UpdateOptions Options { get; }
     public string CurrentVersion { get; }
 
@@ -79,6 +86,12 @@ public class UpdateService : BaseService, IUpdateService
     }
 
     #region 检查
+
+    /// <summary>
+    /// 启动检查一次性闸：进程内首次调用返回 true，之后恒为 false。
+    /// 登录页与主页的启动检查都过此闸，谁先到谁执行，另一次静默跳过（见字段注释）。
+    /// </summary>
+    public bool TryBeginStartupCheck() => Interlocked.Exchange(ref _startupCheckTaken, 1) == 0;
 
     public async Task<Result<UpdateCheckResult>> CheckAsync(bool manual, CancellationToken ct = default)
     {

@@ -847,18 +847,7 @@ public partial class ApplicationFormViewModel
         if (IsViewMode) return;
 
         // 草稿最小验证：姓名和身份证号不能为空
-        if (string.IsNullOrWhiteSpace(ApplicantName))
-        {
-            await _serviceProvider.GetRequiredService<IDialogService>()
-                .DisplayAlertAsync("提示", "请填写申请人姓名", "确定");
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(ApplicantIdCard))
-        {
-            await _serviceProvider.GetRequiredService<IDialogService>()
-                .DisplayAlertAsync("提示", "请填写身份证号", "确定");
-            return;
-        }
+        if (!await ValidateDraftBasicsAsync()) return;
 
         // 如果是特困分类，验证照料人信息
         if (IsDestituteClassification && Caregivers.Count == 0)
@@ -900,6 +889,27 @@ public partial class ApplicationFormViewModel
             // 轻提示替代阻断弹窗（原 DisplayAlert 每次保存都要多点一次"确定"）
             await ShowSnackBarAsync("草稿保存成功");
         }, "保存草稿中...");
+    }
+
+    /// <summary>
+    /// 草稿最小验证：姓名与身份证号必填。
+    /// 「保存草稿」与异地协助「办结」前的自动保存共用，避免绕过校验建出空记录。
+    /// </summary>
+    private async Task<bool> ValidateDraftBasicsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ApplicantName))
+        {
+            await _serviceProvider.GetRequiredService<IDialogService>()
+                .DisplayAlertAsync("提示", "请填写申请人姓名", "确定");
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(ApplicantIdCard))
+        {
+            await _serviceProvider.GetRequiredService<IDialogService>()
+                .DisplayAlertAsync("提示", "请填写身份证号", "确定");
+            return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -967,7 +977,34 @@ public partial class ApplicationFormViewModel
             throw;
         }
 
+        // 刷新"加载时名册"基线：保存成功后名册已与库一致。原先基线只在初始化时捕获，
+        // 同一表单会话里新加的成员会在下一次保存被再次判成"增员"（草稿保存后再点提交
+        // 误弹"停旧建新"——2026-12 邹吉伦实测）。与 Web 端保存成功后 refreshRosterSnapshot 同口径。
+        RefreshMemberChangeBaseline();
+
         _logger.LogBusiness("申请保存成功", ("ApplicationId", _applicationId), ("Status", status));
+    }
+
+    /// <summary>
+    /// 重建成员变更的"加载时名册"基线（保存成功后调用，语义 = 刚提交的名册）。
+    /// 与初始化时 Initialization.cs 的快照构造完全同口径：实体列表 + 按身份证分组，
+    /// 身份类型统一过 MemberCategoryHelper.Normalize，避免中文/代码值造成伪"身份变更"。
+    /// 只重建快照，不改动 FamilyMembers 本身。
+    /// </summary>
+    private void RefreshMemberChangeBaseline()
+    {
+        _loadedMemberEntities = FamilyMembers.ToList();
+        _loadedMembersByIdCard = _loadedMemberEntities
+            .Where(m => !string.IsNullOrWhiteSpace(m.IdCard))
+            .GroupBy(m => m.IdCard!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+        _loadedMemberCategoryByIdCard = _loadedMemberEntities
+            .Where(m => !string.IsNullOrWhiteSpace(m.IdCard))
+            .GroupBy(m => m.IdCard!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key,
+                g => MemberCategoryHelper.Normalize(
+                    g.First().MemberCategory, g.First().IsApplicant, g.First().RelationshipToHead),
+                StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
