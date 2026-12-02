@@ -90,10 +90,11 @@ public class PrintJobFactory : BaseService, IPrintJobFactory
         request.RequestedBy ??= App.CurrentUserId;
         request.RequestedByName ??= App.CurrentUserName;
 
-        // 方案A：Queue 模式固化定向目标；Local 模式 / 含签名占位 / 本机未注册 Agent → target 留 NULL，
-        // 由本机打印代理消费（回退本地代理/本地打印，Local 模式零回归）。
+        // 方案A：入队动作本身即"推给别人打"，强制解析定向目标（不受 OutputMode=Local 约束，
+        // 该开关只该决定 RunPrintAsync 走本地还是队列）；含签名占位 / 两级都查不到 → target 留 NULL，
+        // 由本机打印代理消费（Web 侧认领已对 NULL 兜底，不再产生永久 Pending 僵尸）。
         if (!request.SkipTargetResolution && request.TargetDeviceId is null)
-            await TryResolveTargetAsync(request, ct);
+            await TryResolveTargetAsync(request, ignoreOutputMode: true, ct);
 
         var result = await _queueService.EnqueueAsync(request, ct);
         if (result.IsSuccess)
@@ -111,17 +112,30 @@ public class PrintJobFactory : BaseService, IPrintJobFactory
 
     /// <summary>
     /// 解析并固化定向推送目标（方案A）。
-    /// 仅 OutputMode=Queue 时查 nc_sys_print_devices；Local 模式 / 模板或字段含 SIGNATURE_* 占位 /
-    /// 本机未注册打印代理 → 返回 false，target_* 保持 NULL 交由本机打印代理消费。
+    /// <para>
+    /// 两级解析：① 本机 machine_name 查 nc_sys_print_devices（桌面端）；
+    /// ② 回退按**当前账号的打印机绑定** nc_sys_printer_bindings 查设备 + 默认打印机
+    /// （手机 / 本机未注册的机器走这条——手机机器名永远查不到设备，落 NULL 就没人认领）。
+    /// </para>
+    /// <para>
+    /// Local 模式（未 ignoreOutputMode）/ 模板或字段含 SIGNATURE_* 占位 / 两级都查不到 →
+    /// 返回 false，target_* 保持 NULL 交由本机打印代理消费（Web 侧认领已对 NULL 兜底）。
+    /// </para>
     /// </summary>
-    public async Task<bool> TryResolveTargetAsync(PrintJobRequest request, CancellationToken ct = default)
+    public async Task<bool> TryResolveTargetAsync(
+        PrintJobRequest request,
+        bool ignoreOutputMode = false,
+        CancellationToken ct = default)
     {
         if (request.SkipTargetResolution || request.TargetDeviceId is not null)
             return request.TargetDeviceId is not null;
 
         var options = _configService.GetAppOptions();
-        if (!string.Equals(options.PrintOutputMode, PrintQueueConstants.OutputModeQueue, StringComparison.OrdinalIgnoreCase))
+        if (!ignoreOutputMode
+            && !string.Equals(options.PrintOutputMode, PrintQueueConstants.OutputModeQueue, StringComparison.OrdinalIgnoreCase))
+        {
             return false; // Local 模式：不解析，保持现状（target 留 NULL，本机代理消费）
+        }
 
         if (PrintPushGuard.HasSignatureField(request))
         {
@@ -141,13 +155,90 @@ public class PrintJobFactory : BaseService, IPrintJobFactory
         }
 
         var deviceId = await ResolveAgentDeviceIdAsync(ct);
+        string? boundPrinter = null;
         if (deviceId is null)
-            return false;
+        {
+            var boundDeviceId = await ResolveUserBoundDeviceIdAsync(ct);
+            if (boundDeviceId is null)
+            {
+                LogWarn(
+                    "本机未注册打印代理、当前账号也无可用打印机绑定，target 留 NULL 交本机代理消费: "
+                    + $"Machine={Environment.MachineName}, UserId={App.CurrentUserId?.ToString() ?? "-"}");
+                return false;
+            }
+
+            deviceId = boundDeviceId;
+            boundPrinter = await ResolveBoundPrinterNameAsync(deviceId.Value, ct);
+            LogInfo($"按账号打印机绑定回退定向: Device={deviceId.Value}, Printer={boundPrinter ?? "-"}");
+        }
 
         request.TargetDeviceId = deviceId;
         request.TargetUserId ??= App.CurrentUserId;
+        // 绑定带出的默认打印机同时写进 printer_name：Agent 送印用的就是这一列，
+        // 与手机端「将在电脑端打印（PC 默认打印机）」的承诺一致。
+        if (string.IsNullOrWhiteSpace(request.PrinterName) && !string.IsNullOrWhiteSpace(boundPrinter))
+        {
+            request.PrinterName = boundPrinter;
+        }
+
         request.TargetPrinter = string.IsNullOrWhiteSpace(request.PrinterName) ? null : request.PrinterName;
         return true;
+    }
+
+    /// <summary>
+    /// 回退②：查当前账号绑定的打印设备（nc_sys_printer_bindings → 最近更新的绑定）。
+    /// 桌面端本就直查 nc_sys_print_devices 定向，这里沿用同一套跨栈直查口径。
+    /// 查不到 / 查询失败 → null（调用方保持 target 留 NULL，只告警不阻断入队）。
+    /// </summary>
+    private async Task<long?> ResolveUserBoundDeviceIdAsync(CancellationToken ct)
+    {
+        var userId = App.CurrentUserId;
+        if (!userId.HasValue)
+        {
+            return null;
+        }
+
+        const string sql = @"SELECT b.device_id
+                               FROM nc_sys_printer_bindings b
+                               JOIN nc_sys_print_devices d ON d.id = b.device_id
+                              WHERE b.user_id = $1 AND d.is_active IS NOT FALSE
+                              ORDER BY b.is_default DESC, b.updated_at DESC, b.id DESC
+                              LIMIT 1";
+
+        var result = await _db.ExecuteScalarAsync<long>(sql, ct, userId.Value);
+        if (result.IsFailure)
+        {
+            LogWarn($"查询账号打印机绑定失败，target 留 NULL: {result.ErrorCode} {result.Message}");
+            return null;
+        }
+
+        // 无行时泛型 ExecuteScalarAsync<T> 返回 Success(default)=0；设备 id 为 BIGSERIAL 恒 > 0
+        if (result.Value <= 0)
+        {
+            LogInfo($"当前账号无可用打印机绑定（nc_sys_printer_bindings）: UserId={userId.Value}");
+            return null;
+        }
+
+        return result.Value;
+    }
+
+    /// <summary>回退②配套：取该绑定的打印机名（Agent 送印用 printer_name 列）；查不到返回 null。</summary>
+    private async Task<string?> ResolveBoundPrinterNameAsync(long deviceId, CancellationToken ct)
+    {
+        var userId = App.CurrentUserId;
+        if (!userId.HasValue)
+        {
+            return null;
+        }
+
+        const string sql = @"SELECT printer_name
+                               FROM nc_sys_printer_bindings
+                              WHERE user_id = $1 AND device_id = $2
+                              ORDER BY is_default DESC, updated_at DESC, id DESC
+                              LIMIT 1";
+
+        var result = await _db.ExecuteScalarAsync<string>(sql, ct, userId.Value, deviceId);
+        return result.IsSuccess ? result.Value : null;
     }
 
     /// <summary>

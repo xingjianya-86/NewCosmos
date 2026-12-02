@@ -47,6 +47,11 @@
 - 照片三处重复实现收敛为共用单点：推送打印（权限门控/组任务/入队 → `PhotoPrintPushHelper`）、缩略图与 WebP 预览转码（→ `PhotoDisplayHelper`）、导出文件名（→ `PhotoNameBuilder.BuildExportFileName`）、版式选项与「按默认」解析（→ `PhotoLayoutConstants`），行为与文案保持一致
 
 ### 修复
+- **手机推送打印任务 `target` 恒 NULL → 卡死无人认领**：手机端「推送打印证明」（`ArchiveQueryViewModel.PushPrintProofAsync`）与 `RunPushAsync` 直接入队，`TryResolveTargetAsync` 按 `machine_name = 本机名` 查 `nc_sys_print_devices`，手机机器名永远查不到 → `target_device_id` 落 NULL；而 Web Agent 认领 SQL 是 `target_device_id = $5`（NULL 永不匹配），唯一消费者（本机 MAUI 代理，`target_device_id IS NULL`）现网 PC 并不跑 → 任务永久 Pending（Web 侧 12-02 实测 3 条卡 3.5 小时，同期 target 任务全部 Completed）。修复：
+  ① `EnqueueAsync` **强制**解析定向目标（入队本身即"推给别人打"，不再受 `OutputMode=Local` 约束——该开关只应决定 `RunPrintAsync` 走本地还是队列）；
+  ② `TryResolveTargetAsync` 增加**第二级回退**：本机设备查不到时按当前账号 `nc_sys_printer_bindings` 取设备 + 默认打印机（与桌面端直查 `nc_sys_print_devices` 同一套跨栈直查口径），并把绑定打印机写进 `printer_name`（Agent 送印用的就是这一列，兑现"在电脑端用 PC 默认打印机打印"）；
+  ③ 两级都查不到仍留 NULL、不阻断入队（保留桌面端本机代理既有语义），由 Web 侧兜底消费。
+  Web 侧同步已做：认领兜底 `OR target_device_id IS NULL`、重试自愈补 target、入队绑定拦截、任务列表「无定向」标红告警（见 NewCosmosWeb 提交 `批次：打印任务无定向僵尸链路收口`）。
 - **异地协助表单「办结」按钮不显示（死路）**：新建异地协助只设 `OperationMode`、不走 `LoadApplicationAsync`，模式派生绑定（办结按钮/标题/横幅/「返回列表」）从未通知，界面停在低收入认定样式且底部第 5 格空白，Step5「执行判定」一点又提示"请去点办结"、而办结按钮不存在，形成死路。`FormViewModelBase` 补 `OperationMode` 变更钩子 → `ApplicationFormViewModel` 统一调 `NotifyModeDependentProperties()`（覆盖页面入口/保存后转 Edit/办结后等一切入口）；Step5 对异地协助隐藏判定区改为提示卡；办结改为**先校验姓名/身份证再自动保存后办结**（与 Web 同口径，去掉"请先保存记录后再办结"拦截）。
 - 特困供养人员取消备案表：业务审批时间（村委会/乡镇两处共用同键）原取首次审批时间（= 纳入时间），改为**停发办理日**（`stop_date`），与取消时间同口径；`DestitutePrintDataBuilder` 单点修正，退出直出与档案制作中心同时生效
 - 消除编译警告 CS8601（临时救助表单户籍快照赋值补空值兜底）；Code 构建现为 **0 警告 0 错误**。

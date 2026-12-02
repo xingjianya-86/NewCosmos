@@ -13,11 +13,18 @@ public interface IPrintJobFactory
     Task<Result<PrintJob>> EnqueueAsync(PrintJobRequest request, CancellationToken ct = default);
 
     /// <summary>
-    /// 解析并固化定向推送目标（方案A）：OutputMode=Queue 且模板/字段不含 SIGNATURE_* 占位时，
-    /// 按本机 machine_name 查 nc_sys_print_devices 并写入 target_*；否则返回 false、target 留 NULL。
+    /// 解析并固化定向推送目标（方案A）：模板/字段不含 SIGNATURE_* 占位时，
+    /// 先按本机 machine_name 查 nc_sys_print_devices，查不到再回退按**当前账号的打印机绑定**
+    /// （nc_sys_printer_bindings → 设备 + 打印机，手机/未注册本机的机器走这条）写入 target_*；
+    /// 仍解析不到返回 false、target 留 NULL（交本机打印代理消费，Web 侧已对 NULL 兜底认领）。
     /// 已解析或已置 SkipTargetResolution 时不重复查询。
     /// </summary>
-    Task<bool> TryResolveTargetAsync(PrintJobRequest request, CancellationToken ct = default);
+    /// <param name="ignoreOutputMode">
+    /// true = 跳过 OutputMode=Local 的早退（入队动作本身已是"推给别人打"，不该再受本地打印开关约束）；
+    /// false = 保持 Local 模式不解析（QueuePrintRunner 决定本地还是队列时用）。
+    /// </param>
+    Task<bool> TryResolveTargetAsync(
+        PrintJobRequest request, bool ignoreOutputMode = false, CancellationToken ct = default);
 
     /// <summary>临时救助推送打印（构建单据字段后入队；copies 缺省时取模板配置的默认份数）。</summary>
     Task<Result<PrintJob>> EnqueueTempReliefAsync(

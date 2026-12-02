@@ -50,8 +50,8 @@ public class QueuePrintRunner : BaseService, IQueuePrintRunner
             return QueuePrintOutcome.FromLocal(await localPrint(ct));
         }
 
-        // Local 模式 / 含签名占位 / 本机未注册打印代理 → 回退现状本地打印（原因在工厂侧留痕）
-        if (!await _factory.TryResolveTargetAsync(request, ct))
+        // Local 模式 / 含签名占位 / 两级都查不到设备 → 回退现状本地打印（原因在工厂侧留痕）
+        if (!await _factory.TryResolveTargetAsync(request, ignoreOutputMode: false, ct))
             return QueuePrintOutcome.FromLocal(await localPrint(ct));
 
         var enqueue = await _factory.EnqueueAsync(request, ct);
@@ -67,7 +67,9 @@ public class QueuePrintRunner : BaseService, IQueuePrintRunner
     {
         ValidateNotNull(request, nameof(request));
 
-        // 现状入队：Local 模式 target 恒 NULL → 本机打印代理消费；Queue 模式解析失败/含签名同样回退本机代理
+        // 入队：EnqueueAsync 内**强制**解析定向目标（① 本机设备 ② 账号打印机绑定回退），
+        // 两级都查不到才留 NULL 交本机代理（Web 侧认领已对 NULL 兜底）。target 为空时没有远端任务可等，
+        // 直接按"已入队"返回。
         var enqueue = await _factory.EnqueueAsync(request, ct);
         if (enqueue.IsFailure)
             return Result.Failure<QueuePrintOutcome>(enqueue.ErrorCode, enqueue.Message);
