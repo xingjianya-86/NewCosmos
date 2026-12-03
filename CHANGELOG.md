@@ -49,6 +49,10 @@
 - 照片三处重复实现收敛为共用单点：推送打印（权限门控/组任务/入队 → `PhotoPrintPushHelper`）、缩略图与 WebP 预览转码（→ `PhotoDisplayHelper`）、导出文件名（→ `PhotoNameBuilder.BuildExportFileName`）、版式选项与「按默认」解析（→ `PhotoLayoutConstants`），行为与文案保持一致
 
 ### 修复
+- **Android versionCode 改为大版本/小版本优先**：原 `ApplicationVersion` 只取版本号日期段，
+  导致 `2.4.20261203` 会被 `2.3.20261207` 的日期挡住。现改为
+  `major*100000000 + minor*1000000 + YYMMDD`：大版本或小版本更高时日期无需递增，
+  只有大/小版本相同时才比较日期；`publish_release.ps1` / `publish_all.ps1` 同口径。
 - **转移净收入「计入收入」为 0**：月收入体系下计入收入应恒等于月发放额（发放次数只是参考字段）。
   桌面端加载时按 Core 口径归一并保存时写入月发放额，收入汇总同步改用 `MonthlyAmount`。
 - **模板10「户主及家庭成员状况」误拼赡养人且字段缺失**：模板10 改为只传 `sharedMembers`

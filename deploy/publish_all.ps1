@@ -144,6 +144,18 @@ if ($Version -eq "") {
 }
 if ($Version -notmatch '^\d+\.\d+\.\d{8}$') { throw "版本号格式应为 主.次.yyyyMMdd，如 1.1.20261010（当前: $Version）" }
 
+# Android versionCode：大版本*100000000 + 小版本*1000000 + YYMMDD。
+# 大/小版本更高时日期可以不递增；只有大/小版本相同时才由日期决定。
+function Get-AndroidVersionCode([string]$VersionText) {
+    $parts = $VersionText.Trim().TrimStart('v', 'V').Split('.')
+    if ($parts.Count -lt 3 -or $parts[0] -notmatch '^\d+$' -or $parts[1] -notmatch '^\d+$' -or $parts[2] -notmatch '^\d{8}$') {
+        throw "版本号格式应为 主.次.yyyyMMdd（当前: $VersionText）"
+    }
+    $code = [int]$parts[0] * 100000000 + [int]$parts[1] * 1000000 + [int]$parts[2].Substring(2)
+    if ($code -gt 2147483647) { throw "Android versionCode 超出 int32 上限: $VersionText -> $code" }
+    return $code
+}
+
 # ── 交互向导（运行后按 Y/F 选择；已显式传入的参数不再询问；自动化用 -NonInteractive 关闭）──
 # DryRun 跳过向导（只体检与打印计划，不构建；原实现 DryRun 仍被 5 个 Read-Host 卡住）。
 if (-not $NonInteractive -and -not $DryRun) {
@@ -334,10 +346,11 @@ else { Write-Host "跳过模板字段体检（-SkipTemplateCheck）" -Foreground
 # 必须在平台分支之前执行：原先同步只在 publish_release.ps1（Windows 分支）里做，
 # -SkipWindows 时不会同步，Android 清单沿用 csproj 旧版本号 → 手机端判定"已是最新"而不更新。
 Write-Step "同步版本号（csproj / app.ini / iss）"
-$numeric = ($Version -split '\.')[2]
+$date = ($Version -split '\.')[2]
+$versionCode = Get-AndroidVersionCode $Version
 $csproj = [IO.File]::ReadAllText($csprojPath)
 $csproj = [regex]::Replace($csproj, '<ApplicationDisplayVersion>[^<]*</ApplicationDisplayVersion>', "<ApplicationDisplayVersion>$Version</ApplicationDisplayVersion>")
-$csproj = [regex]::Replace($csproj, '<ApplicationVersion>[^<]*</ApplicationVersion>', "<ApplicationVersion>$numeric</ApplicationVersion>")
+$csproj = [regex]::Replace($csproj, '<ApplicationVersion>[^<]*</ApplicationVersion>', "<ApplicationVersion>$versionCode</ApplicationVersion>")
 [IO.File]::WriteAllText($csprojPath, $csproj, (New-Object System.Text.UTF8Encoding($false)))
 
 $appIniPath = Join-Path $Repo "config\app.ini"
@@ -348,13 +361,13 @@ $appIni = [regex]::Replace($appIni, '(?m)^Version=.*$', "Version=$Version")
 $issPath = Join-Path $Repo "installer\NewCosmosSetup.iss"
 $iss = [IO.File]::ReadAllText($issPath)
 $iss = [regex]::Replace($iss, '#define MyAppVersion "[^"]*"', "#define MyAppVersion ""$Version""")
-$yearV = [int]$numeric.Substring(0, 4)
-$mdV   = [int]$numeric.Substring(4, 4)
+$yearV = [int]$date.Substring(0, 4)
+$mdV   = [int]$date.Substring(4, 4)
 # 主次版本从 $Version 派生（勿硬编码：历史 1.1 硬编码在版本升到 1.2 后导致文件属性版本主次不一致）
 $majorMinor = ($Version -split '\.')[0..1] -join '.'
 $iss = [regex]::Replace($iss, 'VersionInfoVersion=[0-9.]+', "VersionInfoVersion=$majorMinor.$yearV.$mdV")
 [IO.File]::WriteAllText($issPath, $iss, (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "已同步：$Version / $numeric / VersionInfo=$majorMinor.$yearV.$mdV"
+Write-Host "已同步：$Version / versionCode=$versionCode / VersionInfo=$majorMinor.$yearV.$mdV"
 
 $releaseDir = Join-Path $Repo "publish\release\$Version"
 $apkName    = "NewCosmosSetup_$Version.apk"

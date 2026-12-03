@@ -37,7 +37,7 @@
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>2.3.20261207</ApplicationDisplayVersion>
-		<ApplicationVersion>20261207</ApplicationVersion>
+		<ApplicationVersion>203261207</ApplicationVersion>
 
 		<!-- MSIX Packaging -->
 		<WindowsPackageType Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">None</WindowsPackageType>

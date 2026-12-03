@@ -56,7 +56,20 @@ if ($DbHost -eq "") { $DbHost = $ServerHost }
 
 if ($MinSupported -eq "") { $MinSupported = $Version }
 if ($Version -notmatch '^\d+\.\d+\.\d{8}$') { throw "版本号格式应为 主.次.yyyyMMdd，如 1.1.20260918（当前: $Version）" }
-$numeric = ($Version -split '\.')[2]
+# Android versionCode：大版本*100000000 + 小版本*1000000 + YYMMDD。
+# 大/小版本更高时日期可以不递增；只有大/小版本相同时才由日期决定。
+function Get-AndroidVersionCode([string]$VersionText) {
+    $parts = $VersionText.Trim().TrimStart('v', 'V').Split('.')
+    if ($parts.Count -lt 3 -or $parts[0] -notmatch '^\d+$' -or $parts[1] -notmatch '^\d+$' -or $parts[2] -notmatch '^\d{8}$') {
+        throw "版本号格式应为 主.次.yyyyMMdd（当前: $VersionText）"
+    }
+    $code = [int]$parts[0] * 100000000 + [int]$parts[1] * 1000000 + [int]$parts[2].Substring(2)
+    if ($code -gt 2147483647) { throw "Android versionCode 超出 int32 上限: $VersionText -> $code" }
+    return $code
+}
+
+$date = ($Version -split '\.')[2]
+$versionCode = Get-AndroidVersionCode $Version
 
 function Write-Step([string]$text) { Write-Host ""; Write-Host "== $text ==" -ForegroundColor Cyan }
 
@@ -69,7 +82,7 @@ if (-not $SkipVersionSync) {
     $csprojPath = Join-Path $repo "NewCosmos.csproj"
     $csproj = [IO.File]::ReadAllText($csprojPath)
     $csproj = [regex]::Replace($csproj, '<ApplicationDisplayVersion>[^<]*</ApplicationDisplayVersion>', "<ApplicationDisplayVersion>$Version</ApplicationDisplayVersion>")
-    $csproj = [regex]::Replace($csproj, '<ApplicationVersion>[^<]*</ApplicationVersion>', "<ApplicationVersion>$numeric</ApplicationVersion>")
+    $csproj = [regex]::Replace($csproj, '<ApplicationVersion>[^<]*</ApplicationVersion>', "<ApplicationVersion>$versionCode</ApplicationVersion>")
     [IO.File]::WriteAllText($csprojPath, $csproj, (New-Object System.Text.UTF8Encoding($false)))
 
     $appIniPath = Join-Path $repo "config\app.ini"
@@ -80,14 +93,14 @@ if (-not $SkipVersionSync) {
     $issPath = Join-Path $repo "installer\NewCosmosSetup.iss"
     $iss = [IO.File]::ReadAllText($issPath)
     $iss = [regex]::Replace($iss, '#define MyAppVersion "[^"]*"', "#define MyAppVersion ""$Version""")
-    $year = [int]$numeric.Substring(0, 4)
-    $md = [int]$numeric.Substring(4, 4)
+    $year = [int]$date.Substring(0, 4)
+    $md = [int]$date.Substring(4, 4)
     # 主次版本从 $Version 派生（勿硬编码：历史 1.1 硬编码在版本升到 1.2 后导致文件属性版本主次不一致）
     $majorMinor = ($Version -split '\.')[0..1] -join '.'
     $iss = [regex]::Replace($iss, 'VersionInfoVersion=[0-9.]+', "VersionInfoVersion=$majorMinor.$year.$md")
     [IO.File]::WriteAllText($issPath, $iss, (New-Object System.Text.UTF8Encoding($false)))
 
-    Write-Host "已同步：$Version / $numeric / VersionInfo=$majorMinor.$year.$md"
+    Write-Host "已同步：$Version / versionCode=$versionCode / VersionInfo=$majorMinor.$year.$md"
 }
 
 # ── 2. 发布与打包 ──
@@ -269,7 +282,7 @@ if (-not $SkipUpload) {
 if ($env:NEWCOSMOS_DB_PASSWORD -and (Test-Path -LiteralPath $PsqlPath)) {
     Write-Step "记录发布历史 nc_sys_app_versions"
     $escapedNotes = $notesText.Replace("'", "''")
-    $sql = "INSERT INTO nc_sys_app_versions (version, build_number, channel, notes) VALUES ('$Version', '$numeric', '$Channel', '$escapedNotes');"
+    $sql = "INSERT INTO nc_sys_app_versions (version, build_number, channel, notes) VALUES ('$Version', '$versionCode', '$Channel', '$escapedNotes');"
     # psql 通过 -c 传中文在 Windows 控制台会按 GBK 编码失败：写 UTF-8 文件 + PGCLIENTENCODING 执行
     $sqlFile = Join-Path $env:TEMP "newcosmos_release_$Version.sql"
     [IO.File]::WriteAllText($sqlFile, $sql, (New-Object System.Text.UTF8Encoding($false)))
