@@ -1688,35 +1688,20 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         new DictItemOption { Key = DictionaryConstants.RigidExpenditureType.LIVING, Display = "生活" }
     };
 
-    public List<string> PropertyIncomeTypeOptions { get; } = new()
-    {
-        "存款利息",
-        "房产租金",
-        "股息红利",
-        "无形资产收益",
-        "其他"
-    };
+    public List<string> PropertyIncomeTypeOptions { get; } = IncomeTypeConstants.PropertyIncomeType.All
+        .Select(IncomeDetailTypeMapper.GetPropertyIncomeTypeDisplay).ToList();
 
-    public List<string> LaborSubTypeOptions { get; } = new()
-    {
-        IncomeTypeConstants.LaborSubType.WAGE,
-        IncomeTypeConstants.LaborSubType.BONUS,
-        IncomeTypeConstants.LaborSubType.ALLOWANCE
-    };
+    public List<string> LaborSubTypeOptions { get; } = IncomeTypeConstants.LaborSubType.All
+        .Select(IncomeDetailTypeMapper.GetLaborSubTypeDisplay).ToList();
 
-    public List<string> BusinessSubTypeOptions { get; } = new()
-    {
-        IncomeTypeConstants.BusinessSubType.AGRICULTURE,
-        IncomeTypeConstants.BusinessSubType.COMMERCE
-    };
+    public List<string> BusinessSubTypeOptions { get; } = IncomeTypeConstants.BusinessSubType.All
+        .Select(IncomeDetailTypeMapper.GetBusinessSubTypeDisplay).ToList();
 
-    public List<string> TransferSubTypeOptions { get; } = new()
-    {
-        IncomeTypeConstants.TransferSubType.PENSION,
-        IncomeTypeConstants.TransferSubType.LOW_INCOME_SUBSIDY,
-        IncomeTypeConstants.TransferSubType.DISABILITY_SUBSIDY,
-        IncomeTypeConstants.TransferSubType.OTHER_SUBSIDY
-    };
+    public List<string> BusinessEntityTypeOptions { get; } = IncomeTypeConstants.BusinessEntityType.All
+        .Select(IncomeDetailTypeMapper.GetBusinessEntityTypeDisplay).ToList();
+
+    public List<string> TransferSubTypeOptions { get; } = IncomeTypeConstants.TransferSubType.All
+        .Select(IncomeDetailTypeMapper.GetTransferSubTypeDisplay).ToList();
 
     public List<string> LandUsageOptions { get; } = new()
     {

@@ -98,6 +98,10 @@ tables:
         type: character varying
         nullable: true
         comment: 经营类型
+      - name: business_entity_type
+        type: character varying
+        nullable: true
+        comment: 经营主体类型
       - name: registered_capital
         type: numeric
         nullable: true

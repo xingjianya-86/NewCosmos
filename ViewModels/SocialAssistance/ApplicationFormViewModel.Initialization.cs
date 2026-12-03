@@ -1245,14 +1245,37 @@ public partial class ApplicationFormViewModel
                     BreedingIncomes.Clear();
                     RigidExpenditures.Clear();
 
-                    foreach (var item in economicResult.Value.LaborIncomes) LaborIncomes.Add(item);
-                    foreach (var item in economicResult.Value.BusinessIncomes) BusinessIncomes.Add(item);
-                    foreach (var item in economicResult.Value.PropertyIncomes) PropertyIncomes.Add(item);
-                    foreach (var item in economicResult.Value.TransferIncomes) TransferIncomes.Add(item);
+                    // 收入明细枚举列在库内是英文 key，桌面端 Picker/打印继续用中文显示值：
+                    // 加载时转中文，保存时由 EconomicDetailService 统一归一回 key。
+                    foreach (var item in economicResult.Value.LaborIncomes)
+                    {
+                        item.IncomeSubType = IncomeDetailTypeMapper.GetLaborSubTypeDisplay(item.IncomeSubType);
+                        LaborIncomes.Add(item);
+                    }
+                    foreach (var item in economicResult.Value.BusinessIncomes)
+                    {
+                        item.VendorType = IncomeDetailTypeMapper.GetBusinessSubTypeDisplay(item.VendorType);
+                        item.BusinessEntityType = IncomeDetailTypeMapper.GetBusinessEntityTypeDisplay(item.BusinessEntityType);
+                        BusinessIncomes.Add(item);
+                    }
+                    foreach (var item in economicResult.Value.PropertyIncomes)
+                    {
+                        item.IncomeType = IncomeDetailTypeMapper.GetPropertyIncomeTypeDisplay(item.IncomeType);
+                        PropertyIncomes.Add(item);
+                    }
+                    foreach (var item in economicResult.Value.TransferIncomes)
+                    {
+                        item.IncomeType = IncomeDetailTypeMapper.GetTransferSubTypeDisplay(item.IncomeType);
+                        TransferIncomes.Add(item);
+                    }
                     foreach (var item in economicResult.Value.OtherIncomes) OtherIncomes.Add(item);
                     foreach (var item in economicResult.Value.Subsidies) Subsidies.Add(item);
                     foreach (var item in economicResult.Value.BreedingIncomes) BreedingIncomes.Add(item);
-                    foreach (var item in economicResult.Value.RigidExpenditures) RigidExpenditures.Add(item);
+                    foreach (var item in economicResult.Value.RigidExpenditures)
+                    {
+                        item.ExpenditureType = IncomeDetailTypeMapper.NormalizeRigidExpenditureType(item.ExpenditureType);
+                        RigidExpenditures.Add(item);
+                    }
 
                     // 加载家庭财产
                     FamilyProperties.Clear();
@@ -1925,6 +1948,13 @@ public partial class ApplicationFormViewModel
                 {
                     SelectedCity = CityOptions[0];
                 }
+                // 省份切换后，旧城市若不属于新省 → 清空（否则会出现「江苏省 + 牡丹江市」
+                // 这类跨省串档；Picker 的选项被替换后不一定回写 SelectedItem）。
+                else if (!string.IsNullOrEmpty(SelectedCity) && !CityOptions.Contains(SelectedCity))
+                {
+                    SelectedCity = string.Empty;
+                    if (CityOptions.Count > 0) SelectedCity = CityOptions[0];
+                }
             }
             else
             {
@@ -1970,6 +2000,15 @@ public partial class ApplicationFormViewModel
                 if (DistrictOptions.Count > 0 && string.IsNullOrEmpty(SelectedDistrict))
                 {
                     SelectedDistrict = DistrictOptions[0];
+                }
+                // 城市切换后，旧区县若不属于新市 → 清空（防跨市串档）。
+                else if (
+                    !string.IsNullOrEmpty(SelectedDistrict)
+                    && !DistrictOptions.Contains(SelectedDistrict)
+                )
+                {
+                    SelectedDistrict = string.Empty;
+                    if (DistrictOptions.Count > 0) SelectedDistrict = DistrictOptions[0];
                 }
             }
         }

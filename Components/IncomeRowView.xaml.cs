@@ -3,8 +3,8 @@ using System.Windows.Input;
 namespace NewCosmos.Components;
 
 /// <summary>
-/// 收入明细行共享视图（2026-11 表单模板收敛）：成员 Picker / 子类型 Picker / 描述 Entry / 月收入 / 删除按钮
-/// 五段布局由 13 个 BindableProperty 驱动，可选行按 Show* 开关塌缩。
+/// 收入明细行共享视图（2026-11 表单模板收敛）：成员 Picker / 子类型 Picker / 二级子类型 Picker /
+/// 描述 Entry / 月收入 / 删除按钮；可选行按 Show* 开关塌缩。
 /// 原 Step3 五类收入（务工/经营/财产/转移/其他）各 ~40 行逐行重复模板收敛为一处；
 /// 差异（选项源、绑定字段名、占位符、删除命令）全部经外层 DataTemplate 传入，实体类型不变。
 /// </summary>
@@ -27,6 +27,15 @@ public partial class IncomeRowView : ContentView
 
     public static readonly BindableProperty SubTypeProperty =
         BindableProperty.Create(nameof(SubType), typeof(string), typeof(IncomeRowView), null, BindingMode.TwoWay);
+
+    public static readonly BindableProperty ShowSecondarySubTypeProperty =
+        BindableProperty.Create(nameof(ShowSecondarySubType), typeof(bool), typeof(IncomeRowView), false);
+
+    public static readonly BindableProperty SecondarySubTypeItemsProperty =
+        BindableProperty.Create(nameof(SecondarySubTypeItems), typeof(System.Collections.IEnumerable), typeof(IncomeRowView));
+
+    public static readonly BindableProperty SecondarySubTypeProperty =
+        BindableProperty.Create(nameof(SecondarySubType), typeof(string), typeof(IncomeRowView), null, BindingMode.TwoWay);
 
     public static readonly BindableProperty ShowDescriptionProperty =
         BindableProperty.Create(nameof(ShowDescription), typeof(bool), typeof(IncomeRowView), false);
@@ -84,6 +93,24 @@ public partial class IncomeRowView : ContentView
     {
         get => (string?)GetValue(SubTypeProperty);
         set => SetValue(SubTypeProperty, value);
+    }
+
+    public bool ShowSecondarySubType
+    {
+        get => (bool)GetValue(ShowSecondarySubTypeProperty);
+        set => SetValue(ShowSecondarySubTypeProperty, value);
+    }
+
+    public System.Collections.IEnumerable? SecondarySubTypeItems
+    {
+        get => (System.Collections.IEnumerable?)GetValue(SecondarySubTypeItemsProperty);
+        set => SetValue(SecondarySubTypeItemsProperty, value);
+    }
+
+    public string? SecondarySubType
+    {
+        get => (string?)GetValue(SecondarySubTypeProperty);
+        set => SetValue(SecondarySubTypeProperty, value);
     }
 
     public bool ShowDescription
