@@ -177,6 +177,15 @@ public class EconomicDetailService : BaseService, IEconomicDetailService
             data.BusinessIncomes = await businessIncomesTask;
             data.PropertyIncomes = await propertyIncomesTask;
             data.TransferIncomes = await transferIncomesTask;
+            // 月收入体系：计入收入 = 月发放额。历史 total_amount 可能为 0，
+            // 读侧先按 Core 口径归一，避免表单/打印显示 0。
+            foreach (var item in data.TransferIncomes)
+            {
+                if (item.MonthlyAmount is decimal monthlyAmount)
+                {
+                    item.TotalAmount = monthlyAmount;
+                }
+            }
             data.OtherIncomes = await otherIncomesTask;
             data.RigidExpenditures = await rigidExpendituresTask;
             data.FamilyProperties = await familyPropertiesTask;
@@ -328,17 +337,19 @@ public class EconomicDetailService : BaseService, IEconomicDetailService
              work_unit, monthly_income, months_worked, annual_income, remark, created_at)", 12,
             items.Select(item => new object?[] {
                 applicationId, item.MemberId, item.MemberName, item.MemberIdCard, item.MemberAge,
-                item.IncomeSubType, item.WorkUnit,
+                IncomeDetailTypeMapper.NormalizeLaborSubType(item.IncomeSubType), item.WorkUnit,
                 item.MonthlyIncome, item.MonthsWorked,
                 item.AnnualIncome, item.Remark, DateTime.Now }).ToList(), ct);
 
     private Task InsertBusinessIncomesAsync(long applicationId, List<BusinessIncome> items, CancellationToken ct)
         => InsertRowsAsync(@"INSERT INTO nc_biz_business_incomes
             (application_id, member_id, member_name, member_id_card, member_age,
-             vendor_type, company_name, monthly_income, created_at)", 9,
+             vendor_type, business_entity_type, company_name, monthly_income, created_at)", 10,
             items.Select(item => new object?[] {
                 applicationId, item.MemberId, item.MemberName, item.MemberIdCard, item.MemberAge,
-                item.VendorType, item.CompanyName,
+                IncomeDetailTypeMapper.NormalizeBusinessSubType(item.VendorType),
+                IncomeDetailTypeMapper.NormalizeBusinessEntityType(item.BusinessEntityType),
+                item.CompanyName,
                 item.MonthlyIncome, DateTime.Now }).ToList(), ct);
 
     private Task InsertPropertyIncomesAsync(long applicationId, List<PropertyIncome> items, CancellationToken ct)
@@ -347,7 +358,8 @@ public class EconomicDetailService : BaseService, IEconomicDetailService
              income_type, property_description, amount, created_at)", 9,
             items.Select(item => new object?[] {
                 applicationId, item.MemberId, item.MemberName, item.MemberIdCard, item.MemberAge,
-                item.IncomeType, item.PropertyDescription, item.Amount, DateTime.Now }).ToList(), ct);
+                IncomeDetailTypeMapper.NormalizePropertyIncomeType(item.IncomeType),
+                item.PropertyDescription, item.Amount, DateTime.Now }).ToList(), ct);
 
     private Task InsertTransferIncomesAsync(long applicationId, List<TransferIncome> items, CancellationToken ct)
         => InsertRowsAsync(@"INSERT INTO nc_biz_transfer_incomes
@@ -355,7 +367,10 @@ public class EconomicDetailService : BaseService, IEconomicDetailService
              income_type, monthly_amount, months_or_times, total_amount, created_at)", 10,
             items.Select(item => new object?[] {
                 applicationId, item.MemberId, item.MemberName, item.MemberIdCard, item.MemberAge,
-                item.IncomeType, item.MonthlyAmount, item.MonthsOrTimes, item.TotalAmount, DateTime.Now }).ToList(), ct);
+                IncomeDetailTypeMapper.NormalizeTransferSubType(item.IncomeType),
+                item.MonthlyAmount, item.MonthsOrTimes,
+                // 月收入体系：计入收入 = 月发放额；发放次数只是参考字段。
+                item.MonthlyAmount ?? item.TotalAmount, DateTime.Now }).ToList(), ct);
 
     private Task InsertOtherIncomesAsync(long applicationId, List<OtherIncome> items, CancellationToken ct)
         => InsertRowsAsync(@"INSERT INTO nc_biz_other_incomes
@@ -381,7 +396,7 @@ public class EconomicDetailService : BaseService, IEconomicDetailService
             (application_id, member_id, member_name, member_id_card, person_description, remark, expenditure_type, amount, created_at)", 9,
             items.Select(item => new object?[] {
                 applicationId, item.MemberId, item.MemberName, item.MemberIdCard, item.PersonDescription, item.Remark,
-                item.ExpenditureType, item.Amount, DateTime.Now }).ToList(), ct);
+                IncomeDetailTypeMapper.NormalizeRigidExpenditureType(item.ExpenditureType), item.Amount, DateTime.Now }).ToList(), ct);
 
     private Task InsertFamilyPropertiesAsync(long applicationId, List<FamilyProperty> items, CancellationToken ct)
         => InsertRowsAsync(@"INSERT INTO nc_biz_properties

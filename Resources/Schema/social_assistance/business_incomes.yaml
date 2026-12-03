@@ -24,7 +24,11 @@ tables:
       - name: vendor_type
         type: VARCHAR(50)
         nullable: true
-        comment: 经营类型
+        comment: 经营类型（Agriculture/Commerce）
+      - name: business_entity_type
+        type: VARCHAR(50)
+        nullable: true
+        comment: 经营主体类型（IndividualBusiness/Enterprise/Cooperative/Other）
       - name: registered_capital
         type: NUMERIC(18,2)
         nullable: true

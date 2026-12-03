@@ -12,7 +12,7 @@ public static class WideTableColumns
     public const string BusinessIncomesColumns =
         "id, application_id, company_name, vendor_type, registered_capital, business_scope," +
         "operating_income, operating_cost, net_income, address, created_at, deleted_at," +
-        "member_id, member_name, member_id_card, member_age, monthly_income";
+        "member_id, member_name, member_id_card, member_age, monthly_income, business_entity_type";
 
     /// <summary>nc_biz_capability_assessments 全列（按列序）</summary>
     public const string CapabilityAssessmentsColumns =

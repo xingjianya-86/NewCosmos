@@ -91,6 +91,10 @@ public partial class BusinessIncome : ObservableObject
     [ObservableProperty]
     private string _vendorType = string.Empty;
 
+    /// <summary>经营主体类型 key（个体户/企业/合作社/其他）</summary>
+    [ObservableProperty]
+    private string _businessEntityType = string.Empty;
+
     /// <summary>月收入（元/月）</summary>
     [ObservableProperty]
     private decimal? _monthlyIncome;

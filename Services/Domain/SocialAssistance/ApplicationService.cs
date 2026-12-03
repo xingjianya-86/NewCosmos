@@ -1632,8 +1632,8 @@ public class ApplicationService : BaseService, IApplicationService
 
         // 复制经营收入
         var businessSql = @"INSERT INTO nc_biz_business_incomes 
-            (application_id, member_name, member_id_card, member_age, company_name, vendor_type, monthly_income, created_at)
-            SELECT $1, member_name, member_id_card, member_age, company_name, vendor_type, monthly_income, NOW()
+            (application_id, member_name, member_id_card, member_age, company_name, vendor_type, business_entity_type, monthly_income, created_at)
+            SELECT $1, member_name, member_id_card, member_age, company_name, vendor_type, business_entity_type, monthly_income, NOW()
             FROM nc_biz_business_incomes WHERE application_id = $2 AND deleted_at IS NULL";
         await ExecOrThrowAsync(_db, businessSql, ct, targetAppId, sourceAppId);
 

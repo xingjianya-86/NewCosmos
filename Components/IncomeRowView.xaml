@@ -17,12 +17,12 @@
                IsEditable="{Binding BindingContext.IsEconomyEditable, Source={x:Reference StepRoot}}"
                RemoveCommand="{Binding BindingContext.RemoveLaborIncomeCommand, Source={x:Reference StepRoot}}"
                RemoveParameter="{Binding .}"/>
-         可选行（成员/子类型/描述）由 Show* 开关控制，隐藏行在 Grid 中塌缩为 0 高度。
+         可选行（成员/子类型/二级子类型/描述）由 Show* 开关控制，隐藏行在 Grid 中塌缩为 0 高度。
          Amount 为 string 型 BP：Entry.Text↔string↔实体 decimal 的两段转换与原
          Entry.Text↔decimal 直连同走 TypeConverter，语义一致（清空→null/保持不变同原）。 -->
     <Border Padding="8" Margin="2" StrokeShape="RoundRectangle 6"
             BackgroundColor="{StaticResource Gray50}" Stroke="{StaticResource Gray200}" StrokeThickness="1">
-        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="4" RowSpacing="4">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4" RowSpacing="4">
 
             <!-- 行0：成员 Picker（ShowMember） -->
             <Picker x:Name="MemberPicker"
@@ -42,8 +42,18 @@
                     IsVisible="{Binding ShowSubType, Source={x:Reference Root}}"
                     IsEnabled="{Binding IsEditable, Source={x:Reference Root}}"/>
 
-            <!-- 行2：描述 Entry（ShowDescription） -->
-            <Entry x:Name="DescriptionEntry" Grid.Row="2"
+            <!-- 行2：二级子类型 Picker（经营主体类型；ShowSecondarySubType） -->
+            <Picker x:Name="SecondarySubTypePicker" Grid.Row="2"
+                    ItemsSource="{Binding SecondarySubTypeItems, Source={x:Reference Root}}"
+                    SelectedItem="{Binding SecondarySubType, Source={x:Reference Root}, Mode=TwoWay}"
+                    Title="经营主体类型"
+                    FontSize="{OnPlatform WinUI=17, Android=16, Default=17}" HeightRequest="36"
+                    VerticalOptions="Center"
+                    IsVisible="{Binding ShowSecondarySubType, Source={x:Reference Root}}"
+                    IsEnabled="{Binding IsEditable, Source={x:Reference Root}}"/>
+
+            <!-- 行3：描述 Entry（ShowDescription） -->
+            <Entry x:Name="DescriptionEntry" Grid.Row="3"
                    Text="{Binding Description, Source={x:Reference Root}, Mode=TwoWay}"
                    FontSize="{OnPlatform WinUI=17, Android=16, Default=17}"
                    Placeholder="{Binding DescriptionPlaceholder, Source={x:Reference Root}}"
@@ -51,8 +61,8 @@
                    IsVisible="{Binding ShowDescription, Source={x:Reference Root}}"
                    IsEnabled="{Binding IsEditable, Source={x:Reference Root}}"/>
 
-            <!-- 行3：月收入（恒显） -->
-            <Grid Grid.Row="3" Grid.Column="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+            <!-- 行4：月收入（恒显） -->
+            <Grid Grid.Row="4" Grid.Column="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                 <Label Text="月收入" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
                 <Entry Grid.Column="1" Text="{Binding Amount, Source={x:Reference Root}, Mode=TwoWay}"
                        FontSize="{OnPlatform WinUI=17, Android=16, Default=17}" Keyboard="Numeric"
@@ -62,8 +72,8 @@
                        VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
             </Grid>
 
-            <!-- 删除（RowSpan 覆盖 4 行；隐藏行塌缩后视觉居中同原逐类模板） -->
-            <Button Grid.RowSpan="4" Grid.Column="1"
+            <!-- 删除（RowSpan 覆盖 5 行；隐藏行塌缩后视觉居中同原逐类模板） -->
+            <Button Grid.RowSpan="5" Grid.Column="1"
                     Text="{OnPlatform WinUI='&#xE74D;', Android='&#x1F5D1;&#xFE0F;'}"
                     FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}"
                     FontSize="{OnPlatform WinUI=18, Android=16, Default=18}" BackgroundColor="{StaticResource ErrorLight}"

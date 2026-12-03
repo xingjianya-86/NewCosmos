@@ -115,7 +115,8 @@ public partial class ApplicationFormViewModel
         PropertyIncomeTotal = PropertyIncomes.Sum(p => p.Amount);
 
         // 【月收入】计算转移净收入（月收入）
-        TransferIncomeTotal = TransferIncomes.Sum(t => t.TotalAmount);
+        // 月收入体系：计入收入 = 月发放额，不乘发放次数。
+        TransferIncomeTotal = TransferIncomes.Sum(t => t.MonthlyAmount ?? t.TotalAmount);
 
         // 【月收入】计算其他收入（月收入）
         OtherIncomeTotal = OtherIncomes.Sum(o => o.Amount);

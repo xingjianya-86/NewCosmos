@@ -1430,8 +1430,8 @@ if (membersResult.HasValue)
                 _fieldData[$"CLASSIFIED_MEMBER_INCOME_{csIdx}"] = m.AnnualIncome > 0 ? FormatDecimal(m.AnnualIncome) : "";
             }
 
-            // 填充模板10的户主及家庭成员状况
-            _fieldData[FieldKeys.FAMILY_MEMBER_INFO] = BuildFamilyMemberInfoText(app, membersResult.Value);
+            // 填充模板10的户主及家庭成员状况：只拼户主 + 共同生活成员，不含赡养人
+            _fieldData[FieldKeys.FAMILY_MEMBER_INFO] = BuildFamilyMemberInfoText(app, sharedMembers);
 
             // 模板17/18（村级土地说明）{土地详细信息}：延迟填充。
             // 登记人数/本户人数/总台账面积从确权台账实时汇总
@@ -1675,7 +1675,8 @@ if (membersResult.HasValue)
                     var labor = economic.LaborIncomes[i];
                     var suffix = i + 1;
                     _fieldData[$"{FieldKeys.LABOR_LOCATION}_{suffix}"] = labor.WorkUnit ?? "";
-                    _fieldData[$"{FieldKeys.LABOR_TYPE}_{suffix}"] = labor.IncomeSubType ?? "";
+                    _fieldData[$"{FieldKeys.LABOR_TYPE}_{suffix}"] =
+                        IncomeDetailTypeMapper.GetLaborSubTypeDisplay(labor.IncomeSubType);
                 }
             }
 
@@ -1739,7 +1740,7 @@ if (membersResult.HasValue)
 
             // 档案_定期复核审批表：副业种类/数量（经营类明细汇总）+ 财产性收入明细叙述
             var businessTypes = economic.BusinessIncomes?
-                .Select(x => x.VendorType)
+                .Select(x => IncomeDetailTypeMapper.GetBusinessSubTypeDisplay(x.VendorType))
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Distinct()
                 .ToList() ?? new List<string>();
@@ -1747,7 +1748,7 @@ if (membersResult.HasValue)
             _fieldData[FieldKeys.SIDEBUSINESS_COUNT] = (economic.BusinessIncomes?.Count ?? 0).ToString();
             _fieldData[FieldKeys.INCOME_PROPERTY_DESC] = economic.PropertyIncomes is { Count: > 0 }
                 ? string.Join("；", economic.PropertyIncomes.Select(p =>
-                    $"{(string.IsNullOrWhiteSpace(p.IncomeType) ? "财产性" : p.IncomeType)}"
+                    $"{(string.IsNullOrWhiteSpace(p.IncomeType) ? "财产性" : IncomeDetailTypeMapper.GetPropertyIncomeTypeDisplay(p.IncomeType))}"
                     + $"{(string.IsNullOrWhiteSpace(p.PropertyDescription) ? "" : $"({p.PropertyDescription})")}"
                     + $"{FormatDecimal(p.Amount)}元"))
                 : "";

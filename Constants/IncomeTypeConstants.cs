@@ -13,36 +13,72 @@ public static class IncomeTypeConstants
     }
 
     /// <summary>
-    /// 务工收入子类型
+    /// 务工收入子类型 key（落库英文 key；中文显示与历史值归一走 <see cref="IncomeDetailTypeMapper"/>）。
     /// </summary>
     public static class LaborSubType
     {
-        public const string WAGE = "工资";
-        public const string BONUS = "奖金";
-        public const string ALLOWANCE = "津贴";
-        public static readonly string[] All = { WAGE, BONUS, ALLOWANCE };
+        public const string WAGE = "Wage";
+        public const string BONUS = "Bonus";
+        public const string ALLOWANCE = "Allowance";
+        public const string TEMPORARY_WORK = "TemporaryWork";
+        public static readonly string[] All = { WAGE, BONUS, ALLOWANCE, TEMPORARY_WORK };
     }
 
     /// <summary>
-    /// 经营收入子类型
+    /// 经营收入子类型 key。
     /// </summary>
     public static class BusinessSubType
     {
-        public const string AGRICULTURE = "农业经营";
-        public const string COMMERCE = "商业经营";
+        public const string AGRICULTURE = "Agriculture";
+        public const string COMMERCE = "Commerce";
         public static readonly string[] All = { AGRICULTURE, COMMERCE };
     }
 
     /// <summary>
-    /// 转移收入子类型
+    /// 经营主体类型 key（nc_biz_business_incomes.business_entity_type）。
+    /// </summary>
+    public static class BusinessEntityType
+    {
+        public const string INDIVIDUAL_BUSINESS = "IndividualBusiness";
+        public const string ENTERPRISE = "Enterprise";
+        public const string COOPERATIVE = "Cooperative";
+        public const string OTHER = "Other";
+        public static readonly string[] All =
+        {
+            INDIVIDUAL_BUSINESS, ENTERPRISE, COOPERATIVE, OTHER
+        };
+    }
+
+    /// <summary>
+    /// 财产收入类型 key。
+    /// </summary>
+    public static class PropertyIncomeType
+    {
+        public const string DEPOSIT_INTEREST = "DepositInterest";
+        public const string HOUSE_RENT = "HouseRent";
+        public const string DIVIDEND = "Dividend";
+        public const string INTANGIBLE_ASSET = "IntangibleAsset";
+        public const string OTHER = "Other";
+        public static readonly string[] All =
+        {
+            DEPOSIT_INTEREST, HOUSE_RENT, DIVIDEND, INTANGIBLE_ASSET, OTHER
+        };
+    }
+
+    /// <summary>
+    /// 转移收入子类型 key。
     /// </summary>
     public static class TransferSubType
     {
-        public const string PENSION = "养老金";
-        public const string LOW_INCOME_SUBSIDY = "低保金";
-        public const string DISABILITY_SUBSIDY = "残疾人补贴";
-        public const string OTHER_SUBSIDY = "其他补贴";
-        public static readonly string[] All = { PENSION, LOW_INCOME_SUBSIDY, DISABILITY_SUBSIDY, OTHER_SUBSIDY };
+        public const string PENSION = "Pension";
+        public const string LOW_INCOME_SUBSIDY = "LowIncomeSubsidy";
+        public const string DISABILITY_SUBSIDY = "DisabilitySubsidy";
+        public const string OTHER_SUBSIDY = "OtherSubsidy";
+        public const string POLICY_SUBSIDY = "PolicySubsidy";
+        public static readonly string[] All =
+        {
+            PENSION, LOW_INCOME_SUBSIDY, DISABILITY_SUBSIDY, OTHER_SUBSIDY, POLICY_SUBSIDY
+        };
     }
 
     /// <summary>土地收入默认单价（元/亩，后续从配置读取）</summary>
