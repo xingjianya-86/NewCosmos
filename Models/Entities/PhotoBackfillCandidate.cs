@@ -4,7 +4,7 @@ using NewCosmos.Services.Core;
 namespace NewCosmos.Models.Entities;
 
 /// <summary>
-/// 照片补传候选（人员维度）：同一身份证在高龄/低收入/临时救助中的业务记录聚合为一行。
+/// 照片补传候选（人员维度）：同一身份证在低收入/高龄/临时救助/资产核查及历史导入库中的业务记录聚合为一行。
 /// 照片按身份证归档，因此"已传照片"的人同样可以继续补传（不做未传过滤）。
 /// </summary>
 public partial class PhotoBackfillCandidate : ObservableObject
@@ -16,8 +16,11 @@ public partial class PhotoBackfillCandidate : ObservableObject
     /// <summary>所属业务域代码，'/' 分隔：ElderlyBenefits/SocialAssistance/TempRelief/AssetVerification。</summary>
     public string BusinessTypes { get; set; } = string.Empty;
 
-    /// <summary>代表业务ID（补传时写入照片 application_id 追溯用）。</summary>
-    public long BusinessId { get; set; }
+    /// <summary>
+    /// 代表业务ID（补传时写入照片 application_id 追溯用）。
+    /// 纯导入库人员没有当前申请，为 null。
+    /// </summary>
+    public long? BusinessId { get; set; }
 
     /// <summary>人员姓名。</summary>
     public string PersonName { get; set; } = string.Empty;

@@ -7,6 +7,7 @@ using NewCosmos.Services.Database;
 using NewCosmos.Services.Utilities;
 using NewCosmos.Models.Enums;
 using System.Collections.Concurrent;
+using System.Text;
 using ApplicationEntity = NewCosmos.Models.Entities.Application;
 
 namespace NewCosmos.Services.Domain.ArchiveManagement;
@@ -51,12 +52,19 @@ public class ArchivePhotoService : BaseService, IArchivePhotoService
     }
 
     /// <summary>
-    /// 人员维度四域聚合 CTE（**单点维护**）：低收入/高龄/临时救助/资产核查 UNION
+    /// 人员维度聚合 CTE（**单点维护**）：当前低收入/高龄/临时救助/资产核查四域
+    /// + 6 个历史导入库（并入低收入口径）+ 高龄历史导入名册（仅 Active）UNION
     /// → 按 $1 业务域 / $2 关键词过滤 → 按身份证聚合成 counted（业务域、代表业务ID、已传照片张数）。
     /// 资产核查取 nc_biz_asset_checks 全部申请行（户主 + 家庭成员），身份证两端去空格并排除空值。
+    /// 导入库人员没有当前申请，business_id 固定为 NULL。
     /// 补传候选检索与 PC 插入归属人解析共用，禁止在别处另抄一份。
     /// </summary>
-    private const string PersonCte = @"
+    private static readonly string PersonCte = BuildPersonCte();
+
+    private static string BuildPersonCte()
+    {
+        var sb = new StringBuilder();
+        sb.Append(@"
 WITH biz AS (
     SELECT 'ElderlyBenefits'::text AS business_type, e.id AS business_id,
            e.name AS person_name, e.id_card
@@ -81,6 +89,34 @@ WITH biz AS (
     FROM nc_biz_asset_checks ac
     WHERE ac.deleted_at IS NULL
       AND btrim(COALESCE(ac.applicant_id_card, '')) <> ''
+");
+
+        // 6 个历史导入库：人员表 + 家庭户主（防人员文件未含户主），统一并入“低收入人口”。
+        foreach (var library in ImportedArchiveTables.All)
+        {
+            sb.Append($@"
+    UNION ALL
+
+    SELECT 'SocialAssistance', NULL::bigint, btrim(p.name), btrim(p.id_card)
+    FROM {library.Persons} p
+    WHERE btrim(COALESCE(p.id_card, '')) <> ''
+
+    UNION ALL
+
+    SELECT 'SocialAssistance', NULL::bigint, btrim(f.applicant_name), btrim(f.applicant_id_card)
+    FROM {library.Families} f
+    WHERE btrim(COALESCE(f.applicant_id_card, '')) <> ''
+");
+        }
+
+        // 高龄历史导入名册：与高龄停发页“导入库”同口径，仅 Active 参与检索。
+        sb.Append($@"
+    UNION ALL
+
+    SELECT 'ElderlyBenefits', NULL::bigint, btrim(h.name), btrim(h.id_card)
+    FROM {ImportedArchiveTables.ElderlySubsidyHistory} h
+    WHERE h.status = 'Active'
+      AND btrim(COALESCE(h.id_card, '')) <> ''
 ),
 filtered AS (
     SELECT * FROM biz
@@ -104,7 +140,10 @@ counted AS (
         FROM nc_biz_archive_photos
         GROUP BY applicant_id_card
     ) c ON c.applicant_id_card = p.id_card
-)";
+)");
+
+        return sb.ToString();
+    }
 
     public async Task<Result<long>> SavePhotoAsync(ArchivePhoto photo, PhotoWatermarkInfo? watermark = null, CancellationToken ct = default)
     {
@@ -612,7 +651,7 @@ LIMIT 1";
     }
 
     /// <summary>
-    /// 照片补传候选（人员维度）：四域 UNION ALL → 按业务域/关键词过滤 → 按身份证聚合（业务域、代表业务ID）
+    /// 照片补传候选（人员维度）：四业务域 + 历史导入库 UNION ALL → 按业务域/关键词过滤 → 按身份证聚合（业务域、代表业务ID）
     /// → LEFT JOIN 照片张数。不做"未传"过滤：已传照片的人同样可继续补传。
     /// </summary>
     public async Task<Result<PagedResult<PhotoBackfillCandidate>>> GetBackfillCandidatesAsync(
@@ -622,7 +661,7 @@ LIMIT 1";
         pageIndex = Math.Max(1, pageIndex);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        const string cte = PersonCte;
+        var cte = PersonCte;
 
         var type = businessType ?? string.Empty;
         var kw = keyword?.Trim() ?? string.Empty;
@@ -705,7 +744,7 @@ WHERE ($1::text = '' OR applicant_id_card ILIKE '%' || $1::text || '%'
     }
 
     /// <summary>
-    /// 解析照片插入归属人：18 位合法 + 四类业务档案中确实存在（必须指定已存在的档案人员）。
+    /// 解析照片插入归属人：18 位合法 + 四类业务档案（含历史导入库）中确实存在（必须指定已存在的档案人员）。
     /// 复用 <see cref="PersonCte"/>（与补传候选同一段 SQL），按身份证精确定位到一个人。
     /// </summary>
     public async Task<Result<PhotoOwner>> ResolveOwnerAsync(string idCard, CancellationToken ct = default)
@@ -715,7 +754,7 @@ WHERE ($1::text = '' OR applicant_id_card ILIKE '%' || $1::text || '%'
             return Result.Failure<PhotoOwner>(ErrorCodes.VALIDATION_FAILED, "身份证号格式不正确（需 18 位）");
 
         // $1 业务域过滤（空 = 全部）、$2 关键词（空 = 不过滤），身份证精确定位走 $3
-        const string sql = PersonCte + @"
+        var sql = PersonCte + @"
 SELECT id_card, person_name, business_types, business_id, photo_count
 FROM counted
 WHERE id_card = $3
@@ -732,7 +771,7 @@ LIMIT 1";
         if (hit == null)
         {
             return Result.Failure<PhotoOwner>(ErrorCodes.NOT_FOUND,
-                "该身份证不在低收入/高龄/临时救助/资产核查档案中（插入照片必须指定已存在的档案人员）");
+                "该身份证不在低收入（含导入库）/高龄（含导入名册）/临时救助/资产核查档案中（插入照片必须指定已存在的档案人员）");
         }
 
         return Result.Success(new PhotoOwner
@@ -740,7 +779,7 @@ LIMIT 1";
             IdCard = hit.IdCard,
             PersonName = hit.PersonName,
             BusinessTypes = hit.BusinessTypes,
-            ApplicationId = hit.BusinessId > 0 ? hit.BusinessId : null,
+            ApplicationId = hit.BusinessId is > 0 ? hit.BusinessId : null,
             PhotoCount = hit.PhotoCount
         });
     }

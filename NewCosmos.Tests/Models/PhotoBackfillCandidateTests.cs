@@ -25,4 +25,19 @@ public class PhotoBackfillCandidateTests
 
         Assert.Equal("资产核查 · 高龄津贴", candidate.BusinessTypeNames);
     }
+
+    [Xunit.Fact]
+    public void 导入库人员_无当前申请仍可展示()
+    {
+        var candidate = new PhotoBackfillCandidate
+        {
+            BusinessTypes = "SocialAssistance",
+            BusinessId = null,
+            PersonName = "张三"
+        };
+
+        Assert.Null(candidate.BusinessId);
+        Assert.Equal("低收入人口", candidate.BusinessTypeNames);
+        Assert.Equal("未传", candidate.PhotoStateText);
+    }
 }
