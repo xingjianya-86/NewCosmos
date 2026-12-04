@@ -3,7 +3,7 @@
 ; 安全要点：config\database.ini 绝不随包分发，部署机首次启动由配置向导生成
 
 #define MyAppName "帝皇权杖δ-me13"
-#define MyAppVersion "2.5.20261204"
+#define MyAppVersion "2.7.20261204"
 #define MyAppPublisher "NewCosmos"
 #define MyAppExeName "NewCosmos.exe"
 #define SrcDir "..\publish\win-x64"
@@ -28,7 +28,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ; 文件属性版本须为 4 段式且每段 ≤65535，20260915 超限故拆为 2026.915；安装向导显示版本见 MyAppVersion
-VersionInfoVersion=2.5.2026.1204
+VersionInfoVersion=2.7.2026.1204
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} 民政社会救助管理系统
 CloseApplications=yes
