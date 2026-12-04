@@ -22,6 +22,7 @@ C:\Projects\publish-all.ps1
 1) Web 全量发布   2) Code 全量发布   3) All 全量发布
 4) Web 仅构建     5) Code 仅构建      6) 自定义步骤
 7) 清理           8) DryRun 体检      9) 查看版本与产物   0) 退出
+10) 继续上次失败的发布（存在断点时显示）
 ```
 
 选完再问版本号与更新说明；预检含 **NuGet 漏洞阻断**（有已知漏洞即中止，`-SkipVulnerabilityCheck` 可跳过）。
@@ -33,7 +34,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Projects\publish-all.ps1 
 
 # 只跑本仓库的 publish_all（旧入口仍可用）
 C:\Projects\publish-all.ps1 -Project Code -Only Windows,Android
+
+# 只补下载页 download.json（Code 版本变了但 .1 当时不可达）
+C:\Projects\publish-all.ps1 -Project Code -Only DownloadData -CodeVersion <版本>
 ```
+
+### 失败重试 / 断点续跑（2026-12-04 起）
+
+- 步骤失败不再立刻终止整个发布：
+  - 交互模式：`R` 重试（默认）/ `W` 等 30 秒再试 / `S` 跳过继续 / `Q` 中止；
+  - `-NonInteractive`：疑似瞬时网络错误自动重试 `-RetryCount` 次（默认 2，`-RetryDelaySec` 默认 5 秒），`-NoRetry` 关闭。
+- `DownloadData`（`download.json` → `.1`）已拆成 Code 的独立可选步骤：失败只进待办，不阻断主发布、`Verify`、`Git`。
+- 每个步骤完成即写断点 `C:\Projects\logs\publish-state.json`；失败后可直接重跑：
+  `C:\Projects\publish-all.ps1 -Resume`（或菜单 10），只执行未完成步骤，版本不变、不重复上传。
+- 全量成功后断点自动删除；失败退出码为 1，汇总里会列出未完成项与断点路径。
+
+### 其他行为
 
 - 单文件负责版本、构建、上传、校验、可选清理与 Git；本目录的 `publish_all.ps1` 仍作为 Code 的底层执行器；
 - `publish_all.ps1` 新增 `-ServerHost` / `-ServerRoot` / `-ServerUser` / `-SkipPush`，供统一入口显式传参；
