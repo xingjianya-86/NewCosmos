@@ -339,4 +339,15 @@
 	<!-- Android 发布签名（凭据文件已 gitignore；缺失时跳过，回退调试签名） -->
 	<Import Project="keystore\keystore.props" Condition="Exists('$(MSBuildProjectDirectory)\keystore\keystore.props')" />
 
+	<ItemGroup>
+		<!-- 档案字段装配共享源：与 NewCosmosWeb/src/NewCosmos.Core 编译同一份文件。 -->
+		<Compile Include="..\NewCosmosWeb\NewCosmos.ArchiveFields\src\**\*.cs"
+				 Link="Shared\ArchiveFields\%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<Target Name="EnsureArchiveFieldsSharedSource" BeforeTargets="BeforeBuild"
+			Condition="!Exists('$(MSBuildProjectDirectory)\..\NewCosmosWeb\NewCosmos.ArchiveFields\src\ArchiveFieldBuilder.cs')">
+		<Error Text="找不到档案字段共享源：..\NewCosmosWeb\NewCosmos.ArchiveFields\src\ArchiveFieldBuilder.cs。桌面端构建需要同时检出 NewCosmosWeb 仓库。" />
+	</Target>
+
 </Project>

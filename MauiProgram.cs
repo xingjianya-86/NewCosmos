@@ -371,6 +371,7 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddSingleton<Services.Domain.ChangeManagement.IImportedArchiveService, Services.Domain.ChangeManagement.ImportedArchiveService>();
         builder.Services.AddSingleton<Services.Domain.ChangeManagement.IDynamicManagementRecordService, Services.Domain.ChangeManagement.DynamicManagementRecordService>();
         builder.Services.AddSingleton<Services.Domain.SpecialApproval.ISpecialApprovalFormService, Services.Domain.SpecialApproval.SpecialApprovalFormService>();
+        builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchiveSpecialApprovalFieldsProvider, Services.Domain.SpecialApproval.ArchiveSpecialApprovalFieldsProvider>();
 
         #endregion
 

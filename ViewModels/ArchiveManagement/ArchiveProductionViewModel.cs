@@ -52,6 +52,7 @@ public partial class ArchiveProductionViewModel : ViewModelBase
     private readonly IStandardConfigService _standardConfigService = null!;
     private readonly IClassificationService _classificationService = null!;
     private readonly IIncomeCalculationService _incomeCalculationService = null!;
+    private readonly ArchiveFieldBuilder _archiveFieldBuilder = null!;
 
     public ArchiveProductionViewModel(
         IAssetVerificationService verificationService,
@@ -97,6 +98,28 @@ public partial class ArchiveProductionViewModel : ViewModelBase
         _standardConfigService = standardConfigService;
         _classificationService = classificationService;
         _incomeCalculationService = incomeCalculationService;
+        _archiveFieldBuilder = new ArchiveFieldBuilder(
+            applicationService,
+            userService,
+            organizationService,
+            dictCacheService,
+            logger,
+            serviceProvider,
+            familyMemberService,
+            supporterService,
+            caregiverService,
+            householdSurveyService,
+            economicDetailService,
+            gracePeriodService,
+            timelineService,
+            capabilityAssessmentService,
+            changeService,
+            standardConfigService,
+            classificationService,
+            incomeCalculationService,
+            App.CurrentUserId ?? 0,
+            App.CurrentUserOrganizationId ?? 0,
+            App.CurrentUserFullName ?? string.Empty);
         Title = "档案制作中心";
     }
 
@@ -330,6 +353,24 @@ public partial class ArchiveProductionViewModel : ViewModelBase
         var success = await LoadApplicationDataAsync(applicationId);
         if (!success) return null;
 
+        if (string.Equals(_currentBusinessType, PrintBusinessTypes.FamilyApplication, StringComparison.Ordinal)
+            || string.Equals(_currentBusinessType, PrintBusinessTypes.EconomicReview, StringComparison.Ordinal))
+        {
+            var built = await _archiveFieldBuilder.BuildAsync(applicationId, CancellationToken);
+            if (built.Fields.Count > 0)
+            {
+                return new ApplicationPrintData(
+                    _currentBusinessType,
+                    _currentBusinessId,
+                    _currentClassification,
+                    new Dictionary<string, string>(built.Fields, StringComparer.Ordinal),
+                    built.TableRows,
+                    built.SupporterTableData,
+                    string.IsNullOrWhiteSpace(built.ApplicantName) ? ApplicantName : built.ApplicantName,
+                    built.NearRelativePairs.Count > 0 ? built.NearRelativePairs : null);
+            }
+        }
+
         return new ApplicationPrintData(
             _currentBusinessType,
             _currentBusinessId,
@@ -385,6 +426,27 @@ public partial class ArchiveProductionViewModel : ViewModelBase
 
     private async Task PrepareAndNavigateAsync()
     {
+        // 低收入认定/经济复核的文书字段统一由共享 ArchiveFieldBuilder 产出（与 Web 端同一份源），
+        // 避免桌面端字段字典与 Web 端再次漂移；本页侧边栏仍使用 LoadApplicationDataAsync 的展示数据。
+        if ((string.Equals(_currentBusinessType, PrintBusinessTypes.FamilyApplication, StringComparison.Ordinal)
+                || string.Equals(_currentBusinessType, PrintBusinessTypes.EconomicReview, StringComparison.Ordinal))
+            && _currentBusinessId is > 0)
+        {
+            var built = await _archiveFieldBuilder.BuildAsync(_currentBusinessId.Value, CancellationToken);
+            if (built.Fields.Count > 0)
+            {
+                _fieldData = new Dictionary<string, string>(built.Fields, StringComparer.Ordinal);
+                _tableData = built.TableRows;
+                _supporterTableData = built.SupporterTableData;
+                _nearRelativePairs = built.NearRelativePairs;
+                _docClassification = built.DocClassification;
+                if (!string.IsNullOrWhiteSpace(built.ApplicantName))
+                    ApplicantName = built.ApplicantName;
+                if (!string.IsNullOrWhiteSpace(built.ApplicantIdCard))
+                    ApplicantIdCard = DataMasker.MaskIdCard(built.ApplicantIdCard);
+            }
+        }
+
         PrintNavigationData.BusinessType = _currentBusinessType;
         PrintNavigationData.BusinessId = _currentBusinessId;
         PrintNavigationData.Classification = _currentClassification;
