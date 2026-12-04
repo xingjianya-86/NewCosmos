@@ -190,7 +190,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     // 特殊项 key
     private string _noDiseaseKey = string.Empty;
     private string _selectPlaceholderKey = string.Empty;
-    private List<string> _severeLevelKeys = new();
+
 
     // 搜索结果
     [ObservableProperty]

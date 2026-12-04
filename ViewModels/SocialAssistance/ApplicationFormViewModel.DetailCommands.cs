@@ -1860,7 +1860,7 @@ public partial class ApplicationFormViewModel
         string? diseaseKey = null;
         if (member.DiseaseCategory != null && _diseaseCategoryMap.ContainsKey(member.DiseaseCategory))
             diseaseKey = member.DiseaseCategory;
-        member.UpdateHealthStatus(_noDiseaseKey, _severeLevelKeys, diseaseKey);
+        member.UpdateHealthStatus(_noDiseaseKey, diseaseKey);
     }
 
     public void OnDisabilityCertificateChanged(FamilyMember member)
@@ -1875,7 +1875,7 @@ public partial class ApplicationFormViewModel
             string? diseaseKey = null;
             if (member.DiseaseCategory != null && _diseaseCategoryMap.ContainsKey(member.DiseaseCategory))
                 diseaseKey = member.DiseaseCategory;
-            member.UpdateHealthStatus(_noDiseaseKey, _severeLevelKeys, diseaseKey);
+            member.UpdateHealthStatus(_noDiseaseKey, diseaseKey);
             return;
         }
 
@@ -1888,7 +1888,7 @@ public partial class ApplicationFormViewModel
         string? diseaseKey2 = null;
         if (member.DiseaseCategory != null && _diseaseCategoryMap.ContainsKey(member.DiseaseCategory))
             diseaseKey2 = member.DiseaseCategory;
-        member.UpdateHealthStatus(_noDiseaseKey, _severeLevelKeys, diseaseKey2);
+        member.UpdateHealthStatus(_noDiseaseKey, diseaseKey2);
     }
 
     public void OnDiseaseCategoryChanged(FamilyMember member)
@@ -1901,7 +1901,7 @@ public partial class ApplicationFormViewModel
         // 加载/同分类重触发时，旧值仍在新列表中（自动保留）
         if (!string.IsNullOrEmpty(savedDiseaseName) && member.SecondaryDiseaseOptions.Any(o => o.Key == savedDiseaseName))
             member.DiseaseName = savedDiseaseName;
-        member.UpdateHealthStatus(_noDiseaseKey, _severeLevelKeys, member.DiseaseCategory);
+        member.UpdateHealthStatus(_noDiseaseKey, member.DiseaseCategory);
     }
 
     public void OnSearchResultSelectionChanged(object? previousSelection, object? currentSelection)

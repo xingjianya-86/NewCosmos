@@ -22,5 +22,5 @@ public static class DisabilityConstants
 
     /// <summary>三级智力、三级精神——认定与分类施保按重度残疾口径处理</summary>
     public static bool IsIntellectualOrMental(string? typeKey) =>
-        typeKey is TYPE_INTELLECTUAL or TYPE_MENTAL;
+        typeKey is TYPE_INTELLECTUAL or TYPE_MENTAL or "智力" or "精神";
 }

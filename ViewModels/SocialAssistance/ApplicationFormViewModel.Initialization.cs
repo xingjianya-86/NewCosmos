@@ -344,11 +344,6 @@ public partial class ApplicationFormViewModel
             if (DiseaseCategoryOptions.Any(o => o.Key == DefaultValuesConstants.DISEASE_CATEGORY_KEY))
                 _noDiseaseKey = DefaultValuesConstants.DISEASE_CATEGORY_KEY;
 
-            _severeLevelKeys = _disabilityLevelDisplayMap
-                .Where(x => x.Value.StartsWith("一级") || x.Value.StartsWith("二级"))
-                .Select(x => x.Key)
-                .ToList();
-
             _logger.Info("特殊项 key 加载完成");
         }
         catch (Exception ex)
@@ -2229,8 +2224,9 @@ public partial class ApplicationFormViewModel
 
             bool hasDisability = !string.IsNullOrEmpty(SelectedDisabilityTypeKey);
 
-            bool hasSevereDisability = !string.IsNullOrEmpty(SelectedDisabilityLevelKey) &&
-                                        _severeLevelKeys.Contains(SelectedDisabilityLevelKey);
+            bool hasSevereDisability = !string.IsNullOrEmpty(SelectedDisabilityTypeKey)
+                && ClassificationConstants.DisabilityLevel.IsSevereForAssistance(
+                    SelectedDisabilityLevelKey, SelectedDisabilityTypeKey);
 
             bool hasNonSevereDisability = hasDisability && !hasSevereDisability;
 

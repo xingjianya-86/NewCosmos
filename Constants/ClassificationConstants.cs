@@ -1,4 +1,4 @@
-﻿namespace NewCosmos.Constants;
+namespace NewCosmos.Constants;
 
 public static class ClassificationConstants
 {
@@ -430,13 +430,25 @@ public static class ClassificationConstants
     /// </summary>
     public static class DisabilityLevel
     {
-        private static readonly HashSet<string> SevereKeys = new()
+        private static readonly HashSet<string> SevereKeys = new(StringComparer.OrdinalIgnoreCase)
         {
             DisabilityConstants.LEVEL1, DisabilityConstants.LEVEL2
         };
-        private static readonly HashSet<string> NonSevereKeys = new()
+        private static readonly HashSet<string> NonSevereKeys = new(StringComparer.OrdinalIgnoreCase)
         {
             DisabilityConstants.LEVEL3, DisabilityConstants.LEVEL4
+        };
+
+        /// <summary>
+        /// 等级归一为 key：中文显示值（一级…四级）转 Level1…Level4，其余（含未知值）原样返回。
+        /// </summary>
+        public static string NormalizeLevelKey(string? level) => level?.Trim() switch
+        {
+            "一级" => DisabilityConstants.LEVEL1,
+            "二级" => DisabilityConstants.LEVEL2,
+            "三级" => DisabilityConstants.LEVEL3,
+            "四级" => DisabilityConstants.LEVEL4,
+            var value => value ?? string.Empty
         };
 
         /// <summary>
@@ -449,7 +461,7 @@ public static class ClassificationConstants
         /// 残疾等级 key 是否为三级
         /// </summary>
         public static bool IsLevel3(string levelKey) =>
-            levelKey == DisabilityConstants.LEVEL3;
+            string.Equals(levelKey, DisabilityConstants.LEVEL3, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// 残疾等级 key 是否为明确的非重度（三级、四级）。
@@ -463,9 +475,12 @@ public static class ClassificationConstants
         /// 认定口径重度残疾：一、二级任意残疾类型；三级智力、三级精神
         /// （地方单人保/特困"无劳动能力"/分类施保重残津贴口径，单点实现）
         /// </summary>
-        public static bool IsSevereForAssistance(string levelKey, string? disabilityTypeKey) =>
-            IsSevere(levelKey)
-            || (IsLevel3(levelKey) && DisabilityConstants.IsIntellectualOrMental(disabilityTypeKey));
+        public static bool IsSevereForAssistance(string levelKey, string? disabilityTypeKey)
+        {
+            var key = NormalizeLevelKey(levelKey);
+            return IsSevere(key)
+                || (IsLevel3(key) && DisabilityConstants.IsIntellectualOrMental(disabilityTypeKey));
+        }
     }
 
     /// <summary>

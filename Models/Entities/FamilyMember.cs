@@ -968,14 +968,14 @@ public class FamilyMember : INotifyPropertyChanged
     /// 更新身体状况（与 Step 1 逻辑一致，使用 Key 值判断）。
     /// 根据疾病和残疾情况更新健康状态。
     /// </summary>
-    public void UpdateHealthStatus(string noDiseaseKey, List<string> severeLevelKeys,
-        string? diseaseCategoryKey)
+    public void UpdateHealthStatus(string noDiseaseKey, string? diseaseCategoryKey)
     {
         bool hasDisease = !string.IsNullOrEmpty(diseaseCategoryKey) && diseaseCategoryKey != noDiseaseKey;
         bool hasDisability = !string.IsNullOrEmpty(DisabilityType);
+        // 一、二级任意类型 + 三级智力/精神均计重残；等级/类型判定单点 IsSevereForAssistance。
         bool hasSevereDisability = hasDisability
-            && !string.IsNullOrEmpty(DisabilityLevelKeyResolved)
-            && severeLevelKeys.Contains(DisabilityLevelKeyResolved);
+            && ClassificationConstants.DisabilityLevel.IsSevereForAssistance(
+                DisabilityLevelKeyResolved, DisabilityType);
         bool hasNonSevereDisability = hasDisability && !hasSevereDisability;
 
         // 残疾标记按等级派生并落库（is_disabled / is_severe_disability），供分类判定与档案统计使用

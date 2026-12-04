@@ -103,8 +103,9 @@ public partial class ApplicationFormViewModel
             // 照顾目标 = 户主本人（重病标记/重度残疾等级）+ 其他成员（重病/重残标记）
             bool headHasSevereCondition =
                 IsSevereDisease   // 户主重病
-                || (!string.IsNullOrEmpty(SelectedDisabilityLevelKey)
-                    && _severeLevelKeys.Contains(SelectedDisabilityLevelKey));  // 户主重度残疾
+                || (!string.IsNullOrEmpty(SelectedDisabilityTypeKey)
+                    && ClassificationConstants.DisabilityLevel.IsSevereForAssistance(
+                        SelectedDisabilityLevelKey, SelectedDisabilityTypeKey));  // 户主重度残疾
             var hasCareTarget = headHasSevereCondition
                 || FamilyMembers.Any(m =>
                     !m.IsLaborExempt && (m.IsSevereDisease || m.IsSevereDisability));
