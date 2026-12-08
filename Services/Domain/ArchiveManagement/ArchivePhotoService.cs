@@ -23,12 +23,19 @@ public class ArchivePhotoService : BaseService, IArchivePhotoService
 
     private readonly IDatabaseService _db;
     private readonly IBusinessTimelineService _timeline;
+    private readonly IConfigService _config;
 
     /// <summary>村屯坐标进程内缓存（键=县|镇|村；null=负缓存，本进程失败不再反复打网络）。</summary>
     private readonly ConcurrentDictionary<string, (double Longitude, double Latitude)?> _geoCoordinateCache = new();
 
+    /// <summary>天气进程内缓存（键=坐标|日期；null=负缓存）。</summary>
+    private readonly ConcurrentDictionary<string, string?> _weatherCache = new();
+
     /// <summary>地理编码复用的 HttpClient（Singleton 服务内共享，线程安全；惯例同 HolidayManageService）。</summary>
     private static readonly HttpClient _geoHttpClient = CreateGeoHttpClient();
+
+    /// <summary>天气查询复用的 HttpClient（Open-Meteo，免费无需密钥）。</summary>
+    private static readonly HttpClient _weatherHttpClient = CreateWeatherHttpClient();
 
     private static HttpClient CreateGeoHttpClient()
     {
@@ -42,13 +49,27 @@ public class ArchivePhotoService : BaseService, IArchivePhotoService
         return client;
     }
 
+    private static HttpClient CreateWeatherHttpClient()
+    {
+        var client = new HttpClient(new SocketsHttpHandler
+        {
+            AutomaticDecompression = global::System.Net.DecompressionMethods.All,
+            ConnectTimeout = TimeSpan.FromSeconds(PhotoWatermarkConstants.WeatherTimeoutSeconds)
+        });
+        client.Timeout = TimeSpan.FromSeconds(PhotoWatermarkConstants.WeatherTimeoutSeconds);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(PhotoWatermarkConstants.GeocodeUserAgent);
+        return client;
+    }
+
     public ArchivePhotoService(
         IDatabaseService db,
         IBusinessTimelineService timeline,
+        IConfigService config,
         ILoggerService logger) : base(logger)
     {
         _db = db;
         _timeline = timeline;
+        _config = config;
     }
 
     /// <summary>
@@ -231,9 +252,12 @@ counted AS (
     }
 
     /// <summary>
-    /// 水印上下文按批补齐（2026-11-15 二改）：姓名 ← 户主档案聚合；地址 ← 档案区划代号 JOIN 区划表；
-    /// 经纬度 ← **所在村屯查询信息**（区划坐标列，缺失在线地理编码回写；不再取设备 GPS）；
-    /// 时间 ← **档案时间轴时间**（入户调查日/公示起日）+ 对应记录创建时分，全取不到回退采集时刻。
+    /// 水印上下文按批补齐（2026-11-15 立；2026-12 三改）：姓名 ← 户主档案聚合；
+    /// 地址 ← 档案区划代号 JOIN 区划表；经纬度 ← **所在村屯查询信息**（区划坐标列，
+    /// 缺失用高德地理编码回写；未配置 Key 回退 Nominatim；不再取设备 GPS）；
+    /// 公示核查 → **最近有公示业务的公示截止日期**（低收入 B 线 / 临时救助已存公示止日）；
+    /// 入户排查 → **档案时间轴时间**（入户调查日）+ 记录创建时分，取不到回退采集时刻；
+    /// 天气 ← 水印显示日期当天（按村屯坐标查 Open-Meteo）。
     /// 快照语义：<see cref="PhotoWatermarkInfo.IsResolved"/> 置位后逐张保存不再查库（§8 批内禁 N+1）；
     /// 补齐失败也置位并记 Warn——缺失字段对应水印行省略，绝不阻断照片保存。
     /// </summary>
@@ -278,6 +302,15 @@ counted AS (
 
             var eventTime = await ResolveWatermarkTimeAsync(idCard, category, watermark.CapturedAt, ct);
 
+            DateTime? publicityDeadline = null;
+            if (category == PhotoCategoryConstants.PUBLICITY_CHECK)
+                publicityDeadline = await ResolvePublicityDeadlineAsync(idCard, ct);
+
+            // 天气按水印实际显示日期取：公示核查 → 公示截止日期；入户排查 → 入户调查日
+            string? weatherText = null;
+            if (lat.HasValue && lng.HasValue)
+                weatherText = await LookupWeatherAsync(lat.Value, lng.Value, publicityDeadline ?? eventTime, ct);
+
             return watermark with
             {
                 PersonName = name,
@@ -286,6 +319,8 @@ counted AS (
                 CapturedAt = eventTime,
                 Latitude = lat,
                 Longitude = lng,
+                PublicityDeadline = publicityDeadline,
+                WeatherText = weatherText,
                 IsResolved = true,
             };
         }
@@ -324,6 +359,20 @@ counted AS (
     {
         public DateTime? PublicizeStartDate { get; set; }
         public DateTime? CreatedAt { get; set; }
+    }
+
+    /// <summary>公示截止日期候选业务行（低收入 B 线 / 临时救助已存公示日期）。</summary>
+    private sealed class WatermarkBusinessRow
+    {
+        public string? Source { get; set; }
+        public DateTime? CreatedAt { get; set; }
+        public string? ApplicationNo { get; set; }
+        public DateTime? FirstApprovedAt { get; set; }
+        public DateTime? DataCompletedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        public DateTime? ApplyDate { get; set; }
+        public DateTime? PublicizeStartDate { get; set; }
+        public DateTime? PublicizeEndDate { get; set; }
     }
 
     /// <summary>地址/坐标共用的区划部件（临时救助镇列回退已在构造时并入 Town）。</summary>
@@ -389,6 +438,43 @@ WHERE applicant_id_card = $1 AND deleted_at IS NULL
 ORDER BY id DESC
 LIMIT 1";
 
+    /// <summary>
+    /// 公示截止日期候选业务（2026-12 三改）：低收入 + 临时救助，按**创建时间倒序**（最近创建的在前）。
+    /// 资产核查/高龄无公示口径，不参与；临时救助双方公示日期为空 = 小额快救免公示，由调用方跳过。
+    /// </summary>
+    private const string WatermarkBusinessCandidatesSql = @"
+SELECT source, created_at, application_no, first_approved_at, data_completed_at, updated_at,
+       apply_date, publicize_start_date, publicize_end_date
+FROM (
+    SELECT 'social'::text AS source,
+           COALESCE(a.created_at, a.updated_at, a.first_approved_at, a.data_completed_at) AS created_at,
+           a.application_no,
+           a.first_approved_at,
+           a.data_completed_at,
+           a.updated_at,
+           NULL::date AS apply_date,
+           NULL::date AS publicize_start_date,
+           NULL::date AS publicize_end_date
+    FROM nc_biz_applications a
+    WHERE a.applicant_id_card = $1 AND a.deleted_at IS NULL
+
+    UNION ALL
+
+    SELECT 'temp'::text,
+           COALESCE(t.created_at, t.apply_date::timestamp),
+           NULL,
+           NULL,
+           NULL,
+           NULL,
+           t.apply_date,
+           t.publicize_start_date,
+           t.publicize_end_date
+    FROM nc_biz_temp_relief_applications t
+    WHERE t.applicant_id_card = $1 AND t.deleted_at IS NULL
+) c
+ORDER BY created_at DESC NULLS LAST
+LIMIT 30";
+
     private async Task<Result<WatermarkAddressParts?>> GetWatermarkAddressPartsAsync(string idCard, CancellationToken ct)
     {
         var result = await _db.QuerySingleAsync<WatermarkAddressRow>(WatermarkAddressSql, ct, idCard.Trim());
@@ -410,15 +496,17 @@ LIMIT 1";
 
     /// <summary>
     /// 村屯坐标：① 区划坐标列（有代号按 id 直查，无代号按 县/镇/村 名称匹配）；
-    /// ② 列无坐标 → 在线地理编码（Nominatim，超时 <see cref="PhotoWatermarkConstants.GeocodeTimeoutSeconds"/>）
-    /// 命中村行则**回写坐标列**（此后本机/全服不再联网）；③ 失败 → 省略水印经纬度行（负缓存不反复打网络）。
+    /// ② 列无坐标 → 高德地理编码（县+镇+村，Key 取 network.ini/环境变量；未配置回退 Nominatim）；
+    /// 村级命中才**回写坐标列**（此后本机/全服不再联网）；村级失败退乡镇中心、再退县中心
+    /// （只用于本次水印，不回写，避免粗精度污染村屯固定坐标）；
+    /// ③ 全失败 → 省略水印经纬度行（负缓存不反复打网络）。
     /// </summary>
     private async Task<(double Longitude, double Latitude)?> LookupVillageCoordinateAsync(
         WatermarkAddressParts parts, CancellationToken ct)
     {
         var village = AddressResolver.NormalizeVillageForAddress(parts.Village);
-        if (string.IsNullOrEmpty(village)) return null;   // 镇直/「本级」：无村级单位，不出坐标行
-
+        if (village.Contains("镇直", StringComparison.Ordinal))
+            village = string.Empty;   // 镇直/机关居民委：不是村级地名，退乡镇中心
         var key = $"{parts.County}|{parts.Town}|{village}";
         if (_geoCoordinateCache.TryGetValue(key, out var cached)) return cached;
 
@@ -428,35 +516,39 @@ LIMIT 1";
             long rowId = 0;
             double? rowLng = null, rowLat = null;
 
-            if (parts.VillageId.HasValue)
+            if (village.Length > 0)
             {
-                var byId = await _db.QuerySingleAsync<VillageGeoRow>(
-                    "SELECT id, longitude::double precision, latitude::double precision FROM nc_regions_villages WHERE id = $1",
-                    ct, parts.VillageId.Value);
-                if (byId.IsFailure)
-                    LogWarn($"水印坐标查询失败（将尝试在线定位）: VillageId={parts.VillageId.Value}, {byId.ErrorCode} {byId.Message}");
-                if (byId.Value != null)
-                    (rowId, rowLng, rowLat) = (byId.Value.Id, byId.Value.Longitude, byId.Value.Latitude);
-            }
-            else
-            {
-                const string byNameSql = @"
+                if (parts.VillageId.HasValue)
+                {
+                    var byId = await _db.QuerySingleAsync<VillageGeoRow>(
+                        "SELECT id, longitude::double precision, latitude::double precision FROM nc_regions_villages WHERE id = $1",
+                        ct, parts.VillageId.Value);
+                    if (byId.IsFailure)
+                        LogWarn($"水印坐标查询失败（将尝试在线定位）: VillageId={parts.VillageId.Value}, {byId.ErrorCode} {byId.Message}");
+                    if (byId.Value != null)
+                        (rowId, rowLng, rowLat) = (byId.Value.Id, byId.Value.Longitude, byId.Value.Latitude);
+                }
+                else
+                {
+                    const string byNameSql = @"
 SELECT v.id, v.longitude::double precision, v.latitude::double precision
 FROM nc_regions_villages v
 JOIN nc_regions_towns t ON t.id = v.town_id
 JOIN nc_regions_counties c ON c.id = t.county_id
-WHERE v.village_name = $1
+WHERE v.village_name = ANY($1::text[])
   AND ($2::text = '' OR t.town_name = $2)
   AND ($3::text = '' OR c.county_name LIKE '%' || $3)
   AND v.is_active = TRUE
 ORDER BY v.id
 LIMIT 1";
-                var byName = await _db.QuerySingleAsync<VillageGeoRow>(
-                    byNameSql, ct, village, parts.Town?.Trim() ?? string.Empty, parts.County?.Trim() ?? string.Empty);
-                if (byName.IsFailure)
-                    LogWarn($"水印坐标按名称查询失败（将尝试在线定位）: {byName.ErrorCode} {byName.Message}");
-                if (byName.Value != null)
-                    (rowId, rowLng, rowLat) = (byName.Value.Id, byName.Value.Longitude, byName.Value.Latitude);
+                    var byName = await _db.QuerySingleAsync<VillageGeoRow>(
+                        byNameSql, ct, BuildVillageNameVariants(village),
+                        parts.Town?.Trim() ?? string.Empty, parts.County?.Trim() ?? string.Empty);
+                    if (byName.IsFailure)
+                        LogWarn($"水印坐标按名称查询失败（将尝试在线定位）: {byName.ErrorCode} {byName.Message}");
+                    if (byName.Value != null)
+                        (rowId, rowLng, rowLat) = (byName.Value.Id, byName.Value.Longitude, byName.Value.Latitude);
+                }
             }
 
             if (rowLng.HasValue && rowLat.HasValue)
@@ -465,23 +557,7 @@ LIMIT 1";
             }
             else
             {
-                var url = NominatimGeocoder.BuildSearchUrl(parts.County, parts.Town, village);
-                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(PhotoWatermarkConstants.GeocodeTimeoutSeconds));
-                var json = await _geoHttpClient.GetStringAsync(url, timeoutCts.Token);
-                var geo = NominatimGeocoder.ParseSearchResponse(json);
-                if (geo.HasValue)
-                {
-                    result = geo;
-                    if (rowId > 0)
-                    {
-                        var updated = await _db.ExecuteNonQueryAsync(
-                            "UPDATE nc_regions_villages SET longitude = $1, latitude = $2 WHERE id = $3",
-                            ct, geo.Value.Longitude, geo.Value.Latitude, rowId);
-                        if (updated.IsSuccess)
-                            LogInfo($"村屯坐标已在线定位并回写: {village} → {geo.Value.Longitude:F6},{geo.Value.Latitude:F6}");
-                    }
-                }
+                result = await GeocodeOnlineAsync(parts, village, rowId, ct);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -495,6 +571,115 @@ LIMIT 1";
 
         _geoCoordinateCache[key] = result;   // null 也缓存（负缓存）
         return result;
+    }
+
+    /// <summary>
+    /// 在线地理编码：高德优先（村级命中回写；镇直/村级失败退乡镇/县中心，不回写）；
+    /// 未配置 <c>NC_AMAP_KEY</c>/AmapKey 时保持旧 Nominatim 口径（仅村级，失败省略坐标行）。
+    /// </summary>
+    private async Task<(double Longitude, double Latitude)?> GeocodeOnlineAsync(
+        WatermarkAddressParts parts, string village, long rowId, CancellationToken ct)
+    {
+        var amapKey = ResolveAmapKey();
+        if (amapKey.Length == 0)
+        {
+            if (village.Length == 0) return null;   // 无村级单位且无高德 Key：不出坐标行（旧口径）
+
+            var url = NominatimGeocoder.BuildSearchUrl(parts.County, parts.Town, village);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(PhotoWatermarkConstants.GeocodeTimeoutSeconds));
+            var json = await _geoHttpClient.GetStringAsync(url, timeoutCts.Token);
+            var geo = NominatimGeocoder.ParseSearchResponse(json);
+            if (geo.HasValue && rowId > 0)
+                await WriteBackVillageCoordinateAsync(rowId, geo.Value.Longitude, geo.Value.Latitude, village, ct);
+            return geo;
+        }
+
+        if (village.Length > 0)
+        {
+            var hit = await AmapLookupAsync(parts.County, parts.Town, village, amapKey, ct);
+            if (hit is { } h && AmapGeocoder.IsVillageLevel(h, village, parts.County, parts.Town))
+            {
+                if (rowId > 0)
+                    await WriteBackVillageCoordinateAsync(rowId, h.Longitude, h.Latitude, village, ct);
+                return (h.Longitude, h.Latitude);
+            }
+        }
+
+        // 镇直/村级失败：退乡镇中心 → 县中心（只用于本次水印，不回写村行）
+        if (!string.IsNullOrWhiteSpace(parts.Town))
+        {
+            var townHit = await AmapLookupAsync(parts.County, parts.Town, null, amapKey, ct);
+            if (townHit is { } th) return (th.Longitude, th.Latitude);
+        }
+
+        if (!string.IsNullOrWhiteSpace(parts.County))
+        {
+            var countyHit = await AmapLookupAsync(parts.County, null, null, amapKey, ct);
+            if (countyHit is { } ch) return (ch.Longitude, ch.Latitude);
+        }
+
+        return null;
+    }
+
+    /// <summary>高德 Key：优先 network.ini 的 AmapKey，其次环境变量 NC_AMAP_KEY（空=未配置）。</summary>
+    private string ResolveAmapKey()
+    {
+        try
+        {
+            return AmapGeocoder.ResolveKey(_config.GetNetworkOptions().AmapKey);
+        }
+        catch (Exception ex)
+        {
+            LogWarn($"读取高德 Key 配置失败（将回退 Nominatim）: {ex.Message}");
+            return AmapGeocoder.ResolveKey();
+        }
+    }
+
+    private async Task<AmapGeocodeHit?> AmapLookupAsync(
+        string? county, string? town, string? village, string key, CancellationToken ct)
+    {
+        var address = AmapGeocoder.BuildAddress(county, town, village);
+        if (address.Length == 0) return null;
+
+        var url = AmapGeocoder.BuildGeocodeUrl(address, county, key);
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(PhotoWatermarkConstants.AmapGeocodeTimeoutSeconds));
+        var json = await _geoHttpClient.GetStringAsync(url, timeoutCts.Token);
+        return AmapGeocoder.ParseGeocodeResponse(json);
+    }
+
+    private async Task WriteBackVillageCoordinateAsync(
+        long rowId, double longitude, double latitude, string village, CancellationToken ct)
+    {
+        var updated = await _db.ExecuteNonQueryAsync(
+            "UPDATE nc_regions_villages SET longitude = $1, latitude = $2 WHERE id = $3",
+            ct, longitude, latitude, rowId);
+        if (updated.IsSuccess)
+            LogInfo($"村屯坐标已在线定位并回写: {village} → {longitude:F6},{latitude:F6}");
+    }
+
+    /// <summary>
+    /// 规范化村名在区划表中的原始写法变体（表内存「复兴村委会」，规范化后是「复兴村」）：
+    /// 名称匹配不再依赖精确等值，社区同理由「XX社区」覆盖「XX居民委员会」。
+    /// </summary>
+    private static string[] BuildVillageNameVariants(string village)
+    {
+        var variants = new List<string> { village };
+        if (village.EndsWith("村", StringComparison.Ordinal))
+        {
+            var stem = village[..^1];
+            variants.Add(stem + "村委会");
+            variants.Add(stem + "村民委员会");
+        }
+        else if (village.EndsWith("社区", StringComparison.Ordinal))
+        {
+            var stem = village[..^2];
+            variants.Add(stem + "居民委员会");
+            variants.Add(stem + "社区居委会");
+        }
+
+        return [.. variants];
     }
 
     /// <summary>
@@ -540,6 +725,106 @@ LIMIT 1";
         }
 
         return captureTime;
+    }
+
+    /// <summary>
+    /// 公示核查「公示截止日期」（2026-12 三改）：在低收入 + 临时救助中按**创建时间倒序**取
+    /// **最近一条有公示**的业务（资产核查/高龄无公示口径不参与）：
+    /// 临时救助 → 已存 publicize_end_date 优先，仅有公示起日时按逐笔 3 天曲线推导，
+    /// 起止都空（小额快救免公示）跳过看下一条；
+    /// 低收入 → 申请日期锚定 B 线（GetTimelineForApplicationDate，与档案产出/时序校验同源）
+    /// 取 PublicityEndDate。取不到返回 null（水印回退「时间：」行）。
+    /// </summary>
+    private async Task<DateTime?> ResolvePublicityDeadlineAsync(string idCard, CancellationToken ct)
+    {
+        try
+        {
+            var rows = await _db.QueryAsync<WatermarkBusinessRow>(
+                WatermarkBusinessCandidatesSql, ct, idCard.Trim());
+            if (rows.IsFailure)
+            {
+                LogWarn($"公示截止日期查询失败（水印回退时间行）: {rows.ErrorCode} {rows.Message}");
+                return null;
+            }
+
+            foreach (var row in rows.Value ?? [])
+            {
+                var deadline = ResolvePublicityDeadline(row);
+                if (deadline.HasValue) return deadline;
+            }
+        }
+        catch (Exception ex)
+        {
+            LogWarn($"公示截止日期解析失败（水印回退时间行）: {ex.Message}");
+        }
+
+        return null;
+    }
+
+    private DateTime? ResolvePublicityDeadline(WatermarkBusinessRow row)
+    {
+        if (string.Equals(row.Source, "temp", StringComparison.OrdinalIgnoreCase))
+        {
+            if (row.PublicizeEndDate is { } end && end != default)
+                return end.Date;
+
+            if (row.PublicizeStartDate is { } start && start != default)
+            {
+                var applyDate = row.ApplyDate ?? row.CreatedAt?.Date ?? start.Date;
+                return BusinessTimelineService.BuildTempReliefCurveCore(applyDate, start).PublicityEndDate.Date;
+            }
+
+            return null;   // 小额快救免公示：继续看下一条更早的业务
+        }
+
+        if (string.Equals(row.Source, "social", StringComparison.OrdinalIgnoreCase))
+        {
+            if (row.CreatedAt is not { } created || created == default) return null;
+
+            var applicationDate = ArchiveAnchorHelper.ResolveApplicationDate(
+                row.ApplicationNo, created, row.FirstApprovedAt, row.DataCompletedAt, row.UpdatedAt ?? created);
+            var timeline = _timeline.GetTimelineForApplicationDate(applicationDate, TimelineType.BusinessProcess);
+            return timeline.PublicityEndDate == default ? null : timeline.PublicityEndDate.Date;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 水印天气（2026-12 三改）：按村屯坐标 + 水印显示日期查 Open-Meteo 当天日天气；
+    /// 结果按「坐标|日期」进程内缓存（null 也缓存）；超时/无数据/日期超出可取范围只返回 null
+    /// （水印省略天气行，不阻断保存）。
+    /// </summary>
+    private async Task<string?> LookupWeatherAsync(
+        double latitude, double longitude, DateTime date, CancellationToken ct)
+    {
+        var cacheKey = $"{latitude:F4}|{longitude:F4}|{date:yyyy-MM-dd}";
+        if (_weatherCache.TryGetValue(cacheKey, out var cached)) return cached;
+
+        string? text = null;
+        try
+        {
+            var url = PhotoWeatherHelper.BuildDailyUrl(latitude, longitude, date, DateTime.Today);
+            if (url != null)
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(PhotoWatermarkConstants.WeatherTimeoutSeconds));
+                var json = await _weatherHttpClient.GetStringAsync(url, timeoutCts.Token);
+                var daily = PhotoWeatherHelper.ParseDailyResponse(json, date);
+                if (daily.HasValue) text = PhotoWeatherHelper.FormatLine(daily.Value);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            LogWarn($"水印天气获取失败（省略天气行）: {date:yyyy-MM-dd} {latitude:F4},{longitude:F4}: {ex.Message}");
+        }
+
+        _weatherCache[cacheKey] = text;
+        return text;
     }
 
     /// <summary>

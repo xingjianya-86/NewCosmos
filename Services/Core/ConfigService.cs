@@ -288,7 +288,8 @@ public class ConfigService : IConfigService
 
             var requiredKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                ["OcrServiceUrl"] = ReadIniValue(assetText, "OcrServiceUrl")
+                ["OcrServiceUrl"] = ReadIniValue(assetText, "OcrServiceUrl"),
+                ["AmapKey"] = ReadIniValue(assetText, "AmapKey")
             };
 
             var (merged, changed) = MergeMissingIniKeys(File.ReadAllText(targetPath), requiredKeys);
@@ -1087,6 +1088,7 @@ public class ConfigService : IConfigService
                     case "DbPort": if (int.TryParse(value, out var port)) _networkOptions.DbPort = port; break;
                     case "WebControllerUrl": _networkOptions.WebControllerUrl = value; break;
                     case "OcrServiceUrl": _networkOptions.OcrServiceUrl = value; break;
+                    case "AmapKey": _networkOptions.AmapKey = value; break;
                 }
             }
         }
@@ -1202,6 +1204,7 @@ public class ConfigService : IConfigService
         sb.AppendLine($"DbPort={options.DbPort}");
         sb.AppendLine($"WebControllerUrl={options.WebControllerUrl}");
         sb.AppendLine($"OcrServiceUrl={options.OcrServiceUrl}");
+        sb.AppendLine($"AmapKey={options.AmapKey}");
 
         File.WriteAllText(filePath, sb.ToString(),
             new global::System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
@@ -1555,6 +1558,8 @@ public class ConfigService : IConfigService
         WebControllerUrl=
         # 内网证件 OCR 识别服务地址（deploy\ocr\ocr_api.py；空=不启用识别）
         OcrServiceUrl=
+        # 高德 Web 服务 Key（村屯坐标在线定位/照片水印经纬度；空=回退 Nominatim）
+        AmapKey=
         """;
 
     public void SaveDatabaseOptions(DatabaseOptions options)

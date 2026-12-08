@@ -6,8 +6,8 @@ using Xunit;
 namespace NewCosmos.Tests.Helpers;
 
 /// <summary>
-/// 水印上下文与坐标偏差测试（2026-11-15 入户排查/公示核查水印，二改）：
-/// 信息条文本行组装（区分抬头/缺项省略）与坐标小幅度随机偏差（±30 米）的范围约束。
+/// 水印上下文测试（2026-11-15 立；2026-12 三改）：
+/// 信息条文本行组装（区分抬头/公示截止日期/天气/缺项省略）与坐标行格式。
 /// </summary>
 public class WatermarkTests
 {
@@ -98,6 +98,57 @@ public class WatermarkTests
         Assert.StartsWith("地址：", lines[1]);
         Assert.StartsWith("时间：", lines[2]);
         Assert.StartsWith("经纬度：", lines[3]);
+    }
+
+    [Fact]
+    public void BuildInfoLines_公示核查_公示截止日期替代时间行()
+    {
+        var info = new PhotoWatermarkInfo(
+            CapturedAt: new DateTime(2026, 11, 15, 14, 30, 0),
+            Latitude: 45.12345,
+            Longitude: 126.54321,
+            PersonName: "张三",
+            IdCard: "231025198001014929",
+            Address: "林口县柳树镇复兴村村民委员会",
+            PublicityDeadline: new DateTime(2026, 12, 10, 23, 59, 0));
+
+        var lines = info.BuildInfoLines("公示/核查照片");
+
+        Assert.Equal(4, lines.Count);
+        Assert.Equal("公示截止日期：2026年12月10日", lines[2]);
+        Assert.DoesNotContain(lines, l => l.StartsWith("时间：", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BuildInfoLines_天气行_追加在经纬度之后()
+    {
+        var info = new PhotoWatermarkInfo(
+            CapturedAt: new DateTime(2026, 11, 15, 14, 30, 0),
+            Latitude: 45.1,
+            Longitude: 126.5,
+            PersonName: "张三",
+            IdCard: "231025198001014929",
+            Address: "林口县柳树镇复兴村村民委员会",
+            WeatherText: "天气：多云 2~10℃");
+
+        var lines = info.BuildInfoLines("入户排查");
+
+        Assert.Equal(5, lines.Count);
+        Assert.Equal("天气：多云 2~10℃", lines[4]);
+    }
+
+    [Fact]
+    public void BuildInfoLines_公示截止日期缺天气_仍保留截止日期()
+    {
+        var info = new PhotoWatermarkInfo(
+            CapturedAt: new DateTime(2026, 11, 15, 14, 30, 0),
+            PublicityDeadline: new DateTime(2027, 2, 1));
+
+        var lines = info.BuildInfoLines("公示/核查照片");
+
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("公示/核查照片", lines[0]);
+        Assert.Equal("公示截止日期：2027年2月1日", lines[1]);
     }
 
     // ── 需水印类别集合（PhotoCategoryConstants） ────────────────────

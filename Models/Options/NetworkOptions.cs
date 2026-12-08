@@ -35,6 +35,12 @@ public class NetworkOptions
     /// </summary>
     public string OcrServiceUrl { get; set; } = string.Empty;
 
+    /// <summary>
+    /// 高德 Web 服务 Key（村屯坐标在线定位/水印经纬度；空 = 回退 Nominatim）。
+    /// 只存本机 network.ini（不入库）；Android 由打包时 assets 内的 network.ini 同步。
+    /// </summary>
+    public string AmapKey { get; set; } = string.Empty;
+
     /// <summary>ZeroTier CLI 搜索路径（分号分隔；空则用内置默认）</summary>
     public string ZeroTierCliPaths { get; set; } = string.Empty;
 

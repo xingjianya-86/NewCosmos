@@ -5,8 +5,8 @@ using SkiaSharp;
 namespace NewCosmos.Helpers;
 
 /// <summary>
-/// 照片水印绘制（SkiaSharp，2026-11-15）：左下角半透明信息条 + 图片中央两行水印。
-/// 供「入户排查 / 公示核查」类别在保存链路（<c>ArchivePhotoService.SavePhotoAsync</c>）
+/// 照片水印绘制（SkiaSharp，2026-11-15 立；2026-12 三改）：左下角半透明信息条 + 图片中央单行水印
+/// 「现场拍照」。供「入户排查 / 公示核查」类别在保存链路（<c>ArchivePhotoService.SavePhotoAsync</c>）
 /// 压缩前调用——先水印、再统一压 WebP，保证最终仍 ≤500KB 硬上限。
 /// 任何解码/绘制失败返回 null，调用方按原图继续保存并记 Warn（保照片优先于水印）。
 /// </summary>
@@ -116,7 +116,7 @@ public static class PhotoWatermarkHelper
         }
     }
 
-    /// <summary>图片中央两行水印（现场拍照 / cosmos）：半透明白字，无描边（2026-11-15 按需求去掉深色描边）。</summary>
+    /// <summary>图片中央单行水印（现场拍照）：半透明白字，无描边，垂直居中。</summary>
     private static void DrawCenterMark(SKCanvas canvas, int width, int height, SKTypeface? typeface)
     {
         var fontSize = (float)(width * PhotoWatermarkConstants.CenterTextRatio);
@@ -127,16 +127,13 @@ public static class PhotoWatermarkHelper
 
         using var fillPaint = new SKPaint { IsAntialias = true, Color = SKColors.White.WithAlpha(alpha), Style = SKPaintStyle.Fill };
 
-        var lineHeight = fontSize * 1.15f;
-        var top1 = PhotoWatermarkConstants.CenterLineTop;
-        var bottom2 = PhotoWatermarkConstants.CenterLineBottom;
+        var text = PhotoWatermarkConstants.CenterLineTop;
+        var textWidth = font.MeasureText(text, fillPaint);
+        var x = (width - textWidth) / 2f;
+        // 视觉居中：baseline ≈ 中线 + 约 0.35 倍字号（字形主体落在 baseline 上方）
+        var baseline = height / 2f + fontSize * 0.35f;
 
-        var maxWidth = Math.Max(font.MeasureText(top1, fillPaint), font.MeasureText(bottom2, fillPaint));
-        var x = (width - maxWidth) / 2f;
-        var baseline1 = (height - lineHeight * 2) / 2f + fontSize;
-
-        DrawCenterLine(canvas, top1, x, baseline1, font, fillPaint);
-        DrawCenterLine(canvas, bottom2, x, baseline1 + lineHeight, font, fillPaint);
+        DrawCenterLine(canvas, text, x, baseline, font, fillPaint);
     }
 
     private static void DrawCenterLine(SKCanvas canvas, string text, float x, float baseline, SKFont font, SKPaint fill)
