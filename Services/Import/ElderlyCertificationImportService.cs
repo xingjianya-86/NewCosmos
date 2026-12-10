@@ -300,13 +300,19 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 throw new InvalidOperationException(tasksResult.Message ?? "加载认证名单失败");
             var tasks = tasksResult.Value!;
 
+            // 按人加载当前有效凭证 SHA：同一人跨批次相同则跳过，不同则替换
+            var evidenceStateResult = await LoadEvidenceStateAsync(preview.CampaignId, ct);
+            if (evidenceStateResult.IsFailure)
+                throw new InvalidOperationException(evidenceStateResult.Message ?? "加载现有认证凭证失败");
+            var evidenceState = evidenceStateResult.Value!;
+
             var applied = 0;
             var skipped = 0;
             var errorRows = 0;
             var evidenceInserted = 0;
             var evidenceSkipped = 0;
             var evidenceUnmatched = 0;
-            var insertedHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var unmatchedHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var infoChangeCandidates = new List<(ElderlyCertImportRowPreview Row, ElderlyCertTask Task)>();
 
             foreach (var row in preview.Rows)
@@ -381,8 +387,9 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                         else
                         {
                             var sha = ComputeSha256(compressed);
-                            if (!insertedHashes.Add(sha))
+                            if (ElderlyCertificationEvidenceHelper.IsSameSha(evidenceState.GetCurrentSha(task.Id), sha))
                             {
+                                // 同一人当前有效凭证就是这张：不处理，保留原批次记录
                                 evidenceSkipped++;
                             }
                             else
@@ -393,9 +400,14 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                                     preview, options.OperatorName, ElderlyCertificationConstants.EvidenceMatchMatched,
                                     ElderlyCertificationConstants.EvidenceMatchMethodExcelName, ct);
                                 if (inserted)
+                                {
                                     evidenceInserted++;
+                                    evidenceState.SetCurrentSha(task.Id, sha);
+                                }
                                 else
+                                {
                                     evidenceSkipped++;
+                                }
                             }
                         }
                     }
@@ -424,7 +436,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                     var bytes = original == null ? null : CompressEvidence(original);
                     if (bytes == null) continue;
                     var sha = ComputeSha256(bytes);
-                    if (!insertedHashes.Add(sha)) continue;
+                    if (!unmatchedHashes.Add(sha)) continue;
 
                     if (await InsertEvidenceAsync(
                             null, batchId, seq, entryInfo, bytes, sha, campaign, null, row,
@@ -450,7 +462,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                     var bytes = original == null ? null : CompressEvidence(original);
                     if (bytes == null) continue;
                     var sha = ComputeSha256(bytes);
-                    if (!insertedHashes.Add(sha)) continue;
+                    if (!unmatchedHashes.Add(sha)) continue;
 
                     if (await InsertEvidenceAsync(
                             null, batchId, seq, entryInfo, bytes, sha, campaign, null, null,
@@ -1743,29 +1755,22 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
     private sealed class EvidenceState
     {
-        private readonly Dictionary<long, int> _nextSeq = new();
-        private readonly Dictionary<long, HashSet<string>> _hashes = new();
+        private readonly Dictionary<long, string> _currentSha = new();
 
-        public int GetNextSeq(long taskId) => _nextSeq.TryGetValue(taskId, out var seq) ? seq : 1;
-        public void SetNextSeq(long taskId, int seq) => _nextSeq[taskId] = seq;
-        public HashSet<string> GetHashes(long taskId)
-        {
-            if (!_hashes.TryGetValue(taskId, out var set))
-            {
-                set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                _hashes[taskId] = set;
-            }
-            return set;
-        }
+        public string? GetCurrentSha(long taskId)
+            => _currentSha.TryGetValue(taskId, out var sha) ? sha : null;
+
+        public void SetCurrentSha(long taskId, string sha) => _currentSha[taskId] = sha;
     }
 
     private async Task<Result<EvidenceState>> LoadEvidenceStateAsync(long campaignId, CancellationToken ct)
     {
         const string sql = @"
-            SELECT e.task_id, e.seq, e.sha256
+            SELECT e.task_id, e.sha256
             FROM nc_biz_elderly_cert_evidence e
             JOIN nc_biz_elderly_cert_tasks t ON t.id = e.task_id
-            WHERE t.campaign_id = $1 AND e.deleted_at IS NULL";
+            WHERE t.campaign_id = $1 AND e.task_id IS NOT NULL
+              AND e.sha256 IS NOT NULL AND e.deleted_at IS NULL";
 
         var result = await _db.QueryAsync<EvidenceKeyRow>(sql, ct, campaignId);
         if (result.IsFailure)
@@ -1775,10 +1780,8 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         foreach (var row in result.Value ?? new List<EvidenceKeyRow>())
         {
             if (row.TaskId is not { } taskId) continue;
-            if (row.Seq >= state.GetNextSeq(taskId))
-                state.SetNextSeq(taskId, row.Seq + 1);
             if (!string.IsNullOrWhiteSpace(row.Sha256))
-                state.GetHashes(taskId).Add(row.Sha256);
+                state.SetCurrentSha(taskId, row.Sha256!);
         }
         return Result.Success(state);
     }
