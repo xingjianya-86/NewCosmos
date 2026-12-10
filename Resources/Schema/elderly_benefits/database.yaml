@@ -159,6 +159,12 @@ tables:
         nullable: true
         defaultValue: false
         comment: 享受类别是否人工修正
+      # 身份生效月：命中身份自该月起适用高补贴档（CAT1），之前的补发月份按普通档（CAT2），
+      # 使一份补发可切出"先普通后特殊"的混合分段；空 = 退化旧行为（全区间按命中身份）
+      - name: identity_effective_month
+        type: VARCHAR(7)
+        nullable: true
+        comment: 身份生效月（YYYY-MM，命中身份自该月起适用高补贴档；空=补发全区间按命中身份）
 
       # ── 补发计算 ──
       - name: payback_start_month

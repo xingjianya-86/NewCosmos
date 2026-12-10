@@ -38,6 +38,19 @@ public static class IdCardValidator
     }
 
     /// <summary>
+    /// 规范化身份证号：去首尾空白，18 位时末位校验码统一大写（x → X），其余原样返回。
+    /// 用于入库与精确匹配前的归一——库里统一存大写 X，用户输入小写 x 若不归一，
+    /// 会出现"身份证明明存在却匹配不到"（照片归属、查重、精确定位等按等值比较的场景）。
+    /// </summary>
+    public static string Normalize(string? idCard)
+    {
+        var trimmed = idCard?.Trim() ?? string.Empty;
+        return trimmed.Length == 18
+            ? trimmed[..17] + char.ToUpperInvariant(trimmed[17])
+            : trimmed;
+    }
+
+    /// <summary>
     /// 从身份证号提取出生日期
     /// </summary>
     public static DateTime? ExtractBirthDate(string idCard)

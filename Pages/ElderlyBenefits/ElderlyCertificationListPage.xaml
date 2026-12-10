@@ -60,6 +60,9 @@
                     <Button Text="查看" Style="{StaticResource ButtonSmall}"
                             Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=OpenDetailCommand}"
                             CommandParameter="{Binding .}"/>
+                    <Button Text="报告单" Style="{StaticResource ButtonSmall}"
+                            Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=ExportPersonReportCommand}"
+                            CommandParameter="{Binding .}"/>
                     <Button Text="信息变更" Style="{StaticResource ButtonSmall}"
                             BackgroundColor="{StaticResource Primary}"
                             Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=OpenInfoChangeCommand}"
@@ -117,6 +120,9 @@
                 <HorizontalStackLayout Grid.Column="6" Spacing="8" VerticalOptions="Center">
                     <Button Text="查看" Style="{StaticResource ButtonSmall}"
                             Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=OpenDetailCommand}"
+                            CommandParameter="{Binding .}"/>
+                    <Button Text="报告单" Style="{StaticResource ButtonSmall}"
+                            Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=ExportPersonReportCommand}"
                             CommandParameter="{Binding .}"/>
                     <Button Text="信息变更" Style="{StaticResource ButtonSmall}"
                             BackgroundColor="{StaticResource Primary}"

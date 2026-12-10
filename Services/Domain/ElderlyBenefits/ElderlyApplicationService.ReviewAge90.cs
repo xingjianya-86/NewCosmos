@@ -563,6 +563,7 @@ public partial class ElderlyApplicationService
             applicationId: app.Id, applicationNo: app.ApplicationNo ?? string.Empty, historyId: null,
             name: app.Name, idCard: app.IdCard, gender: app.Gender, birthDate: birthDate.Value, age: age,
             oldIdentity: oldIdentity, identityFlag: identityFlag, identitySource: identityResult.Value.SourceTable,
+            identityEffectiveMonth: identityResult.Value.IdentityEffectiveMonth,
             oldCategory: app.Category, oldAmount: oldAmount,
             newCategory: newCategory, newAmount: newAmountResult.Value));
     }
@@ -593,6 +594,7 @@ public partial class ElderlyApplicationService
             applicationId: null, applicationNo: string.Empty, historyId: row.Id,
             name: row.Name, idCard: row.IdCard, gender: row.Gender, birthDate: birthDate.Value, age: age,
             oldIdentity: oldIdentity, identityFlag: identityFlag, identitySource: identityResult.Value.SourceTable,
+            identityEffectiveMonth: identityResult.Value.IdentityEffectiveMonth,
             oldCategory: oldCategory, oldAmount: oldAmount,
             newCategory: newCategory, newAmount: newAmountResult.Value));
     }
@@ -601,7 +603,7 @@ public partial class ElderlyApplicationService
     private static ElderlyReviewEvaluation BuildEvaluationCore(
         bool isHistoryOnly, long? applicationId, string applicationNo, long? historyId,
         string name, string idCard, string? gender, DateTime birthDate, int age,
-        string oldIdentity, string identityFlag, string identitySource,
+        string oldIdentity, string identityFlag, string identitySource, string identityEffectiveMonth,
         string oldCategory, decimal oldAmount, string newCategory, decimal newAmount)
     {
         var identityChanged = !string.Equals(
@@ -644,6 +646,7 @@ public partial class ElderlyApplicationService
             OldIdentityFlag = string.IsNullOrWhiteSpace(oldIdentity) ? ElderlyBenefitConstants.IdentityNone : oldIdentity,
             IdentityFlag = identityFlag ?? ElderlyBenefitConstants.IdentityNone,
             IdentitySource = identitySource ?? string.Empty,
+            IdentityEffectiveMonth = identityEffectiveMonth ?? string.Empty,
             OldCategory = oldCategory ?? string.Empty,
             OldMonthlyAmount = oldAmount,
             NewCategory = newCategory ?? string.Empty,
@@ -875,7 +878,7 @@ public partial class ElderlyApplicationService
              family_address, family_city_id, family_county_id, family_town_id, family_village_id, detail_address,
              bank_name, bank_account, agent_name, agent_relation,
              agent_receive_name, agent_receive_relation, agent_receive_bank_name, agent_receive_bank_account, agent_receive_reason,
-             issue_start_month, issue_amount, category, identity_flag, identity_source, is_category_manual,
+             issue_start_month, issue_amount, category, identity_flag, identity_source, identity_effective_month, is_category_manual,
              status, apply_date, confirmed_at, confirmed_by, remark, source_type, source_id,
              created_by, created_at, updated_at)
             SELECT $1, name, id_card, gender, birth_date, phone,
@@ -883,7 +886,7 @@ public partial class ElderlyApplicationService
              family_address, family_city_id, family_county_id, family_town_id, family_village_id, detail_address,
              bank_name, bank_account, agent_name, agent_relation,
              agent_receive_name, agent_receive_relation, agent_receive_bank_name, agent_receive_bank_account, agent_receive_reason,
-             $2, $3, $4, $5, $6, false,
+             $2, $3, $4, $5, $6, $14, false,
              $13, $7::date, NOW(), $8, $9, $10, $11, $8, NOW(), NOW()
             FROM nc_biz_elderly_applications WHERE id = $12 AND deleted_at IS NULL
             RETURNING id";
@@ -892,7 +895,8 @@ public partial class ElderlyApplicationService
             eval.NewCategory, eval.IdentityFlag, eval.IdentitySource ?? string.Empty,
             DateTime.Today, operatorName ?? "System", remark,
             ElderlyBenefitConstants.SourceTypeElderlyReview, oldAppId, oldAppId,
-            ElderlyBenefitConstants.StatusConfirmed);
+            ElderlyBenefitConstants.StatusConfirmed,
+            eval.IdentityEffectiveMonth ?? string.Empty);
         if (result.IsFailure)
             return Result.Failure<long>(result.ErrorCode!, result.Message!);
         return Result.Success(result.Value);

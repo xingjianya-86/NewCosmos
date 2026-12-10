@@ -585,6 +585,12 @@
                                     <Label Text="受理日期" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <DatePicker Date="{Binding ApplyDate}" Style="{StaticResource FormFieldPickerStyle}"/>
                                 </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="0" Grid.Column="3" Spacing="6">
+                                    <Label Text="身份生效月" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Entry Text="{Binding IdentityEffectiveMonth}" Style="{StaticResource FormFieldEntryStyle}"
+                                           IsEnabled="{Binding IsSpecialCase}"
+                                           Placeholder="yyyy-MM（该月起按高补贴档）"/>
+                                </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Row="1" Spacing="6">
                                     <Label Text="补发起算月" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <Entry Text="{Binding PaybackStartMonth}" Style="{StaticResource FormFieldEntryStyle}"

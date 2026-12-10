@@ -163,7 +163,9 @@ public class RegionService : BaseService, IRegionService
         // v2：村退出快照（全国 62 万村曾把快照撑到 115MB、进程内存 +500MB），
         // 只存省市区县镇（≈4.6 万行 / 3MB）。村按 town_id 懒加载。
         // 旧 v1 文件里的 "Villages" 字段因本类已无该属性，反序列化时被直接跳过（不物化对象）。
-        public int Version { get; set; } = 2;
+        // v3（2026-12-10）：城市补 province_id（此前快照生成 SQL 漏查，存量快照 ProvinceId 全为 null，
+        // 导致“按市反查省”永远失败；指纹只算行数不感知该列，故必须靠版本号淘汰旧快照）。
+        public int Version { get; set; } = 3;
 
         /// <summary>区划指纹（DB 标量聚合算出，count/max(id)/名称长度和），刷新前先比它决定要不要拉行数据。</summary>
         public string Signature { get; set; } = string.Empty;
@@ -247,6 +249,22 @@ public class RegionService : BaseService, IRegionService
             var json = File.ReadAllText(_snapshotPath);
             var snap = JsonSerializer.Deserialize<RegionLocalSnapshot>(json);
             if (snap == null) return;
+
+            // v2 及更旧快照的城市缺少 province_id（旧生成 SQL 漏查），必须淘汰重建，否则“按市反查省”永远失败
+            if (snap.Version < 3)
+            {
+                try
+                {
+                    File.Delete(_snapshotPath);
+                    _loadedSnapshotSignature = null;
+                    LogInfo($"检测到旧版区划快照(v{snap.Version}，城市缺少所属省)，已删除并改走 DB");
+                }
+                catch (Exception ex)
+                {
+                    LogWarn($"删除旧版区划快照失败（继续忽略并走 DB）: {ex.Message}");
+                }
+                return;
+            }
 
             if (snap.Cities.Count > 0)
                 _citiesCache = snap.Cities;
@@ -351,7 +369,7 @@ public class RegionService : BaseService, IRegionService
         // ② 指纹不一致 → 只拉省市区县镇（不拉村）
         // 明确列名（AGENTS §8）；排序与既有查询口径一致
         var cities = await _dbService.QueryAsync<RegionCity>(
-            "SELECT id, city_name, city_code, sort_order, is_active FROM nc_regions_cities WHERE is_active = TRUE ORDER BY sort_order, id", ct);
+            "SELECT id, city_name, city_code, province_id, sort_order, is_active FROM nc_regions_cities WHERE is_active = TRUE ORDER BY sort_order, id", ct);
         var counties = await _dbService.QueryAsync<RegionCounty>(
             "SELECT id, county_name, county_code, city_name, sort_order, is_active FROM nc_regions_counties WHERE is_active = TRUE ORDER BY sort_order, id", ct);
         var towns = await _dbService.QueryAsync<RegionTown>(

@@ -47,18 +47,38 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
     #region 预览
 
-    public async Task<Result<ElderlyCertImportPreview>> PreviewAsync(
+    public Task<Result<ElderlyCertImportPreview>> PreviewAsync(
         long campaignId,
         string excelPath,
         string zipPath,
         CancellationToken ct = default)
+        => PreviewAsync(
+            campaignId,
+            excelPath,
+            string.IsNullOrWhiteSpace(zipPath) ? Array.Empty<string>() : new[] { zipPath },
+            photoDirectory: null,
+            ct);
+
+    public async Task<Result<ElderlyCertImportPreview>> PreviewAsync(
+        long campaignId,
+        string excelPath,
+        IReadOnlyList<string> zipPaths,
+        string? photoDirectory,
+        CancellationToken ct = default)
     {
+        zipPaths ??= Array.Empty<string>();
         if (campaignId <= 0)
             return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.VALIDATION_FAILED, "请先选择认证批次");
         if (string.IsNullOrWhiteSpace(excelPath) || !File.Exists(excelPath))
             return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.NOT_FOUND, "Excel 名单文件不存在");
-        if (!string.IsNullOrWhiteSpace(zipPath) && !File.Exists(zipPath))
-            return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.NOT_FOUND, "图片 ZIP 文件不存在");
+        foreach (var path in zipPaths.Where(p => !string.IsNullOrWhiteSpace(p)))
+        {
+            if (!File.Exists(path))
+                return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.NOT_FOUND, $"图片 ZIP 文件不存在：{path}");
+        }
+        if (!string.IsNullOrWhiteSpace(photoDirectory) && !Directory.Exists(photoDirectory))
+            return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.NOT_FOUND, "图片文件夹不存在");
+        var zipPath = zipPaths.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p)) ?? string.Empty;
 
         var campaignResult = await GetCampaignAsync(campaignId, ct);
         if (campaignResult.IsFailure)
@@ -73,9 +93,10 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         var errors = new List<string>();
 
         List<ElderlyCertImportRowPreview> rows;
+        bool hasResultColumn;
         try
         {
-            rows = ReadExcelRows(excelPath, warnings, errors);
+            rows = ReadExcelRows(excelPath, warnings, errors, out hasResultColumn);
         }
         catch (Exception ex)
         {
@@ -88,30 +109,23 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         if (rows.Count == 0)
             return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.VALIDATION_FAILED, "Excel 中没有可识别的数据行");
 
-        MergeDuplicateRows(rows, warnings);
-
-        var tasksResult = await LoadTasksAsync(campaignId, ct);
-        if (tasksResult.IsFailure)
-            return Result.Failure<ElderlyCertImportPreview>(tasksResult.ErrorCode!, tasksResult.Message!);
-        MatchTasks(rows, tasksResult.Value!, warnings);
-
-        ZipIndex? index = null;
+        PhotoIndex? index = null;
         var zipEncoding = string.Empty;
-        if (!string.IsNullOrWhiteSpace(zipPath))
+        if (zipPaths.Count > 0 || !string.IsNullOrWhiteSpace(photoDirectory))
         {
-            var candidates = new List<(ZipIndex Index, string EncodingName)>();
-            var utf8 = BuildZipIndex(zipPath, Encoding.UTF8, keepArchive: false, out var utf8Error);
+            var candidates = new List<(PhotoIndex Index, string EncodingName)>();
+            var utf8 = BuildPhotoIndex(zipPaths, photoDirectory, Encoding.UTF8, keepContent: false, out var utf8Error);
             if (utf8 != null) candidates.Add((utf8, "utf-8"));
-            else if (!string.IsNullOrEmpty(utf8Error)) warnings.Add($"UTF-8 方式读取 ZIP 失败：{utf8Error}");
+            else if (!string.IsNullOrEmpty(utf8Error)) warnings.Add($"UTF-8 方式读取图片失败：{utf8Error}");
 
-            var gbk = BuildZipIndex(zipPath, Encoding.GetEncoding(936), keepArchive: false, out var gbkError);
+            var gbk = BuildPhotoIndex(zipPaths, photoDirectory, Encoding.GetEncoding(936), keepContent: false, out var gbkError);
             if (gbk != null) candidates.Add((gbk, "gbk"));
-            else if (!string.IsNullOrEmpty(gbkError)) warnings.Add($"GBK 方式读取 ZIP 失败：{gbkError}");
+            else if (!string.IsNullOrEmpty(gbkError)) warnings.Add($"GBK 方式读取图片失败：{gbkError}");
 
             if (candidates.Count == 0)
-                return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.VALIDATION_FAILED, "图片 ZIP 无法读取，请检查文件是否损坏");
+                return Result.Failure<ElderlyCertImportPreview>(ErrorCodes.VALIDATION_FAILED, "图片 ZIP/文件夹无法读取，请检查文件是否损坏");
 
-            var fileNames = rows.Where(r => !r.IsDuplicate).SelectMany(r => r.FileNames).ToList();
+            var fileNames = rows.SelectMany(r => r.FileNames).ToList();
             var chosen = candidates
                 .Select(c => (c.Index, c.EncodingName, Score: ScoreZipIndex(c.Index, fileNames)))
                 .OrderByDescending(x => x.Score)
@@ -127,8 +141,18 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
         try
         {
-            foreach (var row in rows.Where(r => !r.IsDuplicate))
+            // 先按文件名匹配全部原始行（含后续会被合并的重复提交），候选照片才能带上来源行/时间；
+            // 再做重复合并与名单匹配，最后按四项规则推导认证结果。
+            foreach (var row in rows)
                 MatchEvidence(row, index);
+
+            MergeDuplicateRows(rows, warnings);
+
+            var tasksResult = await LoadTasksAsync(campaignId, ct);
+            if (tasksResult.IsFailure)
+                return Result.Failure<ElderlyCertImportPreview>(tasksResult.ErrorCode!, tasksResult.Message!);
+            MatchTasks(rows, tasksResult.Value!, warnings);
+            EvaluateChecks(rows, hasResultColumn);
 
             var referencedEntries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var row in rows.Where(r => !r.IsDuplicate
@@ -170,7 +194,11 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 EvidenceTotal = rows.Where(r => !r.IsDuplicate).Sum(r => r.ExpectedEvidenceCount),
                 EvidenceMatched = rows.Where(r => !r.IsDuplicate).Sum(r => r.MatchedEvidenceCount),
                 EvidenceMissing = rows.Where(r => !r.IsDuplicate).Sum(r => r.MissingFileNames.Count),
-                EvidenceUnmatched = unmatched.Count
+                EvidenceUnmatched = unmatched.Count,
+                HasResultColumn = hasResultColumn,
+                CheckPassRows = rows.Count(r => !r.IsDuplicate && r.CheckStatus == ElderlyCertificationConstants.CheckStatusPass),
+                CheckWarnRows = rows.Count(r => !r.IsDuplicate && r.CheckStatus == ElderlyCertificationConstants.CheckStatusWarn),
+                CheckFailRows = rows.Count(r => !r.IsDuplicate && r.CheckStatus == ElderlyCertificationConstants.CheckStatusFail)
             };
 
             if (rows.All(r => r.ExpectedEvidenceCount == 0))
@@ -207,6 +235,23 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         if (campaign.Status == ElderlyCertificationConstants.CampaignStatusClosed)
             return Result.Failure<ElderlyCertImportApplyResult>(ErrorCodes.VALIDATION_FAILED, "批次已关闭，不能继续导入");
 
+        // 经办人在预览页改选的照片：按行号覆盖默认推荐候选。
+        if (options.PhotoSelections is { Count: > 0 })
+        {
+            foreach (var row in preview.Rows)
+            {
+                if (!options.PhotoSelections.TryGetValue(row.RowNo, out var selected)
+                    || string.IsNullOrWhiteSpace(selected))
+                    continue;
+
+                var candidate = row.PhotoCandidates.FirstOrDefault(c =>
+                    string.Equals(c.FileName, selected, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(c.EntryName, selected, StringComparison.OrdinalIgnoreCase));
+                if (candidate != null)
+                    row.SelectedPhotoFileName = candidate.FileName;
+            }
+        }
+
         // 预览后文件被替换时拒绝应用，避免“预览的是 A、落库的是 B”。
         var excelHash = await GetFileHashAsync(preview.ExcelPath, ct);
         if (!string.IsNullOrEmpty(preview.ExcelHash)
@@ -221,13 +266,20 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 return Result.Failure<ElderlyCertImportApplyResult>(ErrorCodes.VALIDATION_FAILED, "图片 ZIP 在预览后已变化，请重新预览");
         }
 
-        ZipIndex? index = null;
-        if (!string.IsNullOrWhiteSpace(preview.ZipPath))
+        var zipPaths = options.ZipPaths is { Count: > 0 }
+            ? options.ZipPaths
+            : string.IsNullOrWhiteSpace(preview.ZipPath)
+                ? Array.Empty<string>()
+                : new[] { preview.ZipPath };
+        var photoDirectory = options.PhotoDirectory;
+
+        PhotoIndex? index = null;
+        if (zipPaths.Count > 0 || !string.IsNullOrWhiteSpace(photoDirectory))
         {
             var encoding = ResolveZipEncoding(preview.ZipEncoding);
-            index = BuildZipIndex(preview.ZipPath, encoding, keepArchive: true, out var zipError);
+            index = BuildPhotoIndex(zipPaths, photoDirectory, encoding, keepContent: true, out var zipError);
             if (index == null)
-                return Result.Failure<ElderlyCertImportApplyResult>(ErrorCodes.VALIDATION_FAILED, $"图片 ZIP 无法读取：{zipError}");
+                return Result.Failure<ElderlyCertImportApplyResult>(ErrorCodes.VALIDATION_FAILED, $"图片 ZIP/文件夹无法读取：{zipError}");
         }
 
         var result = new ElderlyCertImportApplyResult();
@@ -247,10 +299,6 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             if (tasksResult.IsFailure)
                 throw new InvalidOperationException(tasksResult.Message ?? "加载认证名单失败");
             var tasks = tasksResult.Value!;
-            var evidenceStateResult = await LoadEvidenceStateAsync(preview.CampaignId, ct);
-            if (evidenceStateResult.IsFailure)
-                throw new InvalidOperationException(evidenceStateResult.Message ?? "加载凭证状态失败");
-            var evidenceState = evidenceStateResult.Value!;
 
             var applied = 0;
             var skipped = 0;
@@ -308,42 +356,47 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                     continue;
                 }
 
-                // 结果已应用；图片按文件名逐张入库，单张失败不阻断该行结果。
-                if (index != null && row.MatchedEntries.Count > 0)
+                // 一人一份：只入库经办人选中/默认推荐的那张，压缩为 WebP；单张失败不阻断该行结果。
+                if (index != null && row.SelectedPhoto is { } selectedCandidate)
                 {
-                    var seq = evidenceState.GetNextSeq(task.Id);
-                    var hashes = evidenceState.GetHashes(task.Id);
-
-                    foreach (var entryInfo in row.MatchedEntries)
+                    ct.ThrowIfCancellationRequested();
+                    var entryInfo = row.MatchedEntries.FirstOrDefault(e => string.Equals(
+                        NormalizePathKey(e.EntryName), NormalizePathKey(selectedCandidate.EntryName),
+                        StringComparison.OrdinalIgnoreCase));
+                    var entry = entryInfo == null ? null : index.FindEntry(entryInfo.EntryName);
+                    var original = entry == null ? null : ReadEntryBytes(entry);
+                    if (entryInfo == null || original == null)
                     {
-                        ct.ThrowIfCancellationRequested();
-                        var entry = index.FindEntry(entryInfo.EntryName);
-                        if (entry == null) continue;
-
-                        var bytes = ReadEntryBytes(entry);
-                        if (bytes == null) continue;
-
-                        var sha = ComputeSha256(bytes);
-                        if (!hashes.Add(sha))
+                        result.Errors.Add($"第{row.RowNo}行选中的照片无法读取，已跳过入库");
+                        evidenceSkipped++;
+                    }
+                    else
+                    {
+                        var compressed = CompressEvidence(original);
+                        if (compressed == null)
                         {
+                            result.Errors.Add($"第{row.RowNo}行照片压缩为 WebP 失败（原图 {original.Length / 1024}KB），已跳过入库");
                             evidenceSkipped++;
-                            continue;
-                        }
-
-                        var inserted = await InsertEvidenceAsync(
-                            task.Id, batchId, seq, entryInfo, bytes, sha, campaign, task, row,
-                            preview, options.OperatorName, ElderlyCertificationConstants.EvidenceMatchMatched,
-                            ElderlyCertificationConstants.EvidenceMatchMethodExcelName, ct);
-                        if (inserted)
-                        {
-                            evidenceInserted++;
-                            insertedHashes.Add(sha);
-                            seq++;
-                            evidenceState.SetNextSeq(task.Id, seq);
                         }
                         else
                         {
-                            evidenceSkipped++;
+                            var sha = ComputeSha256(compressed);
+                            if (!insertedHashes.Add(sha))
+                            {
+                                evidenceSkipped++;
+                            }
+                            else
+                            {
+                                await SoftDeleteTaskEvidenceAsync(task.Id, ct);
+                                var inserted = await InsertEvidenceAsync(
+                                    task.Id, batchId, 1, entryInfo, compressed, sha, campaign, task, row,
+                                    preview, options.OperatorName, ElderlyCertificationConstants.EvidenceMatchMatched,
+                                    ElderlyCertificationConstants.EvidenceMatchMethodExcelName, ct);
+                                if (inserted)
+                                    evidenceInserted++;
+                                else
+                                    evidenceSkipped++;
+                            }
                         }
                     }
                 }
@@ -367,7 +420,8 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 {
                     var entry = index.FindEntry(entryInfo.EntryName);
                     if (entry == null) continue;
-                    var bytes = ReadEntryBytes(entry);
+                    var original = ReadEntryBytes(entry);
+                    var bytes = original == null ? null : CompressEvidence(original);
                     if (bytes == null) continue;
                     var sha = ComputeSha256(bytes);
                     if (!insertedHashes.Add(sha)) continue;
@@ -392,7 +446,8 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                     ct.ThrowIfCancellationRequested();
                     var entry = index.FindEntry(entryInfo.EntryName);
                     if (entry == null) continue;
-                    var bytes = ReadEntryBytes(entry);
+                    var original = ReadEntryBytes(entry);
+                    var bytes = original == null ? null : CompressEvidence(original);
                     if (bytes == null) continue;
                     var sha = ComputeSha256(bytes);
                     if (!insertedHashes.Add(sha)) continue;
@@ -542,8 +597,20 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
     private static readonly Dictionary<string, string[]> ColumnAliases = new()
     {
-        ["name"] = new[] { "姓名", "老人姓名", "老年人姓名", "申请人姓名" },
-        ["id_card"] = new[] { "身份证号", "身份证号码", "公民身份号码", "身份证" },
+        ["name"] = new[]
+        {
+            "姓名", "老人姓名", "老年人姓名", "申请人姓名",
+            "待生存认证的老人姓名", "待认证老人姓名", "生存认证老人姓名"
+        },
+        ["id_card"] = new[]
+        {
+            "身份证号", "身份证号码", "公民身份号码", "身份证",
+            "待生存认证的老人身份证号", "待认证老人身份证号", "生存认证老人身份证号"
+        },
+        ["location"] = new[]
+        {
+            "请授权获取你的定位信息", "定位信息", "定位", "位置", "采集定位", "坐标"
+        },
         ["phone"] = new[] { "联系电话", "电话", "手机号", "老人电话", "联系方式" },
         ["village"] = new[] { "村社区", "所属村", "村", "乡镇", "所属乡镇", "村居" },
         ["address"] = new[] { "现居住地址", "家庭住址", "居住地址", "地址" },
@@ -559,15 +626,16 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         ["result"] = new[] { "认证结果", "核查结果", "结果", "认证情况" },
         ["verified_at"] = new[] { "认证日期", "核查日期", "认证时间", "核查时间" },
         ["submitted_at"] = new[] { "提交时间", "填写时间", "申报时间" },
-        ["operator"] = new[] { "填报人", "经办人", "核查人" },
+        ["operator"] = new[] { "填报人", "填报人姓名", "经办人", "核查人", "提交者" },
         ["remark"] = new[] { "备注", "说明" },
         ["death_date"] = new[] { "死亡日期", "去世日期" },
         ["file_names"] = new[] { "图片文件名", "照片文件名", "附件名", "文件名" }
     };
 
     private static List<ElderlyCertImportRowPreview> ReadExcelRows(
-        string excelPath, List<string> warnings, List<string> errors)
+        string excelPath, List<string> warnings, List<string> errors, out bool hasResultColumn)
     {
+        hasResultColumn = false;
         using var reader = SheetReaderFactory.Create(excelPath);
         if (reader.IsEmpty)
         {
@@ -593,6 +661,11 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         if (map.ImageColumns.Count == 0 && !map.Columns.ContainsKey("file_names"))
             warnings.Add("表头未发现图片文件名列（图片/照片/附件/文件名）");
 
+        // 收集表（问卷导出）通常没有“认证结果/认证方式”列，这时由四项核对推导结果。
+        hasResultColumn = map.Columns.ContainsKey("result");
+        if (!hasResultColumn)
+            warnings.Add("未发现“认证结果”列，将按姓名/身份证/照片核对结果推导认证状态。");
+
         var rows = new List<ElderlyCertImportRowPreview>();
         for (var rowNo = headerRow + 1; rowNo <= reader.RowCount; rowNo++)
         {
@@ -600,6 +673,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             var rawIdCard = ReadCell(reader, rowNo, map.Columns, "id_card");
             var rawPhone = ReadCell(reader, rowNo, map.Columns, "phone");
             var rawAddress = ReadCell(reader, rowNo, map.Columns, "address");
+            var rawLocation = ReadCell(reader, rowNo, map.Columns, "location");
             var rawBankName = ReadCell(reader, rowNo, map.Columns, "bank_name");
             var rawBankAccount = ReadCell(reader, rowNo, map.Columns, "bank_account");
             var rawAgentName = ReadCell(reader, rowNo, map.Columns, "agent_name");
@@ -641,8 +715,11 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 RawResult = rawResult,
                 Name = name,
                 IdCard = idCard,
+                RawLocation = rawLocation,
+                Location = rawLocation?.Trim() ?? string.Empty,
                 Phone = NormalizePhone(rawPhone),
                 Address = rawAddress?.Trim() ?? string.Empty,
+                HasSheetResult = hasResultColumn,
                 BankName = rawBankName?.Trim() ?? string.Empty,
                 BankAccount = rawBankAccount?.Trim() ?? string.Empty,
                 AgentName = rawAgentName?.Trim() ?? string.Empty,
@@ -839,17 +916,42 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             foreach (var duplicate in ordered.Skip(1))
             {
                 duplicate.IsDuplicate = true;
+                duplicate.MergedIntoRowNo = keep.RowNo;
                 duplicate.MatchStatus = ElderlyCertificationConstants.ImportRowDuplicate;
                 duplicate.ErrorMessage = $"重复提交，已合并到第{keep.RowNo}行";
+                duplicate.CheckStatus = ElderlyCertificationConstants.CheckStatusWarn;
+                duplicate.CheckNote = $"重复提交：照片与核对结果已合并到第{keep.RowNo}行，请到该行选照片";
                 foreach (var fileName in duplicate.FileNames)
                 {
                     if (!keep.FileNames.Any(f => string.Equals(NormalizePathKey(f), NormalizePathKey(fileName), StringComparison.OrdinalIgnoreCase)))
                         keep.FileNames.Add(fileName);
                 }
+                foreach (var entry in duplicate.MatchedEntries)
+                {
+                    if (!keep.MatchedEntries.Any(e => string.Equals(
+                            NormalizePathKey(e.EntryName), NormalizePathKey(entry.EntryName), StringComparison.OrdinalIgnoreCase)))
+                        keep.MatchedEntries.Add(entry);
+                }
+                foreach (var candidate in duplicate.PhotoCandidates)
+                {
+                    if (!keep.PhotoCandidates.Any(c => string.Equals(
+                            NormalizePathKey(c.EntryName), NormalizePathKey(candidate.EntryName), StringComparison.OrdinalIgnoreCase)))
+                        keep.PhotoCandidates.Add(candidate);
+                }
                 duplicate.FileNames.Clear();
+                duplicate.PhotoCandidates.Clear();
                 duplicate.ExpectedEvidenceCount = 0;
                 duplicate.MatchedEvidenceCount = 0;
                 duplicate.EvidenceStatus = ElderlyCertificationConstants.EvidenceStatusNone;
+            }
+
+            foreach (var candidate in keep.PhotoCandidates)
+                candidate.IsRecommended = false;
+            var recommended = PickRecommended(keep.PhotoCandidates);
+            if (recommended != null)
+            {
+                recommended.IsRecommended = true;
+                keep.SelectedPhotoFileName = recommended.FileName;
             }
 
             warnings.Add($"身份证 {DataMasker.MaskIdCard(keep.IdCard ?? string.Empty)} 有 {group.Count()} 次提交，已取第{keep.RowNo}行并合并图片。");
@@ -944,15 +1046,16 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         }
     }
 
-    private static void MatchEvidence(ElderlyCertImportRowPreview row, ZipIndex? index)
+    private static void MatchEvidence(ElderlyCertImportRowPreview row, PhotoIndex? index)
     {
-        row.ExpectedEvidenceCount = row.FileNames.Count;
         row.MatchedEntries.Clear();
         row.MissingFileNames.Clear();
         row.AmbiguousFileNames.Clear();
+        row.PhotoCandidates.Clear();
 
         if (row.FileNames.Count == 0)
         {
+            row.ExpectedEvidenceCount = 0;
             row.MatchedEvidenceCount = 0;
             row.EvidenceStatus = ElderlyCertificationConstants.EvidenceStatusNone;
             return;
@@ -960,6 +1063,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
         if (index == null)
         {
+            row.ExpectedEvidenceCount = 1;
             row.MatchedEvidenceCount = 0;
             row.EvidenceStatus = ElderlyCertificationConstants.EvidenceStatusMissing;
             row.MissingFileNames.AddRange(row.FileNames);
@@ -972,11 +1076,28 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             var key = NormalizePathKey(file);
             if (key.Length == 0) continue;
 
+            // 先精确匹配；失败再按 WPS 导出/strip 掉 emoji 后仍保留的
+            // “_日期_temp-uuid.jpeg / picture-N.png” 尾签名匹配（不模糊猜同名）。
             var list = index.Find(key);
+            if (list.Count == 0)
+                list = index.FindBySignature(key);
+
             if (list.Count == 1)
             {
-                if (seenEntries.Add(NormalizePathKey(list[0].EntryName)))
-                    row.MatchedEntries.Add(list[0]);
+                var entry = list[0];
+                var entryKey = NormalizePathKey(entry.EntryName);
+                if (seenEntries.Add(entryKey))
+                {
+                    row.MatchedEntries.Add(entry);
+                    row.PhotoCandidates.Add(new ElderlyCertPhotoCandidate
+                    {
+                        FileName = file,
+                        EntryName = entry.EntryName,
+                        SourceRowNo = row.RowNo,
+                        SubmittedAt = row.SubmittedAt,
+                        Length = entry.Length
+                    });
+                }
             }
             else if (list.Count > 1)
             {
@@ -988,14 +1109,99 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             }
         }
 
-        row.MatchedEvidenceCount = row.MatchedEntries.Count;
-        row.EvidenceStatus = row.MatchedEvidenceCount == 0
-            ? (row.AmbiguousFileNames.Count > 0
+        // 一个人只保存一份照片：只要有一张匹配成功的候选，就视为凭证齐全。
+        row.ExpectedEvidenceCount = 1;
+        row.MatchedEvidenceCount = row.PhotoCandidates.Count > 0 ? 1 : 0;
+        row.EvidenceStatus = row.PhotoCandidates.Count > 0
+            ? ElderlyCertificationConstants.EvidenceStatusComplete
+            : (row.AmbiguousFileNames.Count > 0
                 ? ElderlyCertificationConstants.EvidenceStatusAmbiguous
-                : ElderlyCertificationConstants.EvidenceStatusMissing)
-            : (row.MatchedEvidenceCount >= row.ExpectedEvidenceCount
-                ? ElderlyCertificationConstants.EvidenceStatusComplete
-                : ElderlyCertificationConstants.EvidenceStatusPartial);
+                : ElderlyCertificationConstants.EvidenceStatusMissing);
+        var recommended = PickRecommended(row.PhotoCandidates);
+        if (recommended != null)
+        {
+            recommended.IsRecommended = true;
+            row.SelectedPhotoFileName = recommended.FileName;
+        }
+    }
+
+    /// <summary>默认推荐最新提交的第一张；同一次提交内保持 Excel/表单原始顺序。</summary>
+    private static ElderlyCertPhotoCandidate? PickRecommended(
+        IReadOnlyList<ElderlyCertPhotoCandidate> candidates)
+        => candidates
+            .OrderByDescending(c => c.SubmittedAt ?? DateTime.MinValue)
+            .ThenByDescending(c => c.SourceRowNo)
+            .FirstOrDefault();
+
+    /// <summary>
+    /// 三项核对：姓名对名单、身份证有效且命中名单、至少一张照片。
+    /// 定位只留档，不参与判定（高龄政策允许异地居住）。
+    /// </summary>
+    private static void EvaluateChecks(List<ElderlyCertImportRowPreview> rows, bool hasResultColumn)
+    {
+        foreach (var row in rows.Where(r => !r.IsDuplicate))
+        {
+            var notes = new List<string>();
+
+            var idOk = row.TaskId.HasValue
+                       && row.MatchStatus is ElderlyCertificationConstants.ImportRowMatched
+                           or ElderlyCertificationConstants.ImportRowNameMismatch
+                           or ElderlyCertificationConstants.ImportRowConflict;
+            row.IdCardCheck = idOk
+                ? ElderlyCertificationConstants.CheckStatusPass
+                : ElderlyCertificationConstants.CheckStatusFail;
+            if (!idOk)
+                notes.Add(string.IsNullOrWhiteSpace(row.ErrorMessage) ? "身份证号未匹配名单" : row.ErrorMessage);
+
+            if (!row.TaskId.HasValue)
+                row.NameCheck = ElderlyCertificationConstants.CheckStatusFail;
+            else if (row.IsNameMismatch)
+            {
+                row.NameCheck = ElderlyCertificationConstants.CheckStatusWarn;
+                notes.Add($"姓名与名单不一致（表：{row.Name}，名单：{row.TaskName}）");
+            }
+            else
+                row.NameCheck = ElderlyCertificationConstants.CheckStatusPass;
+
+            if (row.PhotoCandidates.Count > 0)
+                row.PhotoCheck = ElderlyCertificationConstants.CheckStatusPass;
+            else
+            {
+                row.PhotoCheck = ElderlyCertificationConstants.CheckStatusWarn;
+                notes.Add(row.EvidenceStatus == ElderlyCertificationConstants.EvidenceStatusAmbiguous
+                    ? "照片文件名歧义，未自动匹配"
+                    : "未匹配到手持身份证照片");
+            }
+
+            row.CheckStatus = row.IdCardCheck == ElderlyCertificationConstants.CheckStatusFail
+                ? ElderlyCertificationConstants.CheckStatusFail
+                : row.NameCheck == ElderlyCertificationConstants.CheckStatusWarn
+                  || row.PhotoCheck == ElderlyCertificationConstants.CheckStatusWarn
+                    ? ElderlyCertificationConstants.CheckStatusWarn
+                    : ElderlyCertificationConstants.CheckStatusPass;
+            row.CheckNote = notes.Count > 0 ? string.Join("；", notes) : null;
+
+            if (!hasResultColumn)
+            {
+                // 收集表没有认证结果列：只有三项全过才自动记“已通过（照片核查）”。
+                row.CertStatus = ElderlyCertificationConstants.ResolveDefaultCertStatus(row.CheckStatus);
+                if (row.CertStatus == ElderlyCertificationConstants.CertStatusVerified)
+                {
+                    row.VerifyMethod = ElderlyCertificationConstants.VerifyMethodPhoto;
+                    row.VerifiedAt ??= row.SubmittedAt ?? DateTime.Now;
+                }
+                continue;
+            }
+
+            // 自带结果列时也尊重核对：核对有提示则不允许直接算“已通过”。
+            if (row.CertStatus == ElderlyCertificationConstants.CertStatusVerified
+                && row.CheckStatus != ElderlyCertificationConstants.CheckStatusPass)
+            {
+                row.CertStatus = ElderlyCertificationConstants.CertStatusPending;
+                notes.Add("核对有提示，需人工确认");
+                row.CheckNote = string.Join("；", notes);
+            }
+        }
     }
 
     private static bool IsAdverse(string? status) => status is
@@ -1007,27 +1213,46 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
     private static bool NamesEqual(string? a, string? b)
     {
-        static string Normalize(string? value) => Regex.Replace(value ?? string.Empty, @"\s+", string.Empty);
-        return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
+        // 收集表姓名常混入 / ′ ， : # 等录入杂字符；只保留汉字/字母/数字/间隔号再比较。
+        static string Normalize(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+            var chars = value.Where(c =>
+                char.IsLetterOrDigit(c) || c == '·').ToArray();
+            return new string(chars).ToUpperInvariant();
+        }
+        return string.Equals(Normalize(a), Normalize(b), StringComparison.Ordinal);
     }
 
     #endregion
 
     #region ZIP
 
-    private sealed class ZipIndex : IDisposable
+    /// <summary>统一图片来源（多个 ZIP 或一个图片文件夹）中的一张图片。</summary>
+    private sealed class PhotoFileEntry
     {
-        private readonly ZipArchive? _archive;
-        private readonly Dictionary<string, ZipArchiveEntry> _entries;
+        public string EntryName { get; init; } = string.Empty;
+        public string FileName { get; init; } = string.Empty;
+        public long Length { get; init; }
+        public Func<Stream>? Open { get; init; }
+    }
 
-        public ZipIndex(ZipArchive? archive, Dictionary<string, ZipArchiveEntry> entries)
+    private sealed class PhotoIndex : IDisposable
+    {
+        private readonly List<IDisposable> _disposables;
+        private readonly Dictionary<string, PhotoFileEntry> _entries;
+
+        public PhotoIndex(
+            List<IDisposable> disposables,
+            Dictionary<string, PhotoFileEntry> entries)
         {
-            _archive = archive;
+            _disposables = disposables;
             _entries = entries;
         }
 
         public Dictionary<string, List<ElderlyCertZipEntryInfo>> ByFullPath { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<ElderlyCertZipEntryInfo>> ByFileName { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, List<ElderlyCertZipEntryInfo>> BySignature { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<ElderlyCertZipEntryInfo> All { get; } = new();
         public List<string> Warnings { get; } = new();
 
@@ -1038,84 +1263,174 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             return ByFileName.TryGetValue(baseName, out matches) ? matches : new List<ElderlyCertZipEntryInfo>();
         }
 
-        public ZipArchiveEntry? FindEntry(string entryName)
+        /// <summary>按“_日期_temp-uuid.jpeg / picture-N.png”尾签名匹配（WPS 会改写 emoji 前缀）。</summary>
+        public List<ElderlyCertZipEntryInfo> FindBySignature(string normalizedKey)
+        {
+            var signature = GetSignatureKey(normalizedKey);
+            return signature != null && BySignature.TryGetValue(signature, out var matches)
+                ? matches
+                : new List<ElderlyCertZipEntryInfo>();
+        }
+
+        public PhotoFileEntry? FindEntry(string entryName)
             => _entries.TryGetValue(NormalizePathKey(entryName), out var entry) ? entry : null;
 
-        public void Dispose() => _archive?.Dispose();
+        public void Dispose()
+        {
+            foreach (var disposable in _disposables)
+                disposable.Dispose();
+        }
     }
 
-    private static ZipIndex? BuildZipIndex(
-        string zipPath,
+    /// <summary>
+    /// 构建统一图片来源：多个图片 ZIP + 可选图片文件夹。预览阶段 keepContent=false（只读元数据），
+    /// 应用阶段 keepContent=true（保留流以便读取字节）。
+    /// </summary>
+    private static PhotoIndex? BuildPhotoIndex(
+        IReadOnlyList<string> zipPaths,
+        string? photoDirectory,
         Encoding encoding,
-        bool keepArchive,
+        bool keepContent,
         out string? error)
     {
         error = null;
-        FileStream? stream = null;
+        var disposables = new List<IDisposable>();
+        var entryLookup = new Dictionary<string, PhotoFileEntry>(StringComparer.OrdinalIgnoreCase);
+        var index = new PhotoIndex(disposables, entryLookup);
+        var total = 0L;
+
         try
         {
-            stream = File.OpenRead(zipPath);
-            var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: encoding);
-            var entryLookup = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
-            var index = new ZipIndex(keepArchive ? archive : null, entryLookup);
-            var total = 0L;
-
-            foreach (var entry in archive.Entries)
+            foreach (var zipPath in zipPaths)
             {
-                if (string.IsNullOrEmpty(entry.Name)) continue;
-                if (index.All.Count >= ElderlyCertificationConstants.MaxZipEntries)
+                FileStream? stream = null;
+                try
                 {
-                    index.Warnings.Add($"ZIP 条目超过 {ElderlyCertificationConstants.MaxZipEntries}，其余已忽略");
-                    break;
+                    stream = File.OpenRead(zipPath);
+                    var archive = new ZipArchive(
+                        stream, ZipArchiveMode.Read, leaveOpen: false, entryNameEncoding: encoding);
+                    if (keepContent) disposables.Add(archive);
+
+                    foreach (var entry in archive.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        if (index.All.Count >= ElderlyCertificationConstants.MaxZipEntries)
+                        {
+                            index.Warnings.Add($"图片条目超过 {ElderlyCertificationConstants.MaxZipEntries}，其余已忽略");
+                            break;
+                        }
+
+                        var ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                        if (!ElderlyCertificationConstants.AllowedImageExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                            continue;
+                        if (entry.Length > ElderlyCertificationConstants.MaxEvidenceFileSizeBytes)
+                        {
+                            index.Warnings.Add($"图片过大已跳过：{entry.FullName}（{entry.Length / 1024.0 / 1024.0:F1} MB）");
+                            continue;
+                        }
+
+                        total += entry.Length;
+                        if (total > ElderlyCertificationConstants.MaxZipUncompressedBytes)
+                        {
+                            index.Warnings.Add("图片解压总量超过上限，其余已忽略");
+                            break;
+                        }
+
+                        var captured = entry;
+                        AddEntry(index, entryLookup,
+                            entry.FullName, entry.Name, entry.Length, ext,
+                            keepContent ? () => captured.Open() : null);
+                    }
+
+                    if (!keepContent)
+                    {
+                        archive.Dispose();
+                        stream = null;
+                    }
                 }
-
-                var ext = Path.GetExtension(entry.Name).ToLowerInvariant();
-                if (!ElderlyCertificationConstants.AllowedImageExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
-                    continue;
-                if (entry.Length > ElderlyCertificationConstants.MaxEvidenceFileSizeBytes)
+                catch (Exception ex)
                 {
-                    index.Warnings.Add($"图片过大已跳过：{entry.FullName}（{entry.Length / 1024.0 / 1024.0:F1} MB）");
-                    continue;
+                    stream?.Dispose();
+                    error = $"读取图片 ZIP 失败（{Path.GetFileName(zipPath)}）：{ex.Message}";
+                    Serilog.Log.Warning(ex, "[ElderlyCertificationImportService] 读取图片 ZIP 失败: {ZipPath}", zipPath);
                 }
-
-                total += entry.Length;
-                if (total > ElderlyCertificationConstants.MaxZipUncompressedBytes)
-                {
-                    index.Warnings.Add("ZIP 解压总量超过上限，其余已忽略");
-                    break;
-                }
-
-                var info = new ElderlyCertZipEntryInfo
-                {
-                    EntryName = entry.FullName,
-                    FileName = entry.Name,
-                    Length = entry.Length,
-                    Extension = ext
-                };
-                index.All.Add(info);
-
-                var fullKey = NormalizePathKey(entry.FullName);
-                var baseKey = GetBaseName(fullKey);
-                AddTo(index.ByFullPath, fullKey, info);
-                AddTo(index.ByFileName, baseKey, info);
-                entryLookup[fullKey] = entry;
             }
 
-            if (!keepArchive)
+            if (!string.IsNullOrWhiteSpace(photoDirectory))
             {
-                archive.Dispose();
-                stream = null;
+                foreach (var file in Directory.EnumerateFiles(photoDirectory, "*", SearchOption.AllDirectories))
+                {
+                    var ext = Path.GetExtension(file).ToLowerInvariant();
+                    if (!ElderlyCertificationConstants.AllowedImageExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                        continue;
+
+                    var length = new FileInfo(file).Length;
+                    if (length > ElderlyCertificationConstants.MaxEvidenceFileSizeBytes)
+                    {
+                        index.Warnings.Add($"图片过大已跳过：{Path.GetFileName(file)}（{length / 1024.0 / 1024.0:F1} MB）");
+                        continue;
+                    }
+
+                    total += length;
+                    if (total > ElderlyCertificationConstants.MaxZipUncompressedBytes)
+                    {
+                        index.Warnings.Add("图片总量超过上限，其余已忽略");
+                        break;
+                    }
+
+                    var capturedPath = file;
+                    AddEntry(index, entryLookup,
+                        file, Path.GetFileName(file), length, ext,
+                        keepContent ? () => File.OpenRead(capturedPath) : null);
+                }
             }
 
+            if (index.All.Count == 0 && !string.IsNullOrWhiteSpace(error))
+                return null;
             return index;
         }
         catch (Exception ex)
         {
             error = ex.Message;
-            Serilog.Log.Warning(ex, "[ElderlyCertificationImportService] 读取图片 ZIP 失败: {ZipPath}", zipPath);
-            stream?.Dispose();
+            Serilog.Log.Warning(ex, "[ElderlyCertificationImportService] 读取图片来源失败");
+            foreach (var disposable in disposables) disposable.Dispose();
             return null;
         }
+    }
+
+    private static void AddEntry(
+        PhotoIndex index,
+        Dictionary<string, PhotoFileEntry> entryLookup,
+        string entryName,
+        string fileName,
+        long length,
+        string extension,
+        Func<Stream>? open)
+    {
+        var info = new ElderlyCertZipEntryInfo
+        {
+            EntryName = entryName,
+            FileName = fileName,
+            Length = length,
+            Extension = extension
+        };
+        index.All.Add(info);
+
+        var fullKey = NormalizePathKey(entryName);
+        var baseKey = GetBaseName(fullKey);
+        AddTo(index.ByFullPath, fullKey, info);
+        AddTo(index.ByFileName, baseKey, info);
+        var signatureKey = GetSignatureKey(baseKey);
+        if (signatureKey != null)
+            AddTo(index.BySignature, signatureKey, info);
+
+        entryLookup[fullKey] = new PhotoFileEntry
+        {
+            EntryName = entryName,
+            FileName = fileName,
+            Length = length,
+            Open = open
+        };
     }
 
     private static void AddTo(Dictionary<string, List<ElderlyCertZipEntryInfo>> dict, string key, ElderlyCertZipEntryInfo info)
@@ -1128,7 +1443,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         list.Add(info);
     }
 
-    private static int ScoreZipIndex(ZipIndex index, IEnumerable<string> fileNames)
+    private static int ScoreZipIndex(PhotoIndex index, IEnumerable<string> fileNames)
     {
         var score = 0;
         foreach (var fileName in fileNames)
@@ -1137,6 +1452,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             if (key.Length == 0) continue;
             if (index.ByFullPath.ContainsKey(key)) score += 2;
             else if (index.ByFileName.ContainsKey(GetBaseName(key))) score++;
+            else if (GetSignatureKey(key) is { } signature && index.BySignature.ContainsKey(signature)) score++;
         }
         return score;
     }
@@ -1146,14 +1462,22 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             ? Encoding.GetEncoding(936)
             : Encoding.UTF8;
 
-    private static byte[]? ReadEntryBytes(ZipArchiveEntry entry)
+    private static byte[]? ReadEntryBytes(PhotoFileEntry entry)
     {
         if (entry.Length > ElderlyCertificationConstants.MaxEvidenceFileSizeBytes) return null;
+        if (entry.Open == null) return null;
         using var stream = entry.Open();
         using var ms = new MemoryStream();
         stream.CopyTo(ms);
         var bytes = ms.ToArray();
         return bytes.Length > ElderlyCertificationConstants.MaxEvidenceFileSizeBytes ? null : bytes;
+    }
+
+    /// <summary>统一压缩为 WebP；失败返回 null（绝不把原图直接入库）。</summary>
+    private static byte[]? CompressEvidence(byte[] original)
+    {
+        var result = ImageCompressor.CompressToWebP(original);
+        return result.IsSuccess ? result.Value.Data : null;
     }
 
     #endregion
@@ -1181,7 +1505,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             string.IsNullOrEmpty(preview.ZipHash) ? null : preview.ZipHash,
             preview.ZipSize,
             ElderlyCertificationConstants.ImportBatchStatusPreviewed,
-            string.Empty, operatorName);
+            string.Empty, Truncate(operatorName, 50));
 
         if (result.IsFailure || result.Value <= 0)
             throw new InvalidOperationException(result.Message ?? "创建导入批次失败");
@@ -1197,21 +1521,33 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
     {
         const string sql = @"
             INSERT INTO nc_biz_elderly_cert_import_rows
-                (batch_id, row_no, raw_name, raw_id_card, raw_phone, raw_village, raw_method, raw_result,
-                 raw_verified_at, raw_submitted_at, raw_remark, raw_file_names, raw_json,
+                (batch_id, row_no, raw_name, raw_id_card, raw_location, raw_phone, raw_village, raw_method,
+                 raw_result, raw_verified_at, raw_submitted_at, raw_remark, raw_file_names, raw_json,
                  id_card, name, cert_status, verify_method, verified_at,
                  expected_evidence_count, matched_evidence_count, evidence_status,
-                 task_id, match_status, error_message, created_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL,
-                    $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, NOW())";
+                 task_id, match_status, check_status, check_note, error_message, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL,
+                    $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, NOW())";
+
+        // 收集表里的脏身份证（19 位/缺位/含符号）不能让整批 22001 失败：
+        // 规范化证号只写 18 位有效值，原始值仍完整保留在 raw_id_card（30 字符）。
+        // 其余列按 schema 长度截断，避免单行脏数据把整批导入回滚。
+        var normalizedIdCard = row.IdCard is { Length: 18 } ? row.IdCard : null;
 
         var result = await _db.ExecuteNonQueryAsync(sql, ct,
-            batchId, row.RowNo, row.RawName, row.RawIdCard, row.Phone, row.Village, row.RawMethod, row.RawResult,
-            row.VerifiedAt?.ToString("yyyy-MM-dd"), row.SubmittedAt?.ToString("yyyy-MM-dd HH:mm:ss"),
-            row.Remark, string.Join("\n", row.FileNames),
-            row.IdCard, row.Name, row.CertStatus, row.VerifyMethod, row.VerifiedAt?.Date,
-            row.ExpectedEvidenceCount, row.MatchedEvidenceCount, row.EvidenceStatus,
-            task?.Id, row.MatchStatus, skipReason ?? row.ErrorMessage);
+            batchId, row.RowNo,
+            Truncate(row.RawName, 100), Truncate(row.RawIdCard, 30), row.RawLocation,
+            Truncate(row.Phone, 30), Truncate(row.Village, 200),
+            Truncate(row.RawMethod, 50), Truncate(row.RawResult, 50),
+            Truncate(row.VerifiedAt?.ToString("yyyy-MM-dd"), 50),
+            Truncate(row.SubmittedAt?.ToString("yyyy-MM-dd HH:mm:ss"), 50),
+            Truncate(row.Remark, 1000), string.Join("\n", row.FileNames),
+            normalizedIdCard, Truncate(row.Name, 50),
+            Truncate(row.CertStatus, 20), Truncate(row.VerifyMethod, 20), row.VerifiedAt?.Date,
+            row.ExpectedEvidenceCount, row.MatchedEvidenceCount, Truncate(row.EvidenceStatus, 20),
+            task?.Id, Truncate(row.MatchStatus, 30),
+            Truncate(row.CheckStatus, 16), Truncate(row.CheckNote, 1000),
+            Truncate(skipReason ?? row.ErrorMessage, 500));
 
         return result.IsFailure
             ? Result.Failure(result.ErrorCode!, result.Message!)
@@ -1251,9 +1587,9 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             row.CertStatus,
             row.VerifyMethod,
             row.VerifiedAt?.Date,
-            string.IsNullOrWhiteSpace(row.Operator) ? operatorName : row.Operator,
-            row.Village,
-            note,
+            Truncate(string.IsNullOrWhiteSpace(row.Operator) ? operatorName : row.Operator, 50),
+            Truncate(row.Village, 200),
+            Truncate(note, 500),
             ElderlyCertificationConstants.CertStatusDeceased,
             row.DeathDate?.Date,
             row.ExpectedEvidenceCount,
@@ -1268,6 +1604,16 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         return result.Value > 0
             ? Result.Success()
             : Result.Failure(ErrorCodes.NOT_FOUND, "认证任务不存在或已删除");
+    }
+
+    /// <summary>一人一份：换图前先把该人旧的有效凭证软删，保留历史可追溯。</summary>
+    private async Task SoftDeleteTaskEvidenceAsync(long taskId, CancellationToken ct)
+    {
+        const string sql = @"
+            UPDATE nc_biz_elderly_cert_evidence
+            SET deleted_at = NOW()
+            WHERE task_id = $1 AND deleted_at IS NULL";
+        await _db.ExecuteNonQueryAsync(sql, ct, taskId);
     }
 
     private async Task<bool> InsertEvidenceAsync(
@@ -1286,13 +1632,9 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         string? matchMethod,
         CancellationToken ct)
     {
-        var ext = string.IsNullOrWhiteSpace(entryInfo.Extension) ? ".jpg" : entryInfo.Extension.ToLowerInvariant();
-        var format = ext.TrimStart('.') switch
-        {
-            "jpeg" => "jpg",
-            var value => value
-        };
-        var safeExt = ext == ".jpeg" ? ".jpg" : ext;
+        // 认证照片统一压缩为 WebP 入库（长边 ≤2000、q80→q50、单张 ≤500KB）。
+        const string format = PhotoFormatConstants.WebP;
+        const string safeExt = ".webp";
         var year = campaign.Year;
         var name = task?.Name ?? row?.Name ?? "未匹配";
         var idCard = task?.IdCard ?? row?.IdCard ?? string.Empty;
@@ -1315,9 +1657,11 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             ON CONFLICT DO NOTHING";
 
         var result = await _db.ExecuteNonQueryAsync(sql, ct,
-            taskId, batchId, Math.Max(1, seq), evidenceType, entryInfo.FileName, storedName, displayName,
-            string.IsNullOrWhiteSpace(preview.ZipPath) ? null : Path.GetFileName(preview.ZipPath),
-            entryInfo.EntryName, matchStatus, matchMethod, bytes, format, bytes.LongLength, sha256, operatorName);
+            taskId, batchId, Math.Max(1, seq), evidenceType,
+            Truncate(entryInfo.FileName, 300), Truncate(storedName, 300), Truncate(displayName, 500),
+            Truncate(string.IsNullOrWhiteSpace(preview.ZipPath) ? null : Path.GetFileName(preview.ZipPath), 300),
+            Truncate(entryInfo.EntryName, 1000), matchStatus, matchMethod,
+            bytes, format, bytes.LongLength, sha256, Truncate(operatorName, 50));
 
         return result.IsSuccess && result.Value > 0;
     }
@@ -1347,7 +1691,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             batchId, preview.TotalRows, preview.MatchedRows, preview.UnknownRows, preview.DuplicateRows,
             preview.NameMismatchRows, preview.InvalidRows, preview.EvidenceTotal, evidenceInserted,
             preview.EvidenceMissing, evidenceUnmatched, applied, skipped, errorRows, status,
-            options.OperatorName,
+            Truncate(options.OperatorName, 50),
             options.AllowAdverseOverwrite ? "允许覆盖已通过/免核查的不利结果" : null);
     }
 
@@ -1360,7 +1704,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         await _db.ExecuteNonQueryAsync(sql, ct,
             campaignId,
             ElderlyCertificationConstants.CampaignStatusReviewing,
-            operatorName,
+            Truncate(operatorName, 50),
             ElderlyCertificationConstants.CampaignStatusCollecting);
     }
 
@@ -1482,13 +1826,15 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
     private static string BuildResultNote(ElderlyCertImportRowPreview row, ElderlyCertTask task)
     {
-        var note = row.Remark ?? string.Empty;
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(row.Remark)) parts.Add(row.Remark.Trim());
         if (row.IsNameMismatch)
-        {
-            var mismatch = $"姓名不一致（Excel：{row.Name}，系统：{task.Name}）";
-            note = string.IsNullOrWhiteSpace(note) ? mismatch : $"{note}；{mismatch}";
-        }
-        return note;
+            parts.Add($"姓名不一致（Excel：{row.Name}，系统：{task.Name}）");
+        if (!string.IsNullOrWhiteSpace(row.CheckNote)) parts.Add(row.CheckNote);
+        if (!string.IsNullOrWhiteSpace(row.Location)) parts.Add($"定位：{row.Location}");
+
+        var note = string.Join("；", parts);
+        return note.Length > 500 ? note[..500] : note;
     }
 
     private static string BuildDisplayName(int year, string? village, string? name, string? idCard, string seq, string ext)
@@ -1504,6 +1850,12 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         var value = string.Join("_", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
         return $"{value}{ext}";
     }
+
+    /// <summary>按数据库列长度截断；null/空原样返回。</summary>
+    private static string? Truncate(string? value, int maxLength)
+        => string.IsNullOrEmpty(value) || value.Length <= maxLength
+            ? value
+            : value[..maxLength];
 
     private static string SanitizeFileNamePart(string? value, string fallback)
     {
@@ -1558,6 +1910,20 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
     {
         var index = normalizedPath.LastIndexOf('/');
         return index >= 0 ? normalizedPath[(index + 1)..] : normalizedPath;
+    }
+
+    /// <summary>
+    /// 提取稳定的照片尾签名：腾讯/WPS 收集表上传的文件名主体是“昵称_日期_temp-uuid.jpeg”，
+    /// 导出时昵称里的 emoji 常被替换成“-”，主体日期与 uuid 不变，可安全兜底匹配。
+    /// </summary>
+    private static string? GetSignatureKey(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return null;
+        var match = Regex.Match(
+            fileName,
+            @"(_\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}_(?:temp-[0-9a-fA-F-]{36}|picture-\d+)\.(?:jpe?g|png|webp|bmp))$",
+            RegexOptions.IgnoreCase);
+        return match.Success ? NormalizePathKey(match.Groups[1].Value) : null;
     }
 
     private static async Task<string> GetFileHashAsync(string path, CancellationToken ct)

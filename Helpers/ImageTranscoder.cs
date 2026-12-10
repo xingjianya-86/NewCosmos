@@ -54,6 +54,65 @@ public static class ImageTranscoder
     }
 
     /// <summary>
+    /// 按目标宽高比居中裁剪并重新编码 JPEG（特殊位置 cover 模式用）：
+    /// 先把源图等比放大到能覆盖目标框，再裁掉多余部分，最后仍装进同一框即得到严格目标尺寸。
+    /// </summary>
+    public static bool TryCropToAspect(
+        byte[]? source, float targetWidth, float targetHeight, out byte[] result, int quality = 90)
+    {
+        result = Array.Empty<byte>();
+        if (source == null || source.Length == 0 || targetWidth <= 0 || targetHeight <= 0)
+            return false;
+
+        try
+        {
+            using var image = SKImage.FromEncodedData(source);
+            if (image == null || image.Width <= 0 || image.Height <= 0)
+                return false;
+
+            var targetAspect = targetWidth / targetHeight;
+            var sourceAspect = (float)image.Width / image.Height;
+
+            SKRectI cropRect;
+            if (sourceAspect > targetAspect)
+            {
+                var cropWidth = Math.Max(1, (int)Math.Round(image.Height * targetAspect));
+                var left = Math.Max(0, (image.Width - cropWidth) / 2);
+                cropRect = new SKRectI(left, 0, left + cropWidth, image.Height);
+            }
+            else if (sourceAspect < targetAspect)
+            {
+                var cropHeight = Math.Max(1, (int)Math.Round(image.Width / targetAspect));
+                var top = Math.Max(0, (image.Height - cropHeight) / 2);
+                cropRect = new SKRectI(0, top, image.Width, top + cropHeight);
+            }
+            else
+            {
+                cropRect = new SKRectI(0, 0, image.Width, image.Height);
+            }
+
+            using var bitmap = SKBitmap.FromImage(image);
+            using var cropped = new SKBitmap(cropRect.Width, cropRect.Height);
+            using (var canvas = new SKCanvas(cropped))
+            {
+                canvas.DrawBitmap(bitmap, cropRect, new SKRect(0, 0, cropRect.Width, cropRect.Height));
+            }
+
+            using var data = cropped.Encode(SKEncodedImageFormat.Jpeg, quality);
+            if (data == null || data.Size == 0)
+                return false;
+
+            result = data.ToArray();
+            return result.Length > 0;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Debug(ex, "[ImageTranscoder] 照片按目标比例裁剪失败");
+            return false;
+        }
+    }
+
+    /// <summary>
     /// 转为 PNG（Word 模板照片占位符用）：已经是 PNG 直接透传，其余解码后重编码。
     /// </summary>
     public static bool TryToPng(byte[]? source, out byte[] result)

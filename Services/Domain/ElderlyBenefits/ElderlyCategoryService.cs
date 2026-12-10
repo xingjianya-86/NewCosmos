@@ -38,33 +38,43 @@ public class ElderlyCategoryService : BaseService
             return Result.Failure<ElderlyIdentityResult>(ErrorCodes.VALIDATION_FAILED, "身份证号不能为空");
 
         // 命中优先级：低保对象（城乡）> 低保边缘 > 特困 > 低收入；任一命中即返回。
-        // [SQL 白名单背书] probes 为本方法内硬编码常量表名（无外部输入），UNION ALL 片段
+        // 生效月：各库表「起始月份」列口径不一（varchar '2017-10' / date / timestamp），
+        // 统一用 substring(x::text, 1, 7) 截成 yyyy-MM，由 NormalizeMonth 归一（非法值按未知处理）。
+        // 导入库的起始月列（first_receive_month/include_month/admission_month）本身即「首次发放月」，
+        // 待遇已在该月生效，**不再 +1 个月**；仅申请库（nc_biz_applications）按审批次月换算。
+        // [SQL 白名单背书] probes 为本方法内硬编码常量表名与列表达式（无外部输入），UNION ALL 片段
         // 拼接仅由该常量数组生成（check_standards.ps1 SQL1 豁免 unionParts）。
-        var probes = new (string Table, string Flag, int Prio)[]
+        var probes = new (string Table, string Flag, int Prio, string MonthExpr)[]
         {
-            ("nc_biz_urban_subsistence_persons", ElderlyBenefitConstants.IdentityLowSubsidy, 1),
-            ("nc_biz_rural_subsistence_persons", ElderlyBenefitConstants.IdentityLowSubsidy, 2),
-            ("nc_biz_low_income_edge_persons", ElderlyBenefitConstants.IdentityLowIncomeEdge, 3),
-            ("nc_biz_destitute_persons", ElderlyBenefitConstants.IdentityDestitute, 4),
-            ("nc_biz_low_income_persons", ElderlyBenefitConstants.IdentityLowIncome, 5)
+            ("nc_biz_urban_subsistence_persons", ElderlyBenefitConstants.IdentityLowSubsidy, 1,
+                MonthText("first_receive_month", "enrollment_date")),
+            ("nc_biz_rural_subsistence_persons", ElderlyBenefitConstants.IdentityLowSubsidy, 2,
+                MonthText("first_receive_month", "enrollment_date")),
+            ("nc_biz_low_income_edge_persons", ElderlyBenefitConstants.IdentityLowIncomeEdge, 3,
+                MonthText("include_month")),
+            ("nc_biz_destitute_persons", ElderlyBenefitConstants.IdentityDestitute, 4,
+                MonthText("first_receive_month", "enrollment_date")),
+            ("nc_biz_low_income_persons", ElderlyBenefitConstants.IdentityLowIncome, 5,
+                MonthText("admission_month", "enrollment_date"))
         };
 
         var tableToFlag = new Dictionary<int, (string Table, string Flag)>(probes.Length);
         var unionParts = new List<string>();
-        foreach (var (table, flag, prio) in probes)
+        foreach (var (table, flag, prio, monthExpr) in probes)
         {
             if (!await TableExistsAsync(table, ct)) continue;
             tableToFlag[prio] = (table, flag);
-            unionParts.Add($"SELECT {prio} AS prio FROM {table} WHERE id_card = $1");
+            unionParts.Add($"SELECT {prio} AS prio, {monthExpr} AS eff_month FROM {table} WHERE id_card = $1");
         }
 
         if (unionParts.Count > 0)
         {
-            // COALESCE 归零：无命中时 MIN(prio) 为 NULL，ExecuteScalarAsync 非泛型版映射 long 会炸
-            // [SQL 白名单背书] unionSql 仅由上方硬编码 probes 常量数组生成（无外部输入）
+            // 按优先级取首个命中行，同时带出该行的生效月（prio=0 表示无命中）。
+            // [SQL 白名单背书] unionSql 仅由上方硬编码 probes 常量数组生成（无外部输入）；
+            // 元组列序 = SELECT 列序（prio, eff_month），符合 TupleRowMapper 位置映射约定。
             var unionSql = string.Join(" UNION ALL ", unionParts);
-            var sql = $"SELECT COALESCE(MIN(prio), 0) FROM ({unionSql}) p";
-            var result = await _db.ExecuteScalarAsync(sql, ct, idCard);
+            var sql = $"SELECT prio, eff_month FROM ({unionSql}) p ORDER BY prio LIMIT 1";
+            var result = await _db.QueryAsync<(long Prio, string? EffMonth)>(sql, ct, idCard);
             if (result.IsFailure)
             {
                 LogError($"导入库身份比对失败: {result.ErrorCode} {result.Message}");
@@ -72,10 +82,11 @@ public class ElderlyCategoryService : BaseService
                     result.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
                     $"导入库身份比对失败: {result.Message}");
             }
-            if (result.Value > 0 && tableToFlag.TryGetValue((int)result.Value, out var hit))
+            var hit = result.Value is { Count: > 0 } ? result.Value[0] : default;
+            if (hit.Prio > 0 && tableToFlag.TryGetValue((int)hit.Prio, out var hitTarget))
             {
-                LogDebug($"身份证命中导入库: {hit.Table}");
-                return Result.Success(new ElderlyIdentityResult(hit.Flag, hit.Table));
+                LogDebug($"身份证命中导入库: {hitTarget.Table}");
+                return Result.Success(new ElderlyIdentityResult(hitTarget.Flag, hitTarget.Table, NormalizeMonth(hit.EffMonth)));
             }
         }
 
@@ -98,8 +109,13 @@ public class ElderlyCategoryService : BaseService
     {
         try
         {
+            // 生效月 = 首次审批**次月**（低收入待遇自审批次月起发放，高龄高补贴档同步自次月适用）；
+            // first_approved_at 为空（历史脏数据）时退级建档月，同样取次月；
+            // 两者皆空则返回 NULL（= 未知生效月，补发按旧行为全区间判档）。
             const string sql = @"
-                SELECT a.classification_result
+                SELECT a.classification_result,
+                       COALESCE(to_char(a.first_approved_at + INTERVAL '1 month', 'YYYY-MM'),
+                                to_char(a.created_at + INTERVAL '1 month', 'YYYY-MM')) AS eff_month
                 FROM nc_biz_applications a
                 WHERE a.deleted_at IS NULL AND a.status = $2
                   AND (a.applicant_id_card = $1
@@ -108,7 +124,7 @@ public class ElderlyCategoryService : BaseService
                   AND a.classification_result IS NOT NULL
                 ORDER BY a.updated_at DESC
                 LIMIT 5";
-            var result = await _db.QueryAsync<string>(sql, ct, idCard, ApplicationStatusCodes.APPROVED);
+            var result = await _db.QueryAsync<(string? Classification, string? EffMonth)>(sql, ct, idCard, ApplicationStatusCodes.APPROVED);
             if (result.IsFailure)
             {
                 LogError($"申请库身份比对失败: {result.ErrorCode} {result.Message}");
@@ -119,23 +135,26 @@ public class ElderlyCategoryService : BaseService
             if (result.Value == null || result.Value.Count == 0)
                 return Result.Success<ElderlyIdentityResult?>(null);
 
-            foreach (var code in result.Value)
+            foreach (var row in result.Value)
             {
+                var code = row.Classification ?? string.Empty;
                 if (ClassificationConstants.IsCodeSubsistence(code))
                     return Result.Success<ElderlyIdentityResult?>(
-                        new ElderlyIdentityResult(ElderlyBenefitConstants.IdentityLowSubsidy, "nc_biz_applications"));
+                        new ElderlyIdentityResult(ElderlyBenefitConstants.IdentityLowSubsidy, "nc_biz_applications", NormalizeMonth(row.EffMonth)));
             }
-            foreach (var code in result.Value)
+            foreach (var row in result.Value)
             {
+                var code = row.Classification ?? string.Empty;
                 if (ClassificationConstants.IsCodeLowIncome(code))
                     return Result.Success<ElderlyIdentityResult?>(
-                        new ElderlyIdentityResult(ElderlyBenefitConstants.IdentityLowIncomeEdge, "nc_biz_applications"));
+                        new ElderlyIdentityResult(ElderlyBenefitConstants.IdentityLowIncomeEdge, "nc_biz_applications", NormalizeMonth(row.EffMonth)));
             }
-            foreach (var code in result.Value)
+            foreach (var row in result.Value)
             {
+                var code = row.Classification ?? string.Empty;
                 if (ClassificationConstants.IsCodeDestitute(code))
                     return Result.Success<ElderlyIdentityResult?>(
-                        new ElderlyIdentityResult(ElderlyBenefitConstants.IdentityDestitute, "nc_biz_applications"));
+                        new ElderlyIdentityResult(ElderlyBenefitConstants.IdentityDestitute, "nc_biz_applications", NormalizeMonth(row.EffMonth)));
             }
             return Result.Success<ElderlyIdentityResult?>(null);
         }
@@ -144,6 +163,29 @@ public class ElderlyCategoryService : BaseService
             LogError($"申请库身份比对异常: {ex.Message}");
             return Result.FromException<ElderlyIdentityResult?>(ex);
         }
+    }
+
+    /// <summary>
+    /// 月份列表达式（常量列名，无外部输入）：主列取前 7 位 yyyy-MM，空串/NULL 退级到回退列。
+    /// varchar '2017-10' 与 date/timestamp '2017-10-05 …' 经 ::text 截取后口径一致。
+    /// </summary>
+    private static string MonthText(string primary, string? fallback = null)
+    {
+        var primaryExpr = $"substring(NULLIF({primary}::text, '') from 1 for 7)";
+        return fallback is null
+            ? primaryExpr
+            : $"COALESCE({primaryExpr}, substring(NULLIF({fallback}::text, '') from 1 for 7))";
+    }
+
+    /// <summary>归一化生效月：yyyy-MM 才保留，其余（空串/NULL/格式异常）按未知处理返回空串。</summary>
+    private static string NormalizeMonth(string? month)
+    {
+        if (string.IsNullOrWhiteSpace(month)) return string.Empty;
+        var trimmed = month.Trim();
+        return trimmed.Length == 7 && trimmed[4] == '-' &&
+               trimmed[..4].All(char.IsDigit) && trimmed[5..].All(char.IsDigit)
+            ? trimmed
+            : string.Empty;
     }
 
     /// <summary>
@@ -168,10 +210,11 @@ public class ElderlyCategoryService : BaseService
 /// </summary>
 public class ElderlyIdentityResult
 {
-    public ElderlyIdentityResult(string identityFlag, string sourceTable)
+    public ElderlyIdentityResult(string identityFlag, string sourceTable, string identityEffectiveMonth = "")
     {
         IdentityFlag = identityFlag;
         SourceTable = sourceTable;
+        IdentityEffectiveMonth = identityEffectiveMonth;
     }
 
     /// <summary>身份比对结果</summary>
@@ -179,4 +222,10 @@ public class ElderlyIdentityResult
 
     /// <summary>命中导入库表名</summary>
     public string SourceTable { get; }
+
+    /// <summary>
+    /// 身份生效月（yyyy-MM，导入库取首次发放月、申请库取首次审批次月）。
+    /// 空 = 未知：补发按旧行为全区间按命中身份判档。
+    /// </summary>
+    public string IdentityEffectiveMonth { get; }
 }

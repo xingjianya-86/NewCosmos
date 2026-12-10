@@ -4,7 +4,7 @@ using Xunit;
 namespace NewCosmos.Tests.Helpers;
 
 /// <summary>
-/// 档案照片插入归属人解析：PC 端插入必须锁定已存在被查询的人（关键词身份证 / 结果同属一人）。
+/// 档案照片插入归属人解析：PC 端插入必须锁定已存在被查询的人（关键词身份证 / 选中行 / 结果同属一人）。
 /// </summary>
 public class PhotoOwnerResolverTests
 {
@@ -60,8 +60,31 @@ public class PhotoOwnerResolverTests
     [Fact]
     public void Resolve_关键词是照片名_回退到结果同属一人()
     {
-        // 关键词是模糊词（非身份证）→ 走 ② 分支
+        // 关键词是模糊词（非身份证）→ 走 ③ 分支
         var result = PhotoOwnerResolver.Resolve("户口本第2页", new string?[] { ValidId });
+        Assert.Equal(ValidId, result);
+    }
+
+    [Fact]
+    public void Resolve_列表跨多人_选中行身份证优先生效()
+    {
+        // 关键词/结果都无法唯一确定时，用户点选的那一行即归属人
+        var result = PhotoOwnerResolver.Resolve("张", new string?[] { ValidId, AnotherValidId }, AnotherValidId);
+        Assert.Equal(AnotherValidId, result);
+    }
+
+    [Fact]
+    public void Resolve_选中行身份证非法_忽略并回退到结果同属一人()
+    {
+        var result = PhotoOwnerResolver.Resolve(string.Empty, new string?[] { ValidId, ValidId }, "110105194912310021");
+        Assert.Equal(ValidId, result);
+    }
+
+    [Fact]
+    public void Resolve_关键词末位小写x_归一为大写X()
+    {
+        // 库里统一存大写 X，精确匹配前必须归一，否则"有身份证号却匹配不到"
+        var result = PhotoOwnerResolver.Resolve(ValidId.ToLowerInvariant(), null);
         Assert.Equal(ValidId, result);
     }
 }

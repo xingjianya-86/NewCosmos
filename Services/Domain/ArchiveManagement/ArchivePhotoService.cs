@@ -1065,7 +1065,7 @@ WHERE ($1::text = '' OR applicant_id_card ILIKE '%' || $1::text || '%'
     /// </summary>
     public async Task<Result<PhotoOwner>> ResolveOwnerAsync(string idCard, CancellationToken ct = default)
     {
-        var trimmed = idCard?.Trim() ?? string.Empty;
+        var trimmed = IdCardValidator.Normalize(idCard);
         if (!IdCardValidator.IsValid(trimmed))
             return Result.Failure<PhotoOwner>(ErrorCodes.VALIDATION_FAILED, "身份证号格式不正确（需 18 位）");
 
@@ -1098,6 +1098,50 @@ LIMIT 1";
             ApplicationId = hit.BusinessId is > 0 ? hit.BusinessId : null,
             PhotoCount = hit.PhotoCount
         });
+    }
+
+    /// <summary>
+    /// 解析照片插入归属人（允许未建档）：身份证合法即可归档，命中档案则带出姓名/业务 ID。
+    /// 与 <see cref="ResolveOwnerAsync"/> 同源 CTE，差别只在"查不到"时返回空姓名的 owner 而不是失败。
+    /// </summary>
+    public async Task<Result<PhotoOwnerLookup>> ResolveOwnerForInsertAsync(string idCard, CancellationToken ct = default)
+    {
+        var trimmed = IdCardValidator.Normalize(idCard);
+        if (!IdCardValidator.IsValid(trimmed))
+            return Result.Failure<PhotoOwnerLookup>(ErrorCodes.VALIDATION_FAILED, "身份证号格式不正确（需 18 位）");
+
+        var sql = PersonCte + @"
+SELECT id_card, person_name, business_types, business_id, photo_count
+FROM counted
+WHERE id_card = $3
+LIMIT 1";
+
+        var result = await _db.QueryAsync<PhotoBackfillCandidate>(sql, ct, string.Empty, string.Empty, trimmed);
+        if (result.IsFailure)
+        {
+            LogError($"档案人员解析（允许未建档）失败: {result.Message}");
+            return Result.Failure<PhotoOwnerLookup>(result.ErrorCode!, result.Message!);
+        }
+
+        var hit = result.Value?.FirstOrDefault();
+        if (hit == null)
+        {
+            LogInfo($"照片按未建档身份证归档: 尾4={PhotoNameBuilder.IdCardLast4(trimmed)}");
+            return Result.Success(new PhotoOwnerLookup(
+                new PhotoOwner { IdCard = trimmed, PersonName = string.Empty, BusinessTypes = string.Empty },
+                IsInArchive: false));
+        }
+
+        return Result.Success(new PhotoOwnerLookup(
+            new PhotoOwner
+            {
+                IdCard = hit.IdCard,
+                PersonName = hit.PersonName,
+                BusinessTypes = hit.BusinessTypes,
+                ApplicationId = hit.BusinessId is > 0 ? hit.BusinessId : null,
+                PhotoCount = hit.PhotoCount
+            },
+            IsInArchive: true));
     }
 
     /// <summary>

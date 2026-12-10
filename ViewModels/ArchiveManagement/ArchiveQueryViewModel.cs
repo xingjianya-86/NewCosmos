@@ -4,6 +4,7 @@ using NewCosmos.Constants;
 using NewCosmos.Helpers;
 using NewCosmos.Models.Entities;
 using NewCosmos.Models.Enums;
+using NewCosmos.Models.Requests;
 using NewCosmos.Models.Results;
 using NewCosmos.Services.Core;
 using NewCosmos.Services.Domain.ArchiveManagement;
@@ -738,8 +739,8 @@ public partial class ArchiveQueryViewModel : ViewModelBase
         }
 
         _logger.LogBusiness("档案查询-档案照片采集", ("ApplicationId", _proofBusinessId?.ToString() ?? ""));
-        await NavigateToPageAsync<Pages.Mobile.MobileArchivePhotoPage, ArchivePhotoParameter>(
-            new ArchivePhotoParameter(ApplicantIdCard, _proofBusinessId, ApplicantName));
+        await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, ArchivePhotoQueryParameter>(
+            new ArchivePhotoQueryParameter(ApplicantIdCard, ApplicationId: _proofBusinessId));
     }
 
     /// <summary>档案照片查询/导出（桌面端）：按身份证或备注检索，批量导出到输出根</summary>

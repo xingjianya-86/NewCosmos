@@ -121,7 +121,7 @@
                                        TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"
                                        LineBreakMode="TailTruncation"/>
                                 <Picker Grid.Column="2" WidthRequest="112" FontSize="14"
-                                        ItemsSource="{Binding Source={RelativeSource AncestorType={x:Type ArchiveOutputViewModel}}, Path=PhotoLayoutOptions}"
+                                        ItemsSource="{Binding LayoutOptions}"
                                         ItemDisplayBinding="{Binding Name}"
                                         SelectedItem="{Binding SelectedLayout, Mode=TwoWay}"/>
                             </Grid>

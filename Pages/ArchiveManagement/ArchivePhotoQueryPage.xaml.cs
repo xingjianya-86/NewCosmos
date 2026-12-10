@@ -42,16 +42,16 @@ public partial class ArchivePhotoQueryPage : ContentPage, IParameterizedPage<Arc
 
         var phone = DeviceInfo.Idiom == DeviceIdiom.Phone;
 
-        // 手机：导出格式 / 导出全部 / 另存为 / 清空勾选 / 转 WebP / 打开采集页 / 照片补传 / 提示文案 → 收进「更多」
-        pickerExportFormat.IsVisible = !phone;
-        btnExportAll.IsVisible = !phone;
-        btnExportToFolder.IsVisible = !phone;
+        // 手机：清空勾选/提示收起（清空进「更多」）；打印机行仅在 Windows 显示（手机只入队，由 PC 执行）
         btnClearSelection.IsVisible = !phone;
-        btnConvertWebP.IsVisible = !phone;
-        btnOpenCapture.IsVisible = !phone;
-        btnBackfill.IsVisible = !phone;
         lblHint.IsVisible = !phone;
-        btnMore.IsVisible = phone;
+        printerRow.IsVisible = DeviceInfo.Platform == DevicePlatform.WinUI;
+
+        // 桌面：拍照/选择照片从「当前归属」条上移到主工具栏；手机端仍用归属条内的按钮
+        btnTakePhotoTop.IsVisible = !phone;
+        btnPickPhotoTop.IsVisible = !phone;
+        btnCaptureShot.IsVisible = phone;
+        btnCapturePick.IsVisible = phone;
 
         // 手机：单列列表 + 隐藏预览列（预览改由选中行触发的全屏层承载）
         previewBorder.IsVisible = !phone;
