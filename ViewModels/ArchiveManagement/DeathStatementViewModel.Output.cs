@@ -60,7 +60,7 @@ public partial class DeathStatementViewModel
     private void DecreaseCopies() => Copies = Math.Max(1, Copies - 1);
 
     [ObservableProperty]
-    private bool _isDuplex;
+    private bool _isDuplex = true;
 
     [ObservableProperty]
     private string _pdfFilePath = string.Empty;

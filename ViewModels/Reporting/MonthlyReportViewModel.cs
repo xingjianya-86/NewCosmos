@@ -86,6 +86,10 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
     [ObservableProperty]
     private int _copies = 1;
 
+    /// <summary>是否双面打印（默认开，与档案输出/高龄报表统一）。</summary>
+    [ObservableProperty]
+    private bool _isDuplex = true;
+
     // 会议记录
     [ObservableProperty]
     private string _meetingTime = string.Empty;
@@ -199,7 +203,6 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
             ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.Destitute}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.Destitute}）"),
             ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.RigidExpenditure}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.RigidExpenditure}）"),
             ("会议记录", "会议记录"),
-            ("会议记录_一事一议", "会议记录（一事一议）"),
             (NearRelativeConstants.FormKeyStaffBatch, "近亲属备案（工作人员批量）"),
             (NearRelativeConstants.FormKeySummary, "近亲属备案汇总")
         })
@@ -495,7 +498,7 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
             var skipped = new List<string>();
             foreach (var key in keys)
             {
-                var result = await _printService.PrintMonthlyFormAsync(SelectedYear, SelectedMonth, key, town, printer, copies, ct);
+                var result = await _printService.PrintMonthlyFormAsync(SelectedYear, SelectedMonth, key, town, printer, copies, ct, IsDuplex);
                 if (result.IsFailure)
                 {
                     // 无数据表单跳过不打印（一事一议无人员也走此通道，跳过条目带原因入结果提示）

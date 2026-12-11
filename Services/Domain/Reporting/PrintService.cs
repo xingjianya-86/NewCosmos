@@ -288,7 +288,7 @@ public partial class PrintService : BaseService, IPrintService
     /// <summary>
     /// 打印月报表单（渲染源文件后走 Office COM 打印；双页表单按页打印）
     /// </summary>
-    public async Task<Result<bool>> PrintMonthlyFormAsync(int year, int month, string formKey, string town, string printerName, int copies = 1, CancellationToken ct = default)
+    public async Task<Result<bool>> PrintMonthlyFormAsync(int year, int month, string formKey, string town, string printerName, int copies = 1, CancellationToken ct = default, bool isDuplex = false)
     {
         LogInfo($"打印月报表单: {year}年{month}月 formKey={formKey} 打印机={printerName} 份数={copies}");
 
@@ -312,6 +312,7 @@ public partial class PrintService : BaseService, IPrintService
             {
                 using var engine = await _engineFactory.CreateFromTemplateIdAsync(templateId, ct);
                 engine.PrinterName = printerName;
+                engine.IsDuplex = isDuplex;
                 var fillResult = await FillTemplateEngineAsync(engine, templateId, page.Fields, page.Rows, ct, page.RemoveParagraphPlaceholders);
                 if (fillResult.IsFailure)
                     return Result.Failure<bool>(fillResult.ErrorCode!, fillResult.Message!);

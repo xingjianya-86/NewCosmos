@@ -180,7 +180,7 @@ public partial class ArchiveQueryViewModel : ViewModelBase
     private void DecreaseCopies() => Copies = Math.Max(1, Copies - 1);
 
     [ObservableProperty]
-    private bool _isDuplex;
+    private bool _isDuplex = true;
 
     /// <summary>PDF 预览文件路径（PdfPreviewView 绑定）</summary>
     [ObservableProperty]

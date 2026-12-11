@@ -87,6 +87,10 @@
                                 <Label Text="打印份数" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                 <Entry Grid.Column="1" Text="{Binding Copies}" Keyboard="Numeric" WidthRequest="70" HeightRequest="34" HorizontalTextAlignment="Center"/>
                             </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="双面打印" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Switch Grid.Column="1" IsToggled="{Binding IsDuplex}" OnColor="{StaticResource Primary}" HorizontalOptions="End" VerticalOptions="Center"/>
+                            </Grid>
                             <Button Text="{Binding PreviewSelectedActionText}" Command="{Binding PreviewSelectedCommand}" Style="{StaticResource ButtonPrimary}" HeightRequest="38"/>
                             <Button Text="{Binding PrintSelectedActionText}" Command="{Binding PrintSelectedCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="38"/>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
