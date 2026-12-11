@@ -1328,6 +1328,48 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
             NotifyBackfillSelectionChanged();
     }
 
+    /// <summary>
+    /// 顶部「查询 / 回车」：照片检索。当前若在人员补全模式，先切回照片模式再查，保证结果可见；
+    /// 关键词不是身份证且查无照片时，按姓名/档案唯一命中补出身份证再查一次。
+    /// </summary>
+    [RelayCommand]
+    private async Task PhotoSearchAsync()
+    {
+        if (IsBackfillMode) IsBackfillMode = false;
+
+        PageIndex = 1;
+        await LoadDataAsync();
+        if (Photos.Count > 0) return;
+
+        var keyword = Keyword?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(keyword)) return;
+        if (IdCardValidator.IsValid(IdCardValidator.Normalize(keyword))) return;
+
+        var (idCard, _) = await ResolveIdCardFromKeywordAsync();
+        if (string.IsNullOrEmpty(idCard)) return;
+
+        Keyword = idCard;
+        PageIndex = 1;
+        await LoadDataAsync();
+    }
+
+    /// <summary>点人员补全名单的某一行：直接切到照片模式并按该人身份证查询照片。</summary>
+    [RelayCommand]
+    private async Task OpenCandidatePhotosAsync(PhotoBackfillCandidate? candidate)
+    {
+        if (candidate == null) return;
+        var idCard = candidate.IdCard?.Trim();
+        if (string.IsNullOrEmpty(idCard)) return;
+
+        IsBackfillMode = false;
+        Keyword = idCard;
+        OwnerText = string.IsNullOrWhiteSpace(candidate.PersonName)
+            ? $"当前归属：{DataMasker.MaskIdCard(idCard)}（未建档也可归档）"
+            : $"当前归属：{candidate.PersonName}（{DataMasker.MaskIdCard(idCard)}）";
+        PageIndex = 1;
+        await LoadDataAsync();
+    }
+
     /// <summary>人员补全检索（必须输入姓名/身份证，避免一进页拉全库）。</summary>
     [RelayCommand]
     private async Task SearchBackfillAsync() => await LoadBackfillCandidatesAsync();

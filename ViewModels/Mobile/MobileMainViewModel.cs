@@ -512,7 +512,7 @@ public partial class MobileMainViewModel : ViewModelBase
     private async Task OpenPhotoBackfillAsync()
     {
         await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, Models.Requests.ArchivePhotoQueryParameter>(
-            new Models.Requests.ArchivePhotoQueryParameter(OpenBackfill: true, AutoSearch: false));
+            new Models.Requests.ArchivePhotoQueryParameter(OpenBackfill: false, AutoSearch: false));
     }
 
     /// <summary>更新日志（当前版本 / 检查更新 / 升级历史：本机轨迹 + 服务端全量）。</summary>

@@ -4,6 +4,7 @@
              xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
              xmlns:vm="clr-namespace:NewCosmos.ViewModels.ArchiveManagement"
              x:Class="NewCosmos.Pages.ArchiveManagement.ArchivePhotoQueryPage"
+             x:Name="PageRoot"
              x:DataType="ArchivePhotoQueryViewModel"
              Title="档案照片"
              NavigationPage.HasNavigationBar="False"
@@ -25,12 +26,12 @@
                 <Grid ColumnDefinitions="2*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource SpacingSmall}">
                     <Entry Grid.Column="0" Text="{Binding Keyword}" Placeholder="身份证号 / 姓名 / 照片名称关键词"
                            MaximumWidthRequest="520" HorizontalOptions="Start"
-                           MinimumHeightRequest="44" ReturnCommand="{Binding SearchCommand}"/>
+                           MinimumHeightRequest="44" ReturnCommand="{Binding PhotoSearchCommand}"/>
                     <Picker Grid.Column="1" WidthRequest="150" MinimumHeightRequest="44"
                             ItemsSource="{Binding CategoryOptions}" ItemDisplayBinding="{Binding Name}"
                             SelectedItem="{Binding SelectedCategoryOption}"/>
                     <Button Grid.Column="2" Text="查询" Style="{StaticResource ButtonPrimary}" HeightRequest="40"
-                            Command="{Binding SearchCommand}"/>
+                            Command="{Binding PhotoSearchCommand}"/>
                     <Button Grid.Column="3" x:Name="btnScan" Text="扫描识别" Style="{StaticResource ButtonOutline}" HeightRequest="40"
                             Command="{Binding ScanIdCardCommand}"/>
                     <!-- 导出全部/选中/另存为/导出格式 统一收进「导出 ▾」，不再各占一个按钮 -->
@@ -165,7 +166,7 @@
                                 Command="{Binding ToggleBackfillModeCommand}"/>
                     </Grid>
                     <Label Grid.Row="1" FontSize="13" TextColor="{StaticResource TextTertiary}"
-                           Text="按姓名/身份证检索历史档案人员；勾选后「补传照片」组队连续采集，「打印选中」推送已有照片打印。"/>
+                           Text="按姓名/身份证检索历史档案人员；点击某一行直接查看该人照片；勾选后「补传照片」组队连续采集，「打印选中」推送已有照片打印。"/>
                     <CollectionView Grid.Row="2" ItemsSource="{Binding BackfillCandidates}" SelectionMode="None">
                         <CollectionView.EmptyView>
                             <Label Text="输入姓名或身份证号后点「查询」" Style="{StaticResource EmptyStateLabel}" Padding="0,20"/>
@@ -173,6 +174,11 @@
                         <CollectionView.ItemTemplate>
                             <DataTemplate x:DataType="ent:PhotoBackfillCandidate">
                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Padding="6,5">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Command="{Binding Source={x:Reference PageRoot}, Path=BindingContext.OpenCandidatePhotosCommand}"
+                                            CommandParameter="{Binding .}"/>
+                                    </Grid.GestureRecognizers>
                                     <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalOptions="Center"/>
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding PersonName}" FontSize="15" FontAttributes="Bold"

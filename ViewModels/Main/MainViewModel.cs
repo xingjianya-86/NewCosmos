@@ -1111,7 +1111,7 @@ public partial class MainViewModel : ViewModelBase
                 case "PhotoBackfill":
                     if (!CanAccessArchiveQuery) { await ShowNoPermissionAlertAsync(); return; }
                     await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, Models.Requests.ArchivePhotoQueryParameter>(
-                        new Models.Requests.ArchivePhotoQueryParameter(OpenBackfill: true, AutoSearch: false));
+                        new Models.Requests.ArchivePhotoQueryParameter(OpenBackfill: false, AutoSearch: false));
                     break;
 
                 case "Database":
