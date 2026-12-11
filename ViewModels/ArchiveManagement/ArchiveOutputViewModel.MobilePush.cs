@@ -260,7 +260,7 @@ public partial class ArchiveOutputViewModel
                         // 打印机留空：由电脑端打印代理使用本机默认打印机（手机上的打印机列表与本机无关）
                         PrinterName = null,
                         Copies = Math.Clamp(template.BaseCopies * Copies, 1, 99),
-                        IsDuplex = IsDuplex,
+                        IsDuplex = template.IsDuplex,
                         Fields = fields,
                         TableRows = tableRows
                     };

@@ -52,9 +52,15 @@
                                 <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                     <Label Text="{Binding Name}" FontSize="15" TextColor="{StaticResource TextPrimary}"
                                            LineBreakMode="TailTruncation"/>
-                                    <Label Text="{Binding BaseCopies, StringFormat='{0} 份'}" FontSize="12"
-                                           TextColor="{StaticResource TextTertiary}"
-                                           IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}"/>
+                                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center"
+                                                           IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}">
+                                        <Label Text="{Binding BaseCopies, StringFormat='{0} 份'}" FontSize="12"
+                                               TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                                        <Label Text="双面" FontSize="12" TextColor="{StaticResource TextSecondary}"
+                                               VerticalOptions="Center"/>
+                                        <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource Primary}"
+                                                VerticalOptions="Center"/>
+                                    </HorizontalStackLayout>
                                     <Label Text="核查报告需在电脑端生成（不支持推送）" FontSize="12"
                                            TextColor="{StaticResource WarningDark}"
                                            IsVisible="{Binding IsVerificationReport}"/>
@@ -93,8 +99,8 @@
                                 CornerRadius="8"/>
                     </HorizontalStackLayout>
                     <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
-                        <Label Text="双面" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                        <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource Primary}"/>
+                        <Label Text="全部双面" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                        <Switch IsToggled="{Binding AllTemplatesDuplex}" OnColor="{StaticResource Primary}"/>
                     </HorizontalStackLayout>
                 </Grid>
             </VerticalStackLayout>
