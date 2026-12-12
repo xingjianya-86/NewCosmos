@@ -40,7 +40,8 @@ public enum ReprintMonthWindow
 
 /// <summary>
 /// 统一列表项：五域记录的统一投影（跨域按人聚合后仍能定位回原记录）。
-/// BusinessTime 为该域业务时间（档案=更新时间/临时救助=申请时间/高龄=申请时间/核查=创建时间/动态管理=最近变更时间）。
+/// BusinessTime 为该域业务时间（档案=首次审批时间，户主死亡/户主变更接续新档=建档与首次审批较晚者；
+/// 临时救助=申请时间/高龄=申请时间/核查=创建时间/动态管理=最近变更时间）。
 /// Status 保留原始状态码（下游 PrintNavigationData.Status 依赖英文码做模板分类，如 ArchiveOutput 的 "Stopped" 判断）；
 /// 中文展示一律放 Extra。
 /// </summary>

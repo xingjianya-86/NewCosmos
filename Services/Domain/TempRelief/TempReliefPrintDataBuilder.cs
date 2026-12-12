@@ -101,6 +101,7 @@ public static class TempReliefPrintDataBuilder
             [FieldKeys.APPLICANT_AGE] = app.Age?.ToString() ?? string.Empty,
             [FieldKeys.CONTACT_PHONE] = app.Phone,
             [FieldKeys.FAMILY_ADDRESS] = BuildLivingAddress(app),
+            [FieldKeys.RESIDENCE_ADDRESS] = BuildLivingAddress(app),
             [FieldKeys.TEMP_POLICY_ENJOYED] = app.PolicyEnjoyed,
             [FieldKeys.TEMP_POLICY_CHECKLIST] = BuildPolicyChecklist(app.PolicyEnjoyed),
             [FieldKeys.TEMP_FAMILY_MEMBER_STATUS] = BuildFamilyMemberStatus(app),

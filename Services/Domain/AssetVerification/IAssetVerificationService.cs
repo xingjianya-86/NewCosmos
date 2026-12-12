@@ -25,6 +25,12 @@ public interface IAssetVerificationService
     Task<Result<PagedResult<AssetVerificationTask>>> GetTasksPagedAsync(int pageIndex, int pageSize, string status = null, string keyword = null, DateTime? dateFrom = null, DateTime? dateTo = null, CancellationToken ct = default);
 
     /// <summary>
+    /// 补打按批次查询：每批次只返回户主行（含 member_count），供统一重打列表逐批次展示与重打。
+    /// 与 GetTasksPagedAsync（按人一行）不同，同一户不同月份/批次都会单独成行。
+    /// </summary>
+    Task<Result<List<AssetVerificationTask>>> GetReprintBatchesAsync(string? keyword, DateTime? dateFrom, DateTime? dateTo, int limit, CancellationToken ct = default);
+
+    /// <summary>
     /// 按 ID 获取核查任务（统一补打页按记录 ID 直打用）
     /// </summary>
     Task<Result<AssetVerificationTask?>> GetTaskByIdAsync(long id, CancellationToken ct = default);
@@ -124,6 +130,7 @@ public class AssetVerificationTask
     public bool IsHead { get; set; }
     public string HeadIdCard { get; set; } = string.Empty;
     public string FamilyAddress { get; set; } = string.Empty;
+    public string ResidenceAddress { get; set; } = string.Empty;
     public string Community { get; set; } = string.Empty;
     public string ApplicantIdType { get; set; } = string.Empty;
     public string ApplicationReason { get; set; } = string.Empty;
@@ -137,6 +144,9 @@ public class AssetVerificationTask
     public string VerificationResult { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime CompletedAt { get; set; }
+
+    /// <summary>该批次人数（仅补打批次查询填充；其余查询为 0）</summary>
+    public int MemberCount { get; set; }
 
     public string StatusDisplay => Status switch
     {

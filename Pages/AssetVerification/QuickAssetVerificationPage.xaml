@@ -160,7 +160,7 @@
                                IsVisible="{Binding IsTownConfigured, Converter={StaticResource BoolToInverseConverter}}"/>
 
                         <!-- 表单字段 -->
-                        <Grid ColumnDefinitions="Auto,*,*,*,*" ColumnSpacing="16" RowDefinitions="Auto" RowSpacing="12">
+                        <Grid ColumnDefinitions="Auto,*,*,*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="12">
 
                             <!-- 申请日期 -->
                             <VerticalStackLayout Spacing="8">
@@ -170,14 +170,14 @@
 
                             <!-- 村社区 -->
                             <VerticalStackLayout Grid.Column="1" Spacing="8">
-                                <Label Text="村社区" Style="{StaticResource LabelSmall}" FontSize="17"/>
+                                <Label Text="户籍村社区" Style="{StaticResource LabelSmall}" FontSize="17"/>
                                 <Picker ItemsSource="{Binding Villages}" SelectedItem="{Binding SelectedVillage}"
                                         HeightRequest="48" BackgroundColor="{StaticResource Background}"/>
                             </VerticalStackLayout>
 
                             <!-- 详细地址 -->
                             <VerticalStackLayout Grid.Column="2" Spacing="8">
-                                <Label Text="详细地址" Style="{StaticResource LabelSmall}" FontSize="17"/>
+                                <Label Text="户籍详细地址" Style="{StaticResource LabelSmall}" FontSize="17"/>
                                 <Entry Text="{Binding FamilyAddressDetail}" Placeholder="门牌号等" HeightRequest="48"
                                         BackgroundColor="{StaticResource Background}"/>
                             </VerticalStackLayout>
@@ -194,6 +194,12 @@
                                 <Label Text="申请原因" Style="{StaticResource LabelSmall}" FontSize="17"/>
                                 <Picker ItemsSource="{Binding ApplicationReasons}" SelectedItem="{Binding SelectedApplicationReason}"
                                         HeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                            </VerticalStackLayout>
+                            <!-- 居住地址（授权承诺书 {居住地址}，必填）：随申请落库 -->
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Spacing="8">
+                                <Label Text="居住地址" Style="{StaticResource LabelSmall}" FontSize="17"/>
+                                <Entry Text="{Binding ResidenceAddress}" Placeholder="请输入居住地址（必填）" HeightRequest="48"
+                                        BackgroundColor="{StaticResource Background}"/>
                             </VerticalStackLayout>
                         </Grid>
                     </VerticalStackLayout>

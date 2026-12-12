@@ -1,3 +1,4 @@
+using NewCosmos.Helpers;
 using NewCosmos.Models.Results;
 using NewCosmos.Services.Domain.SocialAssistance;
 using NewCosmos.ViewModels.ArchiveManagement;
@@ -54,14 +55,14 @@ public class SocialAssistanceReprintProvider : IReprintDomainProvider
             app.ApplicantIdCard ?? "",
             app.ApplicationNo ?? "",
             app.Status ?? "",
-            app.FirstApprovedAt ?? app.UpdatedAt,
+            ArchiveBusinessTime.Resolve(app.CreatedAt, app.FirstApprovedAt, app.UpdatedAt, app.OriginalApplicationId, app.ChainType),
             NewCosmos.Constants.ClassificationConstants.ConvertToFullName(app.ClassificationResult ?? "")) { ChainType = app.ChainType ?? "" }).ToList();
         return Result.Success(items);
     }
 
     public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default)
     {
-        // 服务端按月查询（first_approved_at 范围口径，与名单"首次审批/新增"业务时间一致）
+        // 服务端按月查询（普通档案 first_approved_at；户主死亡/户主变更接续新档按建档/首次审批较晚者）
         var result = await _applicationService.GetByMonthPagedAsync(year, month, 1, limit, ct);
         if (result.IsFailure)
             return Result.Failure<List<ReprintArchiveItem>>(result.ErrorCode!, result.Message ?? "按月查询失败");
@@ -73,7 +74,7 @@ public class SocialAssistanceReprintProvider : IReprintDomainProvider
             app.ApplicantIdCard ?? "",
             app.ApplicationNo ?? "",
             app.Status ?? "",
-            app.FirstApprovedAt ?? app.UpdatedAt,
+            ArchiveBusinessTime.Resolve(app.CreatedAt, app.FirstApprovedAt, app.UpdatedAt, app.OriginalApplicationId, app.ChainType),
             NewCosmos.Constants.ClassificationConstants.ConvertToFullName(app.ClassificationResult ?? "")) { ChainType = app.ChainType ?? "" }).ToList();
         return Result.Success(items);
     }

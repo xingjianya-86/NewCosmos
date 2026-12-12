@@ -64,6 +64,12 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
     [ObservableProperty]
     private string _familyAddressDetail = string.Empty;
 
+    /// <summary>
+    /// 居住地址（授权承诺书 {居住地址}，必填）：随申请落库，重打与首次打印同源。
+    /// </summary>
+    [ObservableProperty]
+    private string _residenceAddress = string.Empty;
+
     [ObservableProperty]
     private string _selectedApplicationReason = string.Empty;
 
@@ -789,6 +795,7 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
         ApplicationDate = DateTime.Today;
         SelectedVillage = Villages.FirstOrDefault() ?? string.Empty;
         FamilyAddressDetail = string.Empty;
+        ResidenceAddress = string.Empty;
         SelectedApplicationReason = ApplicationReasons.FirstOrDefault() ?? string.Empty;
         ContactPhone = string.Empty;
         _isInitialized = false;
@@ -827,6 +834,9 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(FamilyAddressDetail))
             return "请填写详细地址";
+
+        if (string.IsNullOrWhiteSpace(ResidenceAddress))
+            return "请填写居住地址";
 
         if (string.IsNullOrWhiteSpace(SelectedApplicationReason))
             return "请选择申请原因";
@@ -946,6 +956,7 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
         {
             ApplicationDate = ApplicationDate,
             FamilyAddress = this.FamilyAddress,
+            ResidenceAddress = ResidenceAddress.Trim(),
             ApplicationReason = GetApplicationReasonCode(SelectedApplicationReason),
             Community = _villageCodeMap.TryGetValue(SelectedVillage, out var code) ? code : SelectedVillage,
             ContactPhone = ContactPhone,
@@ -1004,6 +1015,9 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
                 [FieldKeys.APPLICANT_NAME] = head.ApplicantName,
                 [FieldKeys.APPLICANT_ID_CARD] = head.ApplicantIdCard,
                 [FieldKeys.FAMILY_ADDRESS] = FamilyAddress,
+                // 授权承诺书（模板1）：户籍地址=表单地址；居住地址必填，随申请落库
+                [FieldKeys.HUKOU_ADDRESS] = FamilyAddress,
+                [FieldKeys.RESIDENCE_ADDRESS] = ResidenceAddress.Trim(),
                 // 批D2 清理：原 FAMILY_VILLAGE 供给已删（全库 config 读取 0）
                 [FieldKeys.FAMILY_DETAIL_ADDRESS] = FamilyAddressDetail,
                 [FieldKeys.APPLICATION_REASON] = SelectedApplicationReason,

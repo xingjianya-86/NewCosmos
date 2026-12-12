@@ -181,13 +181,32 @@ public class ApplicationService : BaseService, IApplicationService
         var monthStart = new DateTime(year, month, 1);
         var monthEnd = monthStart.AddMonths(1);
 
-        // first_approved_at 范围比较（走索引），与名单"首次审批/新增"业务时间口径一致
+        // 普通档案按 first_approved_at 范围比较（走索引），与名单“首次审批/新增”口径一致；
+        // 户主死亡/户主变更接续新档会继承旧档 first_approved_at，需改按“建档/首次审批二者较晚者”
+        // 归月，否则新档会被归到旧月份、在当月“应出档”名单中永久缺席。
+        // 接续档案未完成审批（Draft/Submitted）不进入应出档名单。
         var conditions = new SqlConditionBuilder()
             .Add("deleted_at IS NULL")
             .Add("application_type IS DISTINCT FROM {0}", ApplicationTypeConstants.REMOTE_ASSISTANCE)
-            .Add("first_approved_at IS NOT NULL")
-            .Add("first_approved_at >= {0}", monthStart)
-            .Add("first_approved_at < {0}", monthEnd);
+            .Add(@"(
+                ((COALESCE(original_application_id, 0) = 0
+                    OR chain_type IS NULL
+                    OR chain_type NOT IN ({2}, {3}))
+                    AND first_approved_at >= {0} AND first_approved_at < {1})
+                OR
+                (original_application_id > 0
+                    AND chain_type IN ({2}, {3})
+                    AND status NOT IN ({4}, {5})
+                    AND (
+                        (created_at >= {6} AND created_at < {7})
+                        OR (first_approved_at >= {8} AND first_approved_at < {9}
+                            AND first_approved_at >= created_at)
+                    ))
+            )",
+                monthStart, monthEnd,
+                ChainTypeConstants.HOUSEHOLD_DEATH, ChainTypeConstants.HEAD_CHANGE,
+                ApplicationStatusCodes.DRAFT, ApplicationStatusCodes.SUBMITTED,
+                monthStart, monthEnd, monthStart, monthEnd);
 
         var where = conditions.ToWhereClause();
         var countSql = $"SELECT COUNT(*) FROM nc_biz_applications{where}";
@@ -198,7 +217,15 @@ public class ApplicationService : BaseService, IApplicationService
             return Result.Failure<PagedResult<ApplicationEntity>>(countResult.ErrorCode!, countResult.Message!);
 
         var offset = (pageIndex - 1) * pageSize;
-        querySql += $" ORDER BY first_approved_at DESC LIMIT ${conditions.ParamCount + 1} OFFSET ${conditions.ParamCount + 2}";
+        // 排序与 Provider 展示的业务时间同源：换户接续取建档/首次审批较晚者，其余取首次审批（兜底更新时间）。
+        // chain_type 为编译期常量，字面量拼接不涉及用户输入（同 NewArchiveFilter 的既有做法）。
+        var headChangeChainSql = $"'{ChainTypeConstants.HOUSEHOLD_DEATH}', '{ChainTypeConstants.HEAD_CHANGE}'";
+        querySql += $@" ORDER BY CASE
+                WHEN original_application_id > 0 AND chain_type IN ({headChangeChainSql})
+                    THEN GREATEST(created_at, COALESCE(first_approved_at, created_at))
+                ELSE COALESCE(first_approved_at, updated_at)
+            END DESC
+            LIMIT ${conditions.ParamCount + 1} OFFSET ${conditions.ParamCount + 2}";
         var pageParams = new List<object?>(conditions.GetParameters()) { pageSize, offset };
 
         var listResult = await _db.QueryAsync<ApplicationEntity>(querySql, ct, pageParams.ToArray());

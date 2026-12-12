@@ -56,6 +56,11 @@ tables:
         type: VARCHAR(500)
         nullable: true
         comment: 家庭住址
+      - name: residence_address
+        type: VARCHAR(500)
+        nullable: false
+        defaultValue: "''"
+        comment: 居住地址（经济核对申请；授权承诺书 {居住地址}；存量=家庭住址）
       - name: application_reason
         type: VARCHAR(500)
         nullable: true

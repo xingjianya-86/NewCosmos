@@ -71,7 +71,7 @@
                                         SelectedIndex="{Binding DomainFilterIndex}" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
                             </Grid>
                         </Grid>
-                        <Label Text="月份按各域自身周期筛选（低收入人口/动态管理=B线，资产核查=A线，普惠高龄=自然月，临时救助=C线），具体区间见下方提示；分类可单独筛选名单" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
+                        <Label Text="月份按各域自身周期筛选（低收入人口/动态管理=B线，资产核查=A线，普惠高龄=自然月，临时救助=C线；低收入人口含当月建档的户主死亡/户主变更接续新档），具体区间见下方提示；分类可单独筛选名单" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
                     </VerticalStackLayout>
                 </Border>
 
@@ -444,8 +444,8 @@
                                     HeightRequest="38" IsVisible="{Binding ShowBatchTemplatePicker}"/>
                         </Grid>
 
-                        <!-- 月份口径：B线业务周期 -->
-                        <Label Text="月份按B线业务周期（上月15日~本月15日）筛选；选「全部」不限定时间（动态管理域需选具体月份）"
+                        <!-- 月份口径：B线业务周期（结算日由 app.ini BCycleSettleDay 配置，不写死日期） -->
+                        <Label Text="月份按B线业务周期（上月结算日次日~本月结算日，结算日由系统配置）筛选；选「全部」不限定时间（动态管理域需选具体月份）"
                                FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
                         <Label Text="{Binding BatchResultSummary}" FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"/>
                     </VerticalStackLayout>

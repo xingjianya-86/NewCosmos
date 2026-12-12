@@ -63,38 +63,30 @@ public class AssetVerificationReprintProvider : IReprintDomainProvider, IAssetVe
 
     public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default)
     {
-        // keyword 为空 = 默认最近名单（核查记录按创建时间倒序）
+        // keyword 为空 = 默认最近名单（按批次，每批一条，不折叠历史月份）
         var kw = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
-        var result = await _verificationService.GetTasksPagedAsync(1, limit, null, kw!, ct: ct);
+        var result = await _verificationService.GetReprintBatchesAsync(kw, null, null, limit, ct);
         if (result.IsFailure)
             return Result.Failure<List<ReprintArchiveItem>>(result.ErrorCode!, result.Message ?? "核查记录搜索失败");
 
-        return Result.Success(NormalizeToHeadEntries(result.Value?.Items ?? new List<AssetVerificationTask>()));
+        return Result.Success(ToReprintItems(result.Value ?? new List<AssetVerificationTask>()));
     }
 
     /// <summary>
-    /// 成员→户主归位：核查表按人一条记录（relationship/is_head/head_id_card），
-    /// 名单每户只出一条——取该户户主记录（is_head=true）；户主记录不在集内时取组内最新兜底。
-    /// 补打数据构建（ResolveHeadRecordAsync/LoadFamilyMembersAsync）本就按户主记录聚合家庭，天然衔接。
+    /// 批次行 → 重打列表项：每批次一条（含月份/状态/该批人数），Id 即该批次户主行 ID。
+    /// 同一户不同月份会分别出现，重打各自读自己的 residence_address。
     /// </summary>
-    private List<ReprintArchiveItem> NormalizeToHeadEntries(IEnumerable<AssetVerificationTask> tasks)
+    private List<ReprintArchiveItem> ToReprintItems(IEnumerable<AssetVerificationTask> batches)
     {
-        var ordered = tasks.OrderByDescending(t => t.CreatedAt).ToList();
-        return ordered
-            .GroupBy(t => string.IsNullOrWhiteSpace(t.HeadIdCard) ? "self:" + t.ArchiveIdCard : t.HeadIdCard)
-            .Select(g =>
-            {
-                var head = g.FirstOrDefault(t => t.IsHead) ?? g.First();
-                return new ReprintArchiveItem(
-                    DomainKey,
-                    head.Id,
-                    head.ArchiveName ?? "",
-                    head.ArchiveIdCard ?? "",
-                    head.BatchId ?? "",
-                    AssetCheckStatusConstants.GetDescription(head.Status),
-                    head.CreatedAt,
-                    $"{head.VerificationYear}年{head.VerificationMonth}月 · {AssetCheckStatusConstants.GetDescription(head.Status)} · 该户{g.Count()}人核查");
-            })
+        return batches.Select(h => new ReprintArchiveItem(
+            DomainKey,
+            h.Id,
+            h.ArchiveName ?? "",
+            h.ArchiveIdCard ?? "",
+            h.BatchId ?? "",
+            AssetCheckStatusConstants.GetDescription(h.Status),
+            h.CreatedAt,
+            $"{h.VerificationYear}年{h.VerificationMonth}月 · {AssetCheckStatusConstants.GetDescription(h.Status)} · 该户{h.MemberCount}人核查"))
             .ToList();
     }
 
@@ -103,11 +95,11 @@ public class AssetVerificationReprintProvider : IReprintDomainProvider, IAssetVe
         // 服务端按月查询（创建时间范围，与名单业务时间一致）
         var dateFrom = new DateTime(year, month, 1);
         var dateTo = dateFrom.AddMonths(1);
-        var result = await _verificationService.GetTasksPagedAsync(1, limit, null, null, dateFrom, dateTo, ct);
+        var result = await _verificationService.GetReprintBatchesAsync(null, dateFrom, dateTo, limit, ct);
         if (result.IsFailure)
             return Result.Failure<List<ReprintArchiveItem>>(result.ErrorCode!, result.Message ?? "核查记录按月查询失败");
 
-        return Result.Success(NormalizeToHeadEntries(result.Value?.Items ?? new List<AssetVerificationTask>()));
+        return Result.Success(ToReprintItems(result.Value ?? new List<AssetVerificationTask>()));
     }
 
     public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default)
@@ -318,6 +310,9 @@ public class AssetVerificationReprintProvider : IReprintDomainProvider, IAssetVe
             Status = AssetCheckStatusConstants.GetDescription(headRecord.Status),
             Community = headRecord.Community,
             DetailAddress = headRecord.FamilyAddress,
+            // 该流程户籍地址即家庭住址；居住地址直接取库值（老数据已由迁移回填）
+            HukouAddress = headRecord.FamilyAddress,
+            ResidenceAddress = headRecord.ResidenceAddress,
             OperatorName = operatorName,
             OperatorUnit = orgInfo.UnitName,
             District = orgInfo.District,

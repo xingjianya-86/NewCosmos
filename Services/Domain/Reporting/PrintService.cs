@@ -660,7 +660,8 @@ public partial class PrintService : BaseService, IPrintService
                     return Result.Failure<List<MonthlyFormPageData>>(src.ErrorCode!, src.Message!);
                 var fields = new Dictionary<string, string>
                 {
-                    ["REPORT_UNIT"] = fillUnit
+                    ["REPORT_UNIT"] = fillUnit,
+                    ["REPORT_DATE"] = fillDate
                 };
                 var rows = new List<Dictionary<string, string>>();
                 var seq = 1;
