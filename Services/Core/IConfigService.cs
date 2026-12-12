@@ -54,6 +54,12 @@ public interface IConfigService
     DocumentOutputOptions GetDocumentOutputOptions();
 
     /// <summary>
+    /// 获取照片「特殊位置」打印配置（config/print_settings.yaml 的 photo_corner 段）：
+    /// 仅本人照片/证件照版式使用；缺失/非法值回退默认（右上角 25×35mm、距边 10mm），不抛异常。
+    /// </summary>
+    PhotoCornerOptions GetPhotoCornerOptions();
+
+    /// <summary>
     /// 保存用户选择的输出根（写 AppData 用户级覆盖文件并使配置缓存失效）。
     /// 调用方随后须调用 OutputPathHelper.Configure 生效，必要时触发 IOutputRootMigrationService 迁移
     /// </summary>

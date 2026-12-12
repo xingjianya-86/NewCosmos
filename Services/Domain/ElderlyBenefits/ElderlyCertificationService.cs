@@ -185,8 +185,9 @@ public class ElderlyCertificationService : BaseService, IElderlyCertificationSer
                        NULL::varchar(20) AS identity_flag,
                        h.subsidy_amount AS issue_amount,
                        NULL::integer AS hukou_city_id, NULL::integer AS hukou_county_id,
-                       NULL::integer AS hukou_town_id, NULL::integer AS hukou_village_id,
-                       NULL::varchar(100) AS hukou_village, LEFT(h.address, 200) AS hukou_address,
+                       tw.id AS hukou_town_id, vv.id AS hukou_village_id,
+                       LEFT(NULLIF(split_part(h.address, '|', 5), ''), 100) AS hukou_village,
+                       LEFT(h.address, 200) AS hukou_address,
                        NULL::integer AS family_city_id, NULL::integer AS family_county_id,
                        NULL::integer AS family_town_id, NULL::integer AS family_village_id,
                        NULL::varchar(200) AS family_address,
@@ -194,6 +195,14 @@ public class ElderlyCertificationService : BaseService, IElderlyCertificationSer
                        NULL::varchar(50) AS agent_name, NULL::varchar(50) AS agent_relation,
                        'History'::varchar(20) AS source_kind
                 FROM nc_biz_elderly_subsidy_history h
+                LEFT JOIN nc_regions_counties c ON position('|' in COALESCE(h.address, '')) > 0
+                     AND c.city_name = split_part(h.address, '|', 2)
+                     AND c.county_name = split_part(h.address, '|', 3)
+                LEFT JOIN nc_regions_towns tw ON tw.county_id = c.id
+                     AND tw.town_name = split_part(h.address, '|', 4)
+                LEFT JOIN nc_regions_villages vv ON vv.town_id = tw.id
+                     AND replace(replace(replace(replace(replace(vv.village_name, '村民委员会', ''), '村委会', ''), '居委会', ''), '社区', ''), '村', '')
+                       = replace(replace(replace(replace(replace(split_part(h.address, '|', 5), '村民委员会', ''), '村委会', ''), '居委会', ''), '社区', ''), '村', '')
                 WHERE h.status = $4
                   AND NOT EXISTS (
                       SELECT 1 FROM nc_biz_elderly_applications a2

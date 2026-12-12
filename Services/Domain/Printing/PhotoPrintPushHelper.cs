@@ -53,14 +53,17 @@ public static class PhotoPrintPushHelper
 
     /// <summary>
     /// 逐张取图 → 组任务 → 入队。<paramref name="forcedLayout"/> = null 时按默认
-    /// （逐张按类别：身份证原寸、其余整页）。任何单张失败不中断其余，逐项收集原因。
+    /// （逐张按类别：身份证原寸、其余整页）。<paramref name="printerName"/> = null 时由
+    /// 打印代理使用本机默认打印机；桌面端照片查询页传当前选择的打印机。
+    /// 任何单张失败不中断其余，逐项收集原因。
     /// </summary>
     public static async Task<PushResult> PushAsync(
         IArchivePhotoService photoService,
         IPrintQueueService queueService,
         IReadOnlyList<PushItem> items,
         string? forcedLayout,
-        CancellationToken ct)
+        string? printerName = null,
+        CancellationToken ct = default)
     {
         var okCount = 0;
         var jobNos = new List<string>();
@@ -81,6 +84,18 @@ public static class PhotoPrintPushHelper
                     continue;
                 }
 
+                var effectiveLayout = forcedLayout
+                    ?? PhotoLayoutConstants.DefaultForCategory(item.Photo.PhotoCategory);
+
+                // 特殊位置只适用于本人照片/证件照（界面按此过滤，这里兜底防手工/旧队列混入）
+                if (PhotoLayoutConstants.IsCorner(effectiveLayout)
+                    && !string.Equals(item.Photo.PhotoCategory, PhotoCategoryConstants.PERSON_PHOTO,
+                        StringComparison.Ordinal))
+                {
+                    failures.Add($"{label}：特殊位置仅适用于本人照片/证件照");
+                    continue;
+                }
+
                 var request = new PrintJobRequest
                 {
                     BusinessType = PrintBusinessTypes.ArchivePhoto,
@@ -92,8 +107,9 @@ public static class PhotoPrintPushHelper
                     IsDuplex = false,
                     JobKind = PrintJobConstants.JobKindPhoto,
                     PhotoData = data.Value,
-                    PhotoLayout = forcedLayout ?? PhotoLayoutConstants.DefaultForCategory(item.Photo.PhotoCategory),
+                    PhotoLayout = effectiveLayout,
                     PhotoCategory = item.Photo.PhotoCategory,
+                    PrinterName = string.IsNullOrWhiteSpace(printerName) ? null : printerName.Trim(),
                     RequestedBy = App.CurrentUserId,
                     RequestedByName = App.CurrentUserName
                 };

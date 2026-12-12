@@ -284,7 +284,7 @@
                                 </CollectionView>
                             </Border>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="4">
                                     <Label Text="月补贴标准" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <Entry Text="{Binding MonthlyAmountDisplay}" IsReadOnly="True"
@@ -294,6 +294,12 @@
                                     <Label Text="身份比对结果" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <Entry Text="{Binding IdentityFlag}" IsReadOnly="True"
                                            BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="4">
+                                    <Label Text="身份生效月" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Entry Text="{Binding IdentityEffectiveMonth}" Style="{StaticResource FormFieldEntryStyle}"
+                                           IsEnabled="{Binding IsSpecialCase}"
+                                           Placeholder="yyyy-MM（该月起按高补贴档）"/>
                                 </VerticalStackLayout>
                             </Grid>
                             <VerticalStackLayout Spacing="4">

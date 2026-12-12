@@ -74,4 +74,99 @@ public class ElderlyPaybackCalculatorTests
         Assert.Equal(r.TotalAmount, r.Segments.Sum(s => s.SegmentAmount));
         Assert.Equal(ElderlyBenefitConstants.Cat90To99, r.Segments.Last().CategoryCode);
     }
+
+    /// <summary>本例基准：80-89 档普通 25 元、高补贴 100 元（与 nc_config_standards 的 CAT2/CAT1 一致）。</summary>
+    private static decimal StandardByCategory(string category) =>
+        category == ElderlyBenefitConstants.CatLowSubsidy ? 100m : 25m;
+
+    [Fact]
+    public void Calculate_身份生效月切段_生效月前普通档_当月起高补贴档()
+    {
+        // 1944-09-09 生日 → 满80 = 2024-09-09 → 起算 2024-10；受理 2026-12 → 止算 2026-12（27 个月）
+        // 身份（低保）自 2026-12 起生效 → 2024-10..2026-11 按 CAT2 25 元（26 个月），2026-12 按 CAT1 100 元。
+        var r = ElderlyPaybackCalculator.Calculate(
+            new DateTime(1944, 9, 9), ElderlyBenefitConstants.IdentityLowSubsidy, "2026-12",
+            StandardByCategory, "2026-12");
+
+        Assert.Equal("2024-10", r.StartMonth);
+        Assert.Equal("2026-12", r.EndMonth);
+        Assert.Equal(27, r.TotalMonths);
+        Assert.Equal(750m, r.TotalAmount);            // 25×26 + 100×1
+        Assert.Equal(2, r.Segments.Count);
+        Assert.Equal(r.TotalAmount, r.Segments.Sum(s => s.SegmentAmount));
+
+        var ordinary = r.Segments[0];
+        Assert.Equal(ElderlyBenefitConstants.CatOtherElderly, ordinary.CategoryCode);
+        Assert.Equal(25m, ordinary.MonthlyAmount);
+        Assert.Equal("2024-10", ordinary.SegmentStartMonth);
+        Assert.Equal("2026-11", ordinary.SegmentEndMonth);
+        Assert.Equal(26, ordinary.Months);
+        Assert.Equal(650m, ordinary.SegmentAmount);
+
+        var special = r.Segments[1];
+        Assert.Equal(ElderlyBenefitConstants.CatLowSubsidy, special.CategoryCode);
+        Assert.Equal(100m, special.MonthlyAmount);
+        Assert.Equal("2026-12", special.SegmentStartMonth);
+        Assert.Equal("2026-12", special.SegmentEndMonth);
+        Assert.Equal(1, special.Months);
+        Assert.Equal(100m, special.SegmentAmount);
+    }
+
+    [Fact]
+    public void Calculate_身份生效月为空_全区间按命中身份_旧行为回归()
+    {
+        // 不传生效月 = 旧行为：27 个月全按高补贴档 100 元（本例改动前库里就是 2700 元单段）
+        var r = ElderlyPaybackCalculator.Calculate(
+            new DateTime(1944, 9, 9), ElderlyBenefitConstants.IdentityLowSubsidy, "2026-12",
+            StandardByCategory);
+
+        Assert.Equal(27, r.TotalMonths);
+        Assert.Equal(2700m, r.TotalAmount);
+        Assert.Single(r.Segments);
+        Assert.Equal(ElderlyBenefitConstants.CatLowSubsidy, r.Segments[0].CategoryCode);
+    }
+
+    [Fact]
+    public void Calculate_身份生效月晚于止算月_全区间按普通档()
+    {
+        // 生效月（2027-06）在补发区间之外 → 整段按无身份判普通档 25 元
+        var r = ElderlyPaybackCalculator.Calculate(
+            new DateTime(1944, 9, 9), ElderlyBenefitConstants.IdentityLowSubsidy, "2026-12",
+            StandardByCategory, "2027-06");
+
+        Assert.Equal(27, r.TotalMonths);
+        Assert.Equal(675m, r.TotalAmount);            // 25 × 27
+        Assert.Single(r.Segments);
+        Assert.Equal(ElderlyBenefitConstants.CatOtherElderly, r.Segments[0].CategoryCode);
+    }
+
+    [Fact]
+    public void Calculate_身份生效月为审批次月_全区间按普通档()
+    {
+        // 本例口径：低保 2026-12-03 审批 → 待遇自审批次月 2027-01 起享受，
+        // 2027-01 恰好是计发起始月（受理次月），补发止于 2026-12 → 27 个月全按普通档 25 元。
+        var r = ElderlyPaybackCalculator.Calculate(
+            new DateTime(1944, 9, 9), ElderlyBenefitConstants.IdentityLowSubsidy, "2026-12",
+            StandardByCategory, "2027-01");
+
+        Assert.Equal("2024-10", r.StartMonth);
+        Assert.Equal("2026-12", r.EndMonth);
+        Assert.Equal(27, r.TotalMonths);
+        Assert.Equal(675m, r.TotalAmount);            // 25 × 27
+        Assert.Single(r.Segments);
+        Assert.Equal(ElderlyBenefitConstants.CatOtherElderly, r.Segments[0].CategoryCode);
+    }
+
+    [Theory]
+    // 空 / 格式非法 → 恒 true（退化旧行为，按命中身份判档）
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("202612", true)]
+    [InlineData("2026-12", true)]   // 生效月当月起生效
+    [InlineData("2026-11", true)]
+    [InlineData("2027-01", false)]  // 生效月之后的月份尚未生效
+    public void IsEffectiveAtMonth_按生效月判定(string? effectiveMonth, bool expected)
+    {
+        Assert.Equal(expected, ElderlyPaybackCalculator.IsEffectiveAtMonth(new DateTime(2026, 12, 1), effectiveMonth));
+    }
 }

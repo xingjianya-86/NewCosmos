@@ -700,11 +700,15 @@
                 <Button Grid.Column="4" Text="办结" Style="{StaticResource ButtonSuccess}"
                         Command="{Binding CompleteRemoteAssistanceCommand}"
                         IsVisible="{Binding IsCompleteVisible}" MinimumWidthRequest="100"/>
-                <!-- 灰禁原因提示：提交按钮不可用时给出可操作文案（原灰禁无说明，用户不知所措） -->
-                <Label Grid.Row="1" Grid.ColumnSpan="5"
-                       Text="{Binding SubmitDisabledReason}"
-                       FontSize="13" TextColor="{StaticResource WarningDark}"
-                       HorizontalTextAlignment="Center"/>
+                <!-- 错误条 + 灰禁原因：保存/办结失败不能只写 ViewModel，必须让用户看到 -->
+                <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="5" Spacing="2">
+                    <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}"
+                           FontSize="13" TextColor="{StaticResource Error}"
+                           HorizontalTextAlignment="Center"/>
+                    <Label Text="{Binding SubmitDisabledReason}"
+                           FontSize="13" TextColor="{StaticResource WarningDark}"
+                           HorizontalTextAlignment="Center"/>
+                </VerticalStackLayout>
             </Grid>
         </Border>
 

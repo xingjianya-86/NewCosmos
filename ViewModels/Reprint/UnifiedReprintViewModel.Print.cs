@@ -42,6 +42,18 @@ public partial class UnifiedReprintViewModel
     [ObservableProperty]
     private ObservableCollection<TemplateSelectItem> _batchTemplates = new();
 
+    /// <summary>批量模板整单双面开关：写入全部模板行，行内仍可单独调整。</summary>
+    public bool AllBatchTemplatesDuplex
+    {
+        get => BatchTemplates.Count == 0 || BatchTemplates.All(template => template.IsDuplex);
+        set
+        {
+            foreach (var template in BatchTemplates)
+                template.IsDuplex = value;
+            OnPropertyChanged();
+        }
+    }
+
     [ObservableProperty]
     private TemplateSelectItem? _selectedBatchTemplate;
 
@@ -476,6 +488,24 @@ public partial class UnifiedReprintViewModel
         OnPropertyChanged(nameof(ShowBatchTemplatePicker));
     }
 
+    /// <summary>
+    /// 把批量模板行的逐模板双面设置同步到本次输出模板集。
+    /// ArchiveSet 整份档案模式没有单模板选择，模板集由 Output.InitializeAsync 重新装载，
+    /// 必须在装载后按 TemplateId 回填，否则批量页的模板级双面会被整体覆盖。
+    /// </summary>
+    private void ApplyBatchDuplexToOutput()
+    {
+        if (!IsArchiveSetMode) return;
+
+        foreach (var template in Output.Templates)
+        {
+            var configured = BatchTemplates.FirstOrDefault(
+                item => item.TemplateId == template.TemplateId);
+            if (configured is not null)
+                template.IsDuplex = configured.IsDuplex;
+        }
+    }
+
     /// <summary>批量筛选：按域 + 关键词 + 月份（B线周期区间）拉取记录集</summary>
     [RelayCommand]
     private async Task BatchSearchAsync()
@@ -789,6 +819,7 @@ public partial class UnifiedReprintViewModel
                 PrintNavigationData.NearRelativePairs = payload.NearRelativePairs;
 
                 await Output.InitializeAsync();
+                ApplyBatchDuplexToOutput();
                 _logger.LogBusiness("统一补打中心·批量单户模板",
                     ("BusinessType", payload.DomainKey),
                     ("Classification", payload.Classification ?? ""),

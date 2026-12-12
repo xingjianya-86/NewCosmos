@@ -20,4 +20,12 @@ public class IdCardValidatorTests
     [InlineData("11010519491231002A")]        // 非法字符
     public void IsValid_非法身份证_返回false(string? idCard)
         => Assert.False(IdCardValidator.IsValid(idCard!));
+
+    [Theory]
+    [InlineData(" 11010519491231002x ", "11010519491231002X")] // 去空白 + 末位小写 x 归一
+    [InlineData("440524188001010014", "440524188001010014")]   // 纯数字原样
+    [InlineData("123456", "123456")]                            // 非 18 位原样（由 IsValid 拦截）
+    [InlineData(null, "")]
+    public void Normalize_统一大写校验位(string? input, string expected)
+        => Assert.Equal(expected, IdCardValidator.Normalize(input));
 }

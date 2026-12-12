@@ -9,6 +9,9 @@ namespace NewCosmos.Services.Domain.ElderlyBenefits;
 /// 规则：起算 = max(政策开始 2024-10, 满80周岁次月)；止算 = 受理当月（含）；
 /// 逐月按档位取月标准，按档位变化切段，累加得补发金额。
 /// 年龄档位自生日次月生效（生日当月不计）：80 起算、90/100 切档均取生日次月。
+/// 身份按月生效（2026-12 引入）：identityEffectiveMonth 之前的月份按无身份（CAT2 普通档）取标准，
+/// 该月起按命中身份（如 CAT1 高补贴档）——一份补发由此可切出「先普通后特殊」的混合分段；
+/// 生效月为空/格式非法 = 退化旧行为（补发全区间按命中身份）。
 /// 纯静态工具：金额标准由调用方通过 getMonthlyAmount 委托注入（读标准配置表）。
 /// </summary>
 public static class ElderlyPaybackCalculator
@@ -20,11 +23,13 @@ public static class ElderlyPaybackCalculator
     /// <param name="identityFlag">身份比对结果（80-89档判断高/低标准）</param>
     /// <param name="endMonth">止算月（受理当月，yyyy-MM）</param>
     /// <param name="getMonthlyAmount">按类别代码取月标准的委托</param>
+    /// <param name="identityEffectiveMonth">身份生效月（yyyy-MM，该月起才按 identityFlag 判档；空=补发全区间按命中身份）</param>
     public static ElderlyPaybackResult Calculate(
         DateTime birthDate,
         string? identityFlag,
         string endMonth,
-        Func<string, decimal> getMonthlyAmount)
+        Func<string, decimal> getMonthlyAmount,
+        string? identityEffectiveMonth = null)
     {
         var result = new ElderlyPaybackResult();
 
@@ -54,7 +59,9 @@ public static class ElderlyPaybackCalculator
         while (cursor <= end)
         {
             var ageAtMonth = GetAgeAtMonth(birthDate, cursor);
-            var category = GetCategoryForAge(ageAtMonth, identityFlag);
+            // 身份按月生效：生效月之前的月份按无身份判普通档，该月起才用命中身份取高补贴档
+            var flagAtMonth = IsEffectiveAtMonth(cursor, identityEffectiveMonth) ? identityFlag : null;
+            var category = GetCategoryForAge(ageAtMonth, flagAtMonth);
             var monthlyAmount = getMonthlyAmount(category);
 
             if (current == null || current.CategoryCode != category || current.MonthlyAmount != monthlyAmount)
@@ -115,6 +122,17 @@ public static class ElderlyPaybackCalculator
                 ? ElderlyBenefitConstants.CatLowSubsidy
                 : ElderlyBenefitConstants.CatOtherElderly;
         return ElderlyBenefitConstants.CatOtherElderly;
+    }
+
+    /// <summary>
+    /// 该月是否已到身份生效月（按月切分补发档位用）。
+    /// 生效月为空或格式非法 → 恒 true，即退化为旧行为：补发全区间按命中身份判档。
+    /// </summary>
+    public static bool IsEffectiveAtMonth(DateTime monthStart, string? identityEffectiveMonth)
+    {
+        if (string.IsNullOrWhiteSpace(identityEffectiveMonth)) return true;
+        if (!TryParseMonth(identityEffectiveMonth, out var effective)) return true;
+        return monthStart >= effective;
     }
 
     private static DateTime MaxMonth(DateTime a, DateTime b) => a >= b ? a : b;

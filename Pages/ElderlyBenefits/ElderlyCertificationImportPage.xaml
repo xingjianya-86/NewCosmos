@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
              xmlns:results="clr-namespace:NewCosmos.Models.Results"
+             xmlns:vm="clr-namespace:NewCosmos.ViewModels.ElderlyBenefits"
              x:Class="NewCosmos.Pages.ElderlyBenefits.ElderlyCertificationImportPage"
              x:DataType="ElderlyCertificationImportViewModel"
              Title="年度认证批量导入"
@@ -22,10 +23,22 @@
                                TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
                     </HorizontalStackLayout>
                     <Label Text="{Binding IdCard}" FontSize="13" TextColor="{StaticResource TextSecondary}"/>
-                    <Label Text="{Binding EvidenceStatusName, StringFormat='凭证: {0}'}" FontSize="13"
+                    <Label Text="{Binding EvidenceDisplay, StringFormat='凭证: {0}'}" FontSize="13"
                            TextColor="{StaticResource TextSecondary}"/>
+                    <Label Text="{Binding Location, StringFormat='定位（留档）: {0}'}" FontSize="13"
+                           TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"/>
+                    <Label Text="{Binding CheckStatusName, StringFormat='三项核对: {0}'}" FontSize="13"
+                           TextColor="{StaticResource TextSecondary}"/>
+                    <Label Text="{Binding CheckNote}" FontSize="13" TextColor="{StaticResource Error}"
+                           LineBreakMode="WordWrap"/>
                     <Label Text="{Binding ErrorMessage}" FontSize="13" TextColor="{StaticResource Error}"
                            LineBreakMode="WordWrap"/>
+                    <Button Text="{Binding EvidenceDisplay, StringFormat='选择照片（{0}）'}"
+                            IsVisible="{Binding CanChoosePhoto}"
+                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ElderlyCertificationImportViewModel}}, Path=ChoosePhotoCommand}"
+                            CommandParameter="{Binding .}"
+                            Style="{StaticResource ButtonOutline}" HeightRequest="34"
+                            HorizontalOptions="Start"/>
                 </VerticalStackLayout>
             </Border>
         </DataTemplate>
@@ -36,7 +49,7 @@
         <components:PageHeaderView Grid.Row="0"
                                    Glyph="{OnPlatform WinUI='&#xE8B5;', Android='&#x1F4E5;'}"
                                    Title="年度认证批量导入"
-                                   Subtitle="Excel 名单 + 图片 ZIP · 预览后应用"
+                                   Subtitle="Excel 名单 + 图片文件夹/ZIP · 预览后应用"
                                    BackCommand="{Binding GoBackCommand}"
                                    BackText="返回认证名单"/>
 
@@ -58,13 +71,19 @@
                 <Border Style="{StaticResource CardBorder}">
                     <VerticalStackLayout Spacing="10">
                         <Label Text="文件选择" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                        <Label Text="Excel 不超过 20MB；ZIP 单包建议不超过 200MB" FontSize="13"
+                        <Label Text="图片二选一：直接选“图片”文件夹（推荐，763MB 无需压缩），或选一个 ZIP 凭证包。" FontSize="13"
                                TextColor="{StaticResource TextSecondary}"/>
 
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <Button Grid.Column="0" Text="选择 Excel" Style="{StaticResource ButtonOutline}"
                                     Command="{Binding PickExcelCommand}" HeightRequest="40"/>
                             <Label Grid.Column="1" Text="{Binding ExcelFileName}" FontSize="14"
+                                   TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="选择图片文件夹" Style="{StaticResource ButtonOutline}"
+                                    Command="{Binding PickPhotoFolderCommand}" HeightRequest="40"/>
+                            <Label Grid.Column="1" Text="{Binding PhotoDirectoryName}" FontSize="14"
                                    TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -103,6 +122,27 @@
                         <Button Text="查看未匹配图片" Command="{Binding OpenUnmatchedEvidenceCommand}"
                                 Style="{StaticResource ButtonOutline}" HeightRequest="34"
                                 HorizontalOptions="Start"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 导入日志 -->
+                <Border Style="{StaticResource CardBorder}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="导入日志（预览/应用过程与错误原因）" FontSize="15" FontAttributes="Bold"
+                               TextColor="{StaticResource TextPrimary}"/>
+                        <CollectionView ItemsSource="{Binding ImportLogs}" HeightRequest="220">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <Label Text="{Binding .}" FontSize="12"
+                                           TextColor="{StaticResource TextSecondary}"
+                                           LineBreakMode="WordWrap" Margin="0,1"/>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                            <CollectionView.EmptyView>
+                                <Label Text="暂无日志" FontSize="13" TextColor="{StaticResource TextSecondary}"
+                                       HorizontalOptions="Center" Margin="0,16"/>
+                            </CollectionView.EmptyView>
+                        </CollectionView>
                     </VerticalStackLayout>
                 </Border>
 

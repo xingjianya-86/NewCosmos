@@ -7,7 +7,7 @@ namespace NewCosmos.Helpers;
 /// <summary>
 /// 照片水印天气（Open-Meteo，免费无需密钥）：纯 URL 组装 / 响应解析 / WMO 代码中文化（可单测）；
 /// 网络 IO 与缓存由 <c>ArchivePhotoService.LookupWeatherAsync</c> 负责。
-/// 口径：按水印显示日期（公示截止日期 / 入户调查日）取**当天**日天气；未来 16 天以外无可靠预报、更早日期走历史接口。
+/// 口径：按水印显示日期（时间行日期）取**当天**日天气；未来 16 天以外无可靠预报、更早日期走历史接口。
 /// </summary>
 public static class PhotoWeatherHelper
 {

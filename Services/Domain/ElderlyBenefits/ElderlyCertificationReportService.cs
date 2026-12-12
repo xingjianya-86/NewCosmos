@@ -145,8 +145,12 @@ public class ElderlyCertificationReportService : BaseService
         CancellationToken ct)
     {
         const string sql = @"
-            SELECT tw.town_name AS town_name,
-                   COALESCE(NULLIF(t.hukou_village, ''), v.village_name) AS village_name,
+            SELECT COALESCE(NULLIF(tw.town_name, ''),
+                            CASE WHEN position('|' in COALESCE(t.hukou_address, '')) > 0
+                                 THEN NULLIF(split_part(t.hukou_address, '|', 4), '') END) AS town_name,
+                   COALESCE(v.village_name, NULLIF(t.hukou_village, ''),
+                            CASE WHEN position('|' in COALESCE(t.hukou_address, '')) > 0
+                                 THEN NULLIF(split_part(t.hukou_address, '|', 5), '') END) AS village_name,
                    t.id_card, t.name, t.gender, t.birth_date, t.age_snapshot,
                    t.category, t.issue_amount, t.hukou_address, t.family_address, t.phone,
                    t.verify_method, t.verified_at, t.cert_status, t.evidence_status,
@@ -155,7 +159,7 @@ public class ElderlyCertificationReportService : BaseService
             LEFT JOIN nc_regions_towns tw ON tw.id = t.hukou_town_id
             LEFT JOIN nc_regions_villages v ON v.id = t.hukou_village_id
             WHERE t.campaign_id = $1 AND t.deleted_at IS NULL
-            ORDER BY tw.town_name NULLS LAST, village_name NULLS LAST, t.name, t.id_card
+            ORDER BY 1 NULLS LAST, 2 NULLS LAST, t.name, t.id_card
             LIMIT $2";
 
         var query = await _db.QueryAsync<ElderlyCertificationRosterSourceRow>(
@@ -212,8 +216,12 @@ public class ElderlyCertificationReportService : BaseService
         CancellationToken ct)
     {
         const string sql = @"
-            SELECT COALESCE(tw.town_name, '') AS town_name,
-                   COALESCE(NULLIF(t.hukou_village, ''), v.village_name, '') AS village_name,
+            SELECT COALESCE(NULLIF(tw.town_name, ''),
+                            CASE WHEN position('|' in COALESCE(t.hukou_address, '')) > 0
+                                 THEN NULLIF(split_part(t.hukou_address, '|', 4), '') END, '') AS town_name,
+                   COALESCE(v.village_name, NULLIF(t.hukou_village, ''),
+                            CASE WHEN position('|' in COALESCE(t.hukou_address, '')) > 0
+                                 THEN NULLIF(split_part(t.hukou_address, '|', 5), '') END, '') AS village_name,
                    COUNT(*)::int AS total,
                    COUNT(*) FILTER (WHERE t.cert_status = $2)::int AS verified,
                    COUNT(*) FILTER (WHERE t.cert_status = $3)::int AS exempt,
@@ -229,8 +237,8 @@ public class ElderlyCertificationReportService : BaseService
             LEFT JOIN nc_regions_towns tw ON tw.id = t.hukou_town_id
             LEFT JOIN nc_regions_villages v ON v.id = t.hukou_village_id
             WHERE t.campaign_id = $1 AND t.deleted_at IS NULL
-            GROUP BY town_name, village_name
-            ORDER BY town_name, village_name
+            GROUP BY 1, 2
+            ORDER BY 1, 2
             LIMIT $14";
 
         var query = await _db.QueryAsync<ElderlyCertificationSummarySourceRow>(sql, ct,
@@ -332,9 +340,14 @@ public class ElderlyCertificationReportService : BaseService
         CancellationToken ct)
     {
         const string sql = @"
-            SELECT tw.town_name AS town_name,
-                   COALESCE(NULLIF(t.hukou_village, ''), v.village_name) AS village_name,
+            SELECT COALESCE(NULLIF(tw.town_name, ''),
+                            CASE WHEN position('|' in COALESCE(t.hukou_address, '')) > 0
+                                 THEN NULLIF(split_part(t.hukou_address, '|', 4), '') END) AS town_name,
+                   COALESCE(v.village_name, NULLIF(t.hukou_village, ''),
+                            CASE WHEN position('|' in COALESCE(t.hukou_address, '')) > 0
+                                 THEN NULLIF(split_part(t.hukou_address, '|', 5), '') END) AS village_name,
                    t.id_card, t.name, t.gender, t.birth_date, t.age_snapshot, t.phone,
+                   t.hukou_address AS hukou_address,
                    t.cert_status, t.evidence_status, t.due_stop_date, t.death_date,
                    t.stop_decision, t.follow_up_date,
                    COALESCE(NULLIF(t.stop_note, ''), t.result_note) AS stop_note,
@@ -346,7 +359,7 @@ public class ElderlyCertificationReportService : BaseService
               AND t.cert_status = ANY($2)
               AND t.cert_status <> $3
               AND t.stop_decision <> $4
-            ORDER BY tw.town_name NULLS LAST, village_name NULLS LAST, t.name, t.id_card
+            ORDER BY 1 NULLS LAST, 2 NULLS LAST, t.name, t.id_card
             LIMIT $5";
 
         var query = await _db.QueryAsync<ElderlyCertificationUnverifiedSourceRow>(sql, ct,
@@ -380,14 +393,19 @@ public class ElderlyCertificationReportService : BaseService
             var dueStopDate = item.DueStopDate ?? ElderlyCertificationStopPreviewHelper.ComputeSuggestedDueStopDate(
                 item.CertStatus, item.DeathDate, campaign.PeriodEnd, campaign.DeadlineStopOffset);
 
+            // 历史名册任务未落区划 ID 时，从五段地址文本补乡镇/村社区（与 SQL 兜底同口径）
+            var (fallbackTown, fallbackVillage) = ElderlyCertificationAddressHelper.Parse(item.HukouAddress);
+            var townName = string.IsNullOrWhiteSpace(item.TownName) ? fallbackTown : item.TownName;
+            var villageName = string.IsNullOrWhiteSpace(item.VillageName) ? fallbackVillage : item.VillageName;
+
             rows.Add(ElderlyCertificationReportRow.From(
                 ("Seq", seq),
                 ("Name", item.Name),
                 ("IdCard", item.IdCard),
                 ("Gender", FormatGender(item.Gender)),
                 ("Age", item.AgeSnapshot),
-                ("TownName", item.TownName),
-                ("VillageName", item.VillageName),
+                ("TownName", townName),
+                ("VillageName", villageName),
                 ("Phone", item.Phone),
                 ("CertStatus", ElderlyCertificationConstants.GetCertStatusName(item.CertStatus)),
                 ("EvidenceStatus", ElderlyCertificationConstants.GetEvidenceStatusName(item.EvidenceStatus)),

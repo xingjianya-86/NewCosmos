@@ -15,7 +15,7 @@
         <components:PageHeaderView Grid.Row="0"
                                    Title="异地协助"
                                    Kicker="Remote Assistance"
-                                   Subtitle="入户调查与邻里走访，本地留存，不纳入月报统计"
+                                   Subtitle="入户调查与邻里走访，本地留存，不纳入月报统计；保存后点行内「出文书」进入档案制作"
                                    BackCommand="{Binding GoBackCommand}"
                                    BackText="返回工作台">
             <components:PageHeaderView.HeaderActions>

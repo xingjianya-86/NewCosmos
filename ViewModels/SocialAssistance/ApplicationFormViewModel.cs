@@ -2381,7 +2381,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         FormOperationMode.ReviewWithFamilyCorrection => "家庭信息修正模式\n可修正家庭信息并重新认定（户主姓名/身份证锁定）",
         FormOperationMode.EditFamilyInfo => "编辑家庭信息模式\n可编辑家庭信息（户主姓名/身份证锁定）",
         FormOperationMode.MemberChange => "家庭成员变更模式\n可增减家庭成员并调整经济，重新认定后旧档案停用、生成新档案",
-        FormOperationMode.RemoteAssistance => "异地协助模式\n填写基本信息与入户调查，办结后只出《入户调查表》《邻里访问调查表》",
+        FormOperationMode.RemoteAssistance => "异地协助模式\n填写基本信息与入户调查；保存后点右上角「出文书」进入档案制作（只出《入户调查表》《邻里访问调查表》），办结后只读",
         _ => string.Empty
     };
 

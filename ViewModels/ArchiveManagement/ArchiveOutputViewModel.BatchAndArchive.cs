@@ -276,7 +276,7 @@ public partial class ArchiveOutputViewModel
             ApplicantIdCard = applicantIdCard,
             PrinterName = printToPrinter ? SelectedPrinter : null,
             Copies = actualCopies,
-            IsDuplex = IsDuplex,
+            IsDuplex = template.IsDuplex,
             Fields = fields,
             TableRows = tableRows
         };
@@ -298,7 +298,7 @@ public partial class ArchiveOutputViewModel
                 applicantIdCard,
                 printToPrinter ? SelectedPrinter : null!,
                 actualCopies,
-                IsDuplex,
+                template.IsDuplex,
                 printToPrinter: printToPrinter,
                 includePhotos: IncludePhotos,
                 ct2),
@@ -320,7 +320,7 @@ public partial class ArchiveOutputViewModel
         }
 
         var result = outcome.LocalRecord!;
-        AddOutputFiles(template.TemplateId, template.Name, template.DocType ?? string.Empty, result.FilePath, result.PdfPath);
+        AddOutputFiles(template.TemplateId, template.Name, template.DocType ?? string.Empty, result.FilePath, result.PdfPath, template.IsDuplex);
         return true;
     }
 
@@ -461,7 +461,7 @@ public partial class ArchiveOutputViewModel
                 ApplicantIdCard = applicantIdCard,
                 PrinterName = printToPrinter ? SelectedPrinter : null,
                 Copies = actualCopies,
-                IsDuplex = IsDuplex,
+                IsDuplex = file.IsDuplex,
                 Fields = fields,
                 TableRows = tableRows
             };
@@ -483,7 +483,7 @@ public partial class ArchiveOutputViewModel
                     applicantIdCard,
                     printToPrinter ? SelectedPrinter : null!,
                     actualCopies,
-                    IsDuplex,
+                    file.IsDuplex,
                     printToPrinter: printToPrinter,
                     includePhotos: IncludePhotos,
                     ct2),
@@ -510,7 +510,7 @@ public partial class ArchiveOutputViewModel
                     ("BatchNo", _batchNo),
                     ("Copies", actualCopies));
                 StatusText = $"{action}完成";
-                AddOutputFiles(file.TemplateId, file.TemplateName, file.DocType ?? string.Empty, result.FilePath, result.PdfPath);
+                AddOutputFiles(file.TemplateId, file.TemplateName, file.DocType ?? string.Empty, result.FilePath, result.PdfPath, file.IsDuplex);
             }
         }
         catch (Exception ex)
@@ -828,7 +828,7 @@ public partial class ArchiveOutputViewModel
             var reportPath = Path.Combine(reportDir, reportName);
             await _fileService.WriteAllBytesAsync(reportPath, reportResult.Value, CancellationToken);
 
-            AddOutputFiles(0, "核查报告", string.Empty, null, reportPath);
+            AddOutputFiles(0, "核查报告", string.Empty, null, reportPath, false);
 
             if (printToPrinter)
             {

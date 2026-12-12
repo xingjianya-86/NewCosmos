@@ -41,7 +41,7 @@ public static class WideTableColumns
         "remark, hukou_city_id, hukou_county_id, hukou_town_id, hukou_village_id," +
         "hukou_detail_address, family_city_id, family_county_id, family_town_id," +
         "family_village_id, detail_address, payback_reason, source_type, source_id, death_date," +
-        "agent_receive_relation";
+        "agent_receive_relation, identity_effective_month";
 
     /// <summary>nc_biz_elderly_reviews 全列（按列序）</summary>
     public const string ElderlyReviewsColumns =

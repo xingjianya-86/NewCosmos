@@ -29,7 +29,8 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="results:OcrRecognizedRecord">
                     <Border StrokeShape="RoundRectangle 12" BackgroundColor="White"
-                            StrokeThickness="0" Padding="14" Margin="0,5">
+                            StrokeThickness="0" Padding="14" Margin="0,5"
+                            MaximumWidthRequest="860" HorizontalOptions="Center">
                         <VerticalStackLayout Spacing="8">
 
                             <!-- 标题行：来源照片缩略图 + 类别/标签 + 校验警告徽标 -->
@@ -68,7 +69,8 @@
                                                    TextColor="{StaticResource TextSecondary}"
                                                    VerticalOptions="Center"/>
                                             <Entry Grid.Column="1" Text="{Binding Value, Mode=TwoWay}"
-                                                   FontSize="14" BackgroundColor="#F7F5F0"/>
+                                                   FontSize="14" BackgroundColor="#F7F5F0"
+                                                   MaximumWidthRequest="520"/>
                                         </Grid>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>

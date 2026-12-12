@@ -37,3 +37,13 @@ fallback:
   wps_pdf_enabled: true             # 是否启用WPS PDF导出（备用方案）
   edge_print_enabled: true          # 是否启用Edge浏览器打印（备用方案）
   save_to_documents: true           # 是否将文件保存到文档目录
+
+# ── 照片「特殊位置」打印（仅本人照片/证件照版式使用）──
+# 位置/尺寸均相对纸张边缘，单位毫米；改完重启程序生效。非法值自动回退默认。
+photo_corner:
+  corner: TopRight                  # TopLeft / TopRight / BottomLeft / BottomRight
+  width_mm: 28                      # 一寸 2.8×3.0cm（按现场量尺口径）
+  height_mm: 30
+  margin_x_mm: 8                    # 距纸张右边缘（照片右边缘）
+  margin_y_mm: 35                   # 距纸张上边缘（照片上边缘）
+  fit_mode: cover                   # cover=等比裁剪填满；contain=完整不裁剪

@@ -745,6 +745,7 @@ public partial class ArchiveProductionViewModel : ViewModelBase
         var reviewEffective = new DateTime(tl.CycleEndDate.Year, tl.CycleEndDate.Month, 1).AddMonths(1).ToString("M月d日");
         var surveyDate = ResolveSurveyDate(tl, _cachedHouseholdSurvey?.SurveyDate, applicationDate);
         var hukouAddress = await ResolveHukouAddressAsync(app);
+        var hukouParts = await ResolveHukouRegionPartsAsync(app);
 
         _fieldData = new Dictionary<string, string>
         {
@@ -783,6 +784,9 @@ public partial class ArchiveProductionViewModel : ViewModelBase
             // 文书分类文字（目录{社会救助类型}/一事一议/渐退{享受类型}）一律用复核前旧分类
             [FieldKeys.CLASSIFICATION_RESULT] = ClassificationConstants.ConvertToFullName(_docClassification),
             [FieldKeys.HUKOU_ADDRESS] = hukouAddress,
+            [FieldKeys.HUKOU_DISTRICT] = hukouParts.District,
+            [FieldKeys.HUKOU_TOWN] = hukouParts.Town,
+            [FieldKeys.HUKOU_COMMUNITY] = hukouParts.Village,
             [FieldKeys.SURVEY_DATE] = surveyDate, // SURVEY_TIME 已于 2026-10-16 批3 并入本键（config 同批迁移，供给行随之删除）
             [FieldKeys.APPLICATION_REASON_DETAIL] = "-",  // 模板10其它困难原因：需求要求固定留空为"-"
             // 家庭总收入/人均收入：城乡口径（城市=月值=年÷12、农村=年值），见 FormatIncomeByHukou
@@ -2030,6 +2034,7 @@ if (membersResult.HasValue)
         var surveyDate = ResolveSurveyDate(tl, _cachedHouseholdSurvey?.SurveyDate, applicationDate);
         var reviewEffective = new DateTime(tl.CycleEndDate.Year, tl.CycleEndDate.Month, 1).AddMonths(1).ToString("M月d日");
         var hukouAddress = await ResolveHukouAddressAsync(app);
+        var hukouParts = await ResolveHukouRegionPartsAsync(app);
 
         _fieldData = new Dictionary<string, string>
         {
@@ -2058,6 +2063,9 @@ if (membersResult.HasValue)
             // 文书分类文字一律用复核前旧分类（分步路径与主路径同口径）
             [FieldKeys.CLASSIFICATION_RESULT] = ClassificationConstants.ConvertToFullName(_docClassification),
             [FieldKeys.HUKOU_ADDRESS] = hukouAddress,
+            [FieldKeys.HUKOU_DISTRICT] = hukouParts.District,
+            [FieldKeys.HUKOU_TOWN] = hukouParts.Town,
+            [FieldKeys.HUKOU_COMMUNITY] = hukouParts.Village,
             [FieldKeys.SURVEY_DATE] = surveyDate, // SURVEY_TIME 已于 2026-10-16 批3 并入本键（config 同批迁移，供给行随之删除）
             [FieldKeys.APPLICATION_REASON_DETAIL] = "-",  // 模板10其它困难原因：需求要求固定留空为"-"
             // 家庭总收入/人均收入：城乡口径（城市=月值=年÷12、农村=年值），见 FormatIncomeByHukou

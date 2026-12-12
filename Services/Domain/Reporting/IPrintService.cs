@@ -41,7 +41,7 @@ public interface IPrintService
     /// <summary>
     /// 打印月报表表单（渲染源文件后走 Office COM 打印；双页表单按页打印）
     /// </summary>
-    Task<Result<bool>> PrintMonthlyFormAsync(int year, int month, string formKey, string town, string printerName, int copies = 1, CancellationToken ct = default);
+    Task<Result<bool>> PrintMonthlyFormAsync(int year, int month, string formKey, string town, string printerName, int copies = 1, CancellationToken ct = default, bool isDuplex = false);
 
     /// <summary>
     /// 渲染普惠高龄新增/停止明细表为 PDF（自然月，模板 142/144，每页 13 行，超行分页合并）
@@ -64,7 +64,7 @@ public interface IPrintService
     /// 打印普惠高龄新增/停止明细表（渲染源文件后走 Office COM 打印；超 13 人分多页）
     /// categoryCode: 享受类别代码（CAT1-CAT4）
     /// </summary>
-    Task<Result<bool>> PrintElderlyMonthlyFormAsync(int year, int month, bool isStop, string categoryCode, string printerName, int copies = 1, CancellationToken ct = default);
+    Task<Result<bool>> PrintElderlyMonthlyFormAsync(int year, int month, bool isStop, string categoryCode, string printerName, int copies = 1, CancellationToken ct = default, bool isDuplex = false);
 
     /// <summary>
     /// 渲染《普惠高龄津贴调整备案表》为 PDF（月报「满90周岁」逐人一页；纯读不写队列，
@@ -76,7 +76,7 @@ public interface IPrintService
     Task<Result<List<MonthlySourceFile>>> RenderElderlyAge90FormToSourceAsync(int year, int month, CancellationToken ct = default);
 
     /// <summary>打印《普惠高龄津贴调整备案表》（月报「满90周岁」逐人一页，走 Office COM）</summary>
-    Task<Result<bool>> PrintElderlyAge90FormAsync(int year, int month, string printerName, int copies = 1, CancellationToken ct = default);
+    Task<Result<bool>> PrintElderlyAge90FormAsync(int year, int month, string printerName, int copies = 1, CancellationToken ct = default, bool isDuplex = false);
 
     /// <summary>
     /// 打印低保证明

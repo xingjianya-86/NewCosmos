@@ -463,8 +463,8 @@ tables:
         nullable: true
         comment: 删除时间（软删除标记）
     indexes:
-      - name: uq_elderly_cert_evidence_task_seq
-        columns: [task_id, seq]
+      - name: uq_elderly_cert_evidence_task
+        columns: [task_id]
         unique: true
         where: task_id IS NOT NULL AND deleted_at IS NULL
       - name: uq_elderly_cert_evidence_task_sha
@@ -642,6 +642,10 @@ tables:
         type: VARCHAR(30)
         nullable: true
         comment: 原始身份证号
+      - name: raw_location
+        type: TEXT
+        nullable: true
+        comment: 原始定位信息（只留档，不参与认证判定）
       - name: raw_phone
         type: VARCHAR(30)
         nullable: true
@@ -722,6 +726,14 @@ tables:
         nullable: false
         defaultValue: 'Unknown'
         comment: 行匹配状态（Matched/Unknown/NameMismatch/Invalid/Conflict）
+      - name: check_status
+        type: VARCHAR(16)
+        nullable: true
+        comment: 三项核对结论（Pass/Warn/Fail）
+      - name: check_note
+        type: VARCHAR(1000)
+        nullable: true
+        comment: 核对提示（姓名不一致/照片缺失等）
       - name: error_message
         type: VARCHAR(500)
         nullable: true

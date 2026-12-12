@@ -1,4 +1,5 @@
 using NewCosmos.Constants;
+using NewCosmos.Helpers;
 using NewCosmos.Models.Exceptions;
 using NewCosmos.Models.Options;
 using System.Globalization;
@@ -31,6 +32,7 @@ public class ConfigService : IConfigService
     private NetworkOptions _networkOptions = null!;
     private UpdateOptions _updateOptions = null!;
     private DocumentOutputOptions? _documentOutputOptions;
+    private PhotoCornerOptions? _photoCornerOptions;
 
     /// <summary>INI 文件内容缓存：app.ini 会被 4 个 Get*Options 各读一遍，缓存后进程内只读一次磁盘</summary>
     private readonly Dictionary<string, string[]> _iniLinesCache = new(StringComparer.OrdinalIgnoreCase);
@@ -1708,6 +1710,35 @@ public class ConfigService : IConfigService
     {
         public int? TempFileRetentionHours { get; set; }
         public int? MaxTempFiles { get; set; }
+    }
+
+    public PhotoCornerOptions GetPhotoCornerOptions()
+    {
+        if (_photoCornerOptions != null)
+            return _photoCornerOptions;
+
+        var options = new PhotoCornerOptions();
+        var filePath = Path.Combine(_configDirectory, "print_settings.yaml");
+
+        try
+        {
+            if (File.Exists(filePath))
+                options = PhotoCornerConfigParser.Parse(File.ReadAllText(filePath));
+        }
+        catch (Exception ex)
+        {
+            // 配置错误不阻断打印：回退默认值并告警（与 document_output.yaml 同口径）
+            Serilog.Log.Warning(ex, "[ConfigService] 解析 print_settings.yaml 照片特殊位置失败，回退默认值");
+            options = new PhotoCornerOptions();
+        }
+
+        options.Normalize();
+        Serilog.Log.Information(
+            "[ConfigService] 照片特殊位置: Corner={Corner}, {Width}×{Height}mm, 距边 {MarginX}/{MarginY}mm",
+            options.Corner, options.WidthMm, options.HeightMm, options.MarginXMm, options.MarginYMm);
+
+        _photoCornerOptions = options;
+        return options;
     }
 
     public DocumentOutputOptions GetDocumentOutputOptions()

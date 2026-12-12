@@ -16,13 +16,18 @@ namespace NewCosmos.Services.Domain.Printing;
 /// </summary>
 public class PhotoPrintService : IPhotoPrintService
 {
+    /// <summary>毫米 → Word 点（1/72 英寸）。</summary>
+    private const float MmToPoints = 72f / 25.4f;
+
     private readonly ILoggerService _logger;
     private readonly StorageOptions _storageOptions;
+    private readonly IConfigService _configService;
 
-    public PhotoPrintService(ILoggerService logger, StorageOptions storageOptions)
+    public PhotoPrintService(ILoggerService logger, StorageOptions storageOptions, IConfigService configService)
     {
         _logger = logger;
         _storageOptions = storageOptions ?? throw new ArgumentNullException(nameof(storageOptions));
+        _configService = configService ?? throw new ArgumentNullException(nameof(configService));
     }
 
     public async Task<Result> PrintPhotoAsync(
@@ -42,9 +47,24 @@ public class PhotoPrintService : IPhotoPrintService
         if (!ImageTranscoder.TryToJpeg(photoData, out var printJpeg))
             return Result.Failure(ErrorCodes.PRINT_FAILED, "照片格式无法转换为打印格式");
 
-        // 纸面抬头（2026-11-15）：姓名 ｜ 身份证号 ｜ 照片类别；三者全空 → 不插行，行为与旧版一致
+        // 纸面抬头（2026-11-15）：姓名 ｜ 身份证号 ｜ 照片类别；三者全空 → 不插行，行为与旧版一致。
+        // 「特殊位置」模式固定不出抬头（只出照片），避免与角落照片重叠。
+        var isCorner = PhotoLayoutConstants.IsCorner(layout);
         var caption = BuildCaption(captionName, captionIdCard, captionCategory);
-        var hasCaption = caption.Length > 0;
+        var hasCaption = !isCorner && caption.Length > 0;
+        var cornerOptions = isCorner ? _configService.GetPhotoCornerOptions() : null;
+
+        // 特殊位置 cover：先按目标宽高比居中裁剪，再装入同一框 → 打印尺寸严格等于配置宽高，
+        // 同时避免 Word/GDI+ 各自裁剪语义差异（不拉伸、不变形）。
+        if (isCorner && cornerOptions!.IsCover)
+        {
+            if (!ImageTranscoder.TryCropToAspect(
+                    printJpeg, cornerOptions.WidthMm, cornerOptions.HeightMm, out var cropped))
+            {
+                return Result.Failure(ErrorCodes.PRINT_FAILED, "照片按证件照比例裁剪失败，无法打印");
+            }
+            printJpeg = cropped;
+        }
 
         var imgPath = string.Empty;
         var docxPath = string.Empty;
@@ -54,7 +74,8 @@ public class PhotoPrintService : IPhotoPrintService
             imgPath = TemplateEngineHelpers.NewTempFilePath(_storageOptions, ".jpg", prefix: "photo_");
             await File.WriteAllBytesAsync(imgPath, printJpeg, ct);
 
-            // 2) 建空白文档 → 抬头行 → 插图 → 按版式缩放 → 存临时 docx（COM 在 STA worker 上串行执行）
+            // 2) 建空白文档 →（特殊位置：浮动图片定角）或（常规：抬头行 + 文末插图）→ 存临时 docx
+            //    COM 在 STA worker 上串行执行；特殊位置不插抬头，避免与角落照片重叠。
             docxPath = TemplateEngineHelpers.NewTempFilePath(_storageOptions, ".docx", prefix: "photo_print_");
             var fullDocx = Path.GetFullPath(docxPath);
             var (boxW, boxH) = PhotoLayoutConstants.GetBox(layout);
@@ -83,42 +104,50 @@ public class PhotoPrintService : IPhotoPrintService
                         // 页边距设置失败不影响出图（用文档默认边距）
                     }
 
-                    // 文首插入抬头行（居中加粗 12pt；格式化失败仅降级为普通文本，不阻断出图）
-                    if (hasCaption)
+                    if (isCorner)
                     {
+                        // 特殊位置：照片作为浮动图形锚定到纸张页面，按配置的角落/尺寸/边距定位
+                        InsertCornerPicture(doc, imgPath, cornerOptions!, _logger);
+                    }
+                    else
+                    {
+                        // 文首插入抬头行（居中加粗 12pt；格式化失败仅降级为普通文本，不阻断出图）
+                        if (hasCaption)
+                        {
+                            try
+                            {
+                                dynamic capRange = doc.Range(0, 0);
+                                capRange.InsertAfter(caption + "\r");
+                                capRange.ParagraphFormat.Alignment = 1;  // wdAlignParagraphCenter
+                                capRange.Font.Bold = true;
+                                capRange.Font.Size = 12;
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.Warn($"照片打印：抬头行插入失败（继续出图）: {ex.Message}");
+                            }
+                        }
+
+                        // 照片插到文末（有抬头时即抬头之后的下一行）
+                        dynamic range = doc.Range(doc.Content.End - 1, doc.Content.End - 1);
+                        shape = doc.InlineShapes.AddPicture(imgPath, false, true, range);
+
+                        // 按版式包围盒等比缩放（不放大失真由调用方保证照片分辨率；此处统一 fit-in-box）
                         try
                         {
-                            dynamic capRange = doc.Range(0, 0);
-                            capRange.InsertAfter(caption + "\r");
-                            capRange.ParagraphFormat.Alignment = 1;  // wdAlignParagraphCenter
-                            capRange.Font.Bold = true;
-                            capRange.Font.Size = 12;
+                            float w = shape.Width;
+                            float h = shape.Height;
+                            if (w > 0 && h > 0)
+                            {
+                                float scale = Math.Min(boxW / w, effectiveBoxH / h);
+                                shape.Width = w * scale;
+                                shape.Height = h * scale;
+                            }
                         }
                         catch (Exception ex)
                         {
-                            _logger.Warn($"照片打印：抬头行插入失败（继续出图）: {ex.Message}");
+                            _logger.Warn($"照片打印：按版式缩放失败（保留原尺寸）: {ex.Message}");
                         }
-                    }
-
-                    // 照片插到文末（有抬头时即抬头之后的下一行）
-                    dynamic range = doc.Range(doc.Content.End - 1, doc.Content.End - 1);
-                    shape = doc.InlineShapes.AddPicture(imgPath, false, true, range);
-
-                    // 按版式包围盒等比缩放（不放大失真由调用方保证照片分辨率；此处统一 fit-in-box）
-                    try
-                    {
-                        float w = shape.Width;
-                        float h = shape.Height;
-                        if (w > 0 && h > 0)
-                        {
-                            float scale = Math.Min(boxW / w, effectiveBoxH / h);
-                            shape.Width = w * scale;
-                            shape.Height = h * scale;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Warn($"照片打印：按版式缩放失败（保留原尺寸）: {ex.Message}");
                     }
 
                     doc.SaveAs2(fullDocx);
@@ -161,6 +190,81 @@ public class PhotoPrintService : IPhotoPrintService
         {
             TemplateEngineHelpers.TryDeleteFile(imgPath, _logger, "PhotoPrintService");
             TemplateEngineHelpers.TryDeleteFile(docxPath, _logger, "PhotoPrintService");
+        }
+    }
+
+    /// <summary>
+    /// 插入「特殊位置」照片：固定 A4 竖版，浮动图片锚定到纸张页面，按配置角落/毫米尺寸/边距定位。
+    /// cover 模式已在调用前按目标比例裁剪，此处等比装入框内；contain 模式完整不裁剪（可能小于框）。
+    /// COM 对象在本方法内释放；定位失败抛异常由外层统一转打印失败，避免错位静默出图。
+    /// </summary>
+    private static void InsertCornerPicture(dynamic doc, string imgPath, PhotoCornerOptions options, ILoggerService logger)
+    {
+        dynamic? shape = null;
+        try
+        {
+            dynamic ps = doc.PageSetup;
+            // 特殊位置固定 A4 竖版：不能依赖 Word/打印机默认纸张（可能是 Letter）
+            try
+            {
+                ps.PaperSize = 7; // wdPaperA4
+            }
+            catch (Exception ex)
+            {
+                logger.Warn($"照片特殊位置：设置 A4 纸张失败（按当前纸张继续）: {ex.Message}");
+                try
+                {
+                    ps.PageWidth = 595.3f;  // A4 宽（点）
+                    ps.PageHeight = 841.9f; // A4 高（点）
+                }
+                catch (Exception inner)
+                {
+                    logger.Warn($"照片特殊位置：强制 A4 页面尺寸失败（按当前纸张继续）: {inner.Message}");
+                }
+            }
+
+            var pageWidth = (float)ps.PageWidth;
+            var pageHeight = (float)ps.PageHeight;
+            if (pageWidth <= 0 || pageHeight <= 0)
+                throw new InvalidOperationException("Word 页面尺寸无效，无法定位特殊位置");
+
+            var boxWidth = options.WidthMm * MmToPoints;
+            var boxHeight = options.HeightMm * MmToPoints;
+            var (leftMm, topMm) = options.GetOffsetMm(pageWidth / MmToPoints, pageHeight / MmToPoints);
+            var boxLeft = leftMm * MmToPoints;
+            var boxTop = topMm * MmToPoints;
+
+            shape = doc.Shapes.AddPicture(imgPath, false, true, 0f, 0f);
+            float sourceWidth = shape.Width;
+            float sourceHeight = shape.Height;
+            if (sourceWidth <= 0 || sourceHeight <= 0)
+                throw new InvalidOperationException("照片尺寸无效，无法定位特殊位置");
+
+            // 等比装入配置框；贴齐目标外角（右/下角由框边反推，避免因照片比例留下外侧空隙）
+            var scale = Math.Min(boxWidth / sourceWidth, boxHeight / sourceHeight);
+            var drawWidth = sourceWidth * scale;
+            var drawHeight = sourceHeight * scale;
+            var left = options.IsRight ? boxLeft + boxWidth - drawWidth : boxLeft;
+            var top = options.IsBottom ? boxTop + boxHeight - drawHeight : boxTop;
+
+            shape.Width = drawWidth;
+            shape.Height = drawHeight;
+            shape.WrapFormat.Type = 3;               // wdWrapNone：浮动于文字上方
+            shape.RelativeHorizontalPosition = 1;    // wdRelativeHorizontalPositionPage
+            shape.RelativeVerticalPosition = 1;      // wdRelativeVerticalPositionPage
+            shape.LockAnchor = true;
+            shape.Left = left;
+            shape.Top = top;
+
+            logger.Info(
+                $"照片特殊位置排版: Corner={options.Corner}, Fit={options.FitMode}, " +
+                $"{options.WidthMm}×{options.HeightMm}mm, 距边 {options.MarginXMm}/{options.MarginYMm}mm, " +
+                $"实际 {drawWidth / MmToPoints:F1}×{drawHeight / MmToPoints:F1}mm");
+        }
+        finally
+        {
+            try { if (shape != null) Marshal.ReleaseComObject(shape); }
+            catch (Exception ex) { logger.Debug($"照片特殊位置：释放 COM 图片对象失败: {ex.Message}"); }
         }
     }
 

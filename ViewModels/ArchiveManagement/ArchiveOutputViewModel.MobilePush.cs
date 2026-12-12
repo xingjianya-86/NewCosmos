@@ -44,10 +44,6 @@ public partial class ArchiveOutputViewModel
     [ObservableProperty]
     private ObservableCollection<PhotoPrintItem> _photoPrintItems = new();
 
-    /// <summary>版式选项（整页/半页/证件原寸）。</summary>
-    public ObservableCollection<PhotoLayoutOption> PhotoLayoutOptions { get; } =
-        new(PhotoLayoutConstants.All.Select(a => new PhotoLayoutOption(a.Code, a.Name)));
-
     public bool HasNoPhotoForPrint => IsPrintPhotosOn && PhotoPrintItems.Count == 0;
 
     partial void OnIsPrintPhotosOnChanged(bool value)
@@ -82,6 +78,7 @@ public partial class ArchiveOutputViewModel
                     var defaultCode = photo.PhotoCategory == PhotoCategoryConstants.ID_CARD
                         ? PhotoLayoutConstants.ID_CARD
                         : PhotoLayoutConstants.FULL_PAGE;
+                    var layoutOptions = BuildLayoutOptions(photo.PhotoCategory);
 
                     PhotoPrintItems.Add(new PhotoPrintItem
                     {
@@ -90,7 +87,8 @@ public partial class ArchiveOutputViewModel
                         CategoryName = PhotoCategoryConstants.GetDisplayName(photo.PhotoCategory),
                         PhotoName = photo.PhotoName ?? string.Empty,
                         CreatedAtText = photo.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
-                        SelectedLayout = PhotoLayoutOptions.First(o => o.Code == defaultCode)
+                        LayoutOptions = layoutOptions,
+                        SelectedLayout = layoutOptions.First(o => o.Code == defaultCode)
                     });
                 }
             }
@@ -101,6 +99,26 @@ public partial class ArchiveOutputViewModel
         {
             _logger.Error($"加载档案照片失败: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// 单张照片可选的版式：常规三档；本人照片/证件照额外追加「特殊位置」，
+    /// 其余类别不出现该选项（与查询页/采集页同一口径）。
+    /// </summary>
+    private static List<PhotoLayoutOption> BuildLayoutOptions(string? category)
+    {
+        var options = PhotoLayoutConstants.All
+            .Select(a => new PhotoLayoutOption(a.Code, a.Name))
+            .ToList();
+
+        if (string.Equals(category, PhotoCategoryConstants.PERSON_PHOTO, StringComparison.Ordinal))
+        {
+            options.Add(new PhotoLayoutOption(
+                PhotoLayoutConstants.CORNER,
+                PhotoLayoutConstants.GetDisplayName(PhotoLayoutConstants.CORNER)));
+        }
+
+        return options;
     }
 
     /// <summary>把选中照片以 JobKind=Photo 入队（逐张版式），由 PC 端打印代理执行。</summary>
@@ -128,6 +146,15 @@ public partial class ArchiveOutputViewModel
                     continue;
                 }
 
+                var layout = item.SelectedLayout?.Code ?? PhotoLayoutConstants.FULL_PAGE;
+                if (PhotoLayoutConstants.IsCorner(layout)
+                    && !string.Equals(item.CategoryCode, PhotoCategoryConstants.PERSON_PHOTO,
+                        StringComparison.Ordinal))
+                {
+                    failures.Add($"照片（{item.CategoryName}）：特殊位置仅适用于本人照片/证件照");
+                    continue;
+                }
+
                 var request = new PrintJobRequest
                 {
                     BusinessType = PrintNavigationData.BusinessType,
@@ -139,7 +166,7 @@ public partial class ArchiveOutputViewModel
                     IsDuplex = false,
                     JobKind = PrintJobConstants.JobKindPhoto,
                     PhotoData = dataResult.Value,
-                    PhotoLayout = item.SelectedLayout?.Code ?? PhotoLayoutConstants.FULL_PAGE,
+                    PhotoLayout = layout,
                     PhotoCategory = item.CategoryCode,
                     RequestedBy = App.CurrentUserId,
                     RequestedByName = App.CurrentUserName
@@ -233,7 +260,7 @@ public partial class ArchiveOutputViewModel
                         // 打印机留空：由电脑端打印代理使用本机默认打印机（手机上的打印机列表与本机无关）
                         PrinterName = null,
                         Copies = Math.Clamp(template.BaseCopies * Copies, 1, 99),
-                        IsDuplex = IsDuplex,
+                        IsDuplex = template.IsDuplex,
                         Fields = fields,
                         TableRows = tableRows
                     };

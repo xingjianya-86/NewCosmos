@@ -480,12 +480,38 @@
                             </CollectionView.EmptyView>
                         </CollectionView>
 
+                        <!-- ArchiveSet 批量：逐模板默认份数 + 双面（与档案输出页同口径） -->
+                        <CollectionView ItemsSource="{Binding BatchTemplates}" SelectionMode="None"
+                                        MaximumHeightRequest="180"
+                                        IsVisible="{Binding IsArchiveSetMode}">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="TemplateSelectItem">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" Padding="4,2" ColumnSpacing="8">
+                                        <Label Text="{Binding Name}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
+                                               TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"
+                                               LineBreakMode="TailTruncation"/>
+                                        <Label Grid.Column="1" Text="{Binding BaseCopies, StringFormat='{}{0}份'}"
+                                               FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
+                                               TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                        <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                                            <Label Text="双面" FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
+                                                   TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                            <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                            <CollectionView.EmptyView>
+                                <Label Text="暂无适用模板" Style="{StaticResource EmptyStateLabel}" FontSize="14" Margin="0,8"/>
+                            </CollectionView.EmptyView>
+                        </CollectionView>
+
                         <!-- 打印机设置（ArchiveSet 批量用 Output 设置） -->
                         <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8" IsVisible="{Binding IsArchiveSetMode, Converter={StaticResource BoolToInverseConverter}}">
                             <Label Text="打印机" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" VerticalOptions="Center"/>
                             <Picker Grid.Column="1" ItemsSource="{Binding Output.PrinterNames}" SelectedItem="{Binding Output.SelectedPrinter}" HeightRequest="38"/>
-                            <Label Grid.Column="2" Text="双面" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" VerticalOptions="Center"/>
-                            <Switch Grid.Column="3" IsToggled="{Binding Output.IsDuplex}" OnColor="{StaticResource Primary}" HorizontalOptions="Start"/>
+                            <Label Grid.Column="2" Text="全部双面" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" VerticalOptions="Center"/>
+                            <Switch Grid.Column="3" IsToggled="{Binding AllBatchTemplatesDuplex}" OnColor="{StaticResource Primary}" HorizontalOptions="Start"/>
                         </Grid>
 
                         <Button Text="开始批量打印" Style="{StaticResource ButtonPrimary}" BackgroundColor="{StaticResource WarningDark}"

@@ -869,12 +869,22 @@ public partial class ApplicationFormViewModel
         // 异地协助：跳过特困校验（不适用），保存状态用 RemoteAssistanceDraft
         if (IsRemoteAssistance)
         {
-            await ExecuteAsync(async ct =>
+            var dialog = _serviceProvider.GetRequiredService<IDialogService>();
+            var result = await ExecuteAsync(async () =>
             {
                 _logger.LogBusiness("异地协助保存");
-                await SaveApplicationInternalAsync(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, ct);
-                await ShowSnackBarAsync("异地协助已保存");
+                await SaveApplicationInternalAsync(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, CancellationToken);
+                return Result.Success();
             }, "保存中...");
+
+            if (result.IsFailure)
+            {
+                // 异地协助准入/校验失败必须弹窗说明；历史上这里只写 ErrorMessage，用户会误以为已保存。
+                await dialog.DisplayAlertAsync("保存失败", result.Message ?? "未知错误", "确定");
+                return;
+            }
+
+            await ShowSnackBarAsync("异地协助已保存，可在异地协助列表点「出文书」进入档案制作");
             return;
         }
 

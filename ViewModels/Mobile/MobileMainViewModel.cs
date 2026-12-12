@@ -369,8 +369,8 @@ public partial class MobileMainViewModel : ViewModelBase
 
         ArchiveCards.Clear();
         AddArchiveCard("📁", "救助档案管理", "历史档案检索查阅", "#ECFDF5", CanAccessArchiveQuery, NavigateToMobileArchiveAsync);
-        // 照片补传/导出：独立功能（不挂业务模块），按人搜索后补传，已传过的也可继续补传
-        AddArchiveCard("🖼️", "照片补传", "按人查补证件照片 · 导出", "#F5F3FF", true, OpenPhotoBackfillAsync);
+        // 档案照片：统一查询/采集/补全/打印（不挂业务模块），按人搜索后采集，已传过的也可继续补传
+        AddArchiveCard("🖼️", "档案照片", "查询 · 采集 · 补全 · 打印", "#F5F3FF", true, OpenPhotoBackfillAsync);
     }
 
     private void AddWorkspaceCard(string icon, string title, string subtitle, string bgColor, bool accessible, Func<Task> onTap)
@@ -508,10 +508,11 @@ public partial class MobileMainViewModel : ViewModelBase
         await NavigateToPageAsync<Pages.Mobile.MobileDeathStatementPage>("死亡情况说明");
     }
 
-    /// <summary>照片补传（独立功能）：按人搜索 → 勾选补传/打印/导出，已传过的也可继续补传。</summary>
+    /// <summary>照片管理（统一页）：按人检索 → 补全/采集/打印/导出。</summary>
     private async Task OpenPhotoBackfillAsync()
     {
-        await NavigateToPageAsync<Pages.Mobile.MobilePhotoBackfillPage>("照片补传");
+        await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, Models.Requests.ArchivePhotoQueryParameter>(
+            new Models.Requests.ArchivePhotoQueryParameter(OpenBackfill: false, AutoSearch: false));
     }
 
     /// <summary>更新日志（当前版本 / 检查更新 / 升级历史：本机轨迹 + 服务端全量）。</summary>

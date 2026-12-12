@@ -1,186 +1,283 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
+             xmlns:vm="clr-namespace:NewCosmos.ViewModels.ArchiveManagement"
              x:Class="NewCosmos.Pages.Mobile.MobileArchivePhotoPage"
-             x:DataType="MobileArchivePhotoViewModel"
+             x:DataType="vm:ArchivePhotoQueryViewModel"
              Title="档案照片"
              NavigationPage.HasNavigationBar="False"
              BackgroundColor="{StaticResource Background}">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="0">
+    <!--
+        手机端专用布局：PageResolver 在 Android 自动优先本页，桌面继续用 ArchivePhotoQueryPage。
+        设计目标：单列、两列按钮、底部固定操作栏，禁止横向溢出。
+    -->
+    <Grid RowDefinitions="Auto,*" RowSpacing="0">
 
-        <!-- 顶部栏 -->
-        <!-- 统一页头（纸墨档案风报头 · Phase 6 移动端；业务信息/统计迁入 Stats） -->
         <components:PageHeaderView Grid.Row="0"
                                    Title="档案照片"
-                                   Subtitle="{Binding ApplicantName, StringFormat='申请人：{0}'}"
+                                   Subtitle="查询 / 采集 / 补全 / 扫描识别"
                                    BackCommand="{Binding GoBackCommand}"
-                                   BackText="返回">
-            <components:PageHeaderView.Stats>
-                <VerticalStackLayout Spacing="10">
-            <Label Text="采集证件与核查照片，按类别归档（仅存内网）" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
-            <Border IsVisible="{Binding HasSession}" BackgroundColor="White" StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 8" Padding="10,6" Margin="0,4,0,0">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <Label Text="{Binding SessionText}" FontSize="14" FontAttributes="Bold"
-                                           TextColor="{StaticResource Primary}" VerticalOptions="Center"/>
-                                    <Button Grid.Column="1" Text="{Binding SessionActionText}"
-                                            FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                            BackgroundColor="{StaticResource Primary}" TextColor="{StaticResource Ink}"
-                                            Command="{Binding NextPersonCommand}"/>
-                                </Grid>
-                            </Border>
-                </VerticalStackLayout>
-            </components:PageHeaderView.Stats>
-        </components:PageHeaderView>
+                                   BackText="返回"/>
 
-        <!-- 类别选择 + 采集按钮 -->
-        <Border Grid.Row="1" BackgroundColor="White" Padding="12,10" Margin="12,8" StrokeThickness="0" StrokeShape="RoundRectangle 12">
-            <VerticalStackLayout Spacing="10">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                    <Label Grid.Column="0" Text="照片类别" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                    <Picker Grid.Column="1"
-                            ItemsSource="{Binding CategoryOptions}"
-                            ItemDisplayBinding="{Binding Name}"
-                            SelectedItem="{Binding SelectedCategoryOption, Mode=TwoWay}"
-                            FontSize="15"
-                            TextColor="{StaticResource TextPrimary}"
-                            BackgroundColor="Transparent"
-                            HorizontalOptions="Fill"/>
-                </Grid>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Grid.Column="0" Text="拍照" FontSize="15" BackgroundColor="{StaticResource Primary}" TextColor="White"
-                            HeightRequest="40" CornerRadius="10" Command="{Binding TakePhotoCommand}"/>
-                    <Button Grid.Column="1" Text="从相册选择" FontSize="15" BackgroundColor="{StaticResource SuccessSoft}" TextColor="{StaticResource SecondaryDark}"
-                            HeightRequest="40" CornerRadius="10" Command="{Binding PickPhotoCommand}"/>
-                </Grid>
-            </VerticalStackLayout>
-        </Border>
+        <Grid Grid.Row="1" RowDefinitions="*,Auto" RowSpacing="0">
 
-        <!-- 当前类别小计 -->
-        <Label Grid.Row="2"
-               Text="{Binding SelectedCategoryName, StringFormat='当前类别：{0}'}"
-               FontSize="14" TextColor="{StaticResource TextTertiary}" Margin="16,0,16,4"/>
+            <!-- ═══════════ 照片模式 ═══════════ -->
+            <Grid Grid.Row="0"
+                  RowDefinitions="Auto,Auto,Auto,*,Auto"
+                  RowSpacing="8"
+                  Padding="12,8,12,4"
+                  IsVisible="{Binding IsBackfillMode, Converter={StaticResource BoolToInverseConverter}}">
 
-        <!-- 照片列表 -->
-        <CollectionView Grid.Row="3" ItemsSource="{Binding Photos}" SelectionMode="None" Margin="12,4">
-            <CollectionView.EmptyView>
-                <VerticalStackLayout Padding="20" Spacing="8" VerticalOptions="Center">
-                    <Label Text="📷" FontSize="30" HorizontalOptions="Center" TextColor="{StaticResource TextTertiary}"/>
-                    <Label Text="{OnPlatform WinUI='该类别暂无照片，点上方按钮采集，或把图片直接拖进窗口', Default='该类别暂无照片，点击上方按钮采集'}"
-                           FontSize="14"
-                           TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center"/>
-                </VerticalStackLayout>
-            </CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="MobileArchivePhotoItem">
-                    <Border StrokeShape="RoundRectangle 12" BackgroundColor="White" StrokeThickness="0" Padding="14" Margin="0,5">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
-
-                            <!-- 缩略图（异步加载）：点它全屏查看 -->
-                            <Image Grid.Column="0" Grid.RowSpan="2"
-                                   Source="{Binding Thumbnail}"
-                                   WidthRequest="64" HeightRequest="64" Aspect="AspectFill"
-                                   BackgroundColor="{StaticResource Gray50}" VerticalOptions="Center">
-                                <Image.GestureRecognizers>
-                                    <TapGestureRecognizer
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type MobileArchivePhotoViewModel}}, Path=PreviewPhotoCommand}"
-                                        CommandParameter="{Binding Photo}"/>
-                                </Image.GestureRecognizers>
-                            </Image>
-
-                            <!-- 名称/时间：点文字区同样全屏查看 -->
-                            <VerticalStackLayout Grid.Column="1" Grid.RowSpan="2" Spacing="3" VerticalOptions="Center">
-                                <VerticalStackLayout.GestureRecognizers>
-                                    <TapGestureRecognizer
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type MobileArchivePhotoViewModel}}, Path=PreviewPhotoCommand}"
-                                        CommandParameter="{Binding Photo}"/>
-                                </VerticalStackLayout.GestureRecognizers>
-                                <Label Text="{Binding DisplayName}"
-                                       FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="{Binding CreatedAt, StringFormat='采集：{0:yyyy-MM-dd HH:mm}'}"
-                                       FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="点图片或此处放大查看"
-                                       FontSize="11" TextColor="{StaticResource TextTertiary}"
-                                       IsVisible="{Binding HasThumbnail}"/>
-                            </VerticalStackLayout>
-
-                            <Button Grid.Column="2" Grid.Row="0"
-                                    Text="打印" FontSize="14" Padding="12,0" HeightRequest="30" CornerRadius="8"
-                                    BackgroundColor="{StaticResource Primary}" TextColor="White"
-                                    Command="{Binding Source={RelativeSource AncestorType={x:Type MobileArchivePhotoViewModel}}, Path=PrintPhotoCommand}"
-                                    CommandParameter="{Binding Photo}"/>
-                            <Button Grid.Column="2" Grid.Row="1"
-                                    Text="删除" FontSize="14" Padding="12,0" HeightRequest="30" CornerRadius="8"
-                                    BackgroundColor="{StaticResource DangerSoft}" TextColor="{StaticResource Error}"
-                                    Command="{Binding Source={RelativeSource AncestorType={x:Type MobileArchivePhotoViewModel}}, Path=DeletePhotoCommand}"
-                                    CommandParameter="{Binding Photo}"/>
-                            <Button Grid.Column="3" Grid.Row="0"
-                                    Text="导出" FontSize="14" Padding="12,0" HeightRequest="30" CornerRadius="8"
-                                    BackgroundColor="{StaticResource SuccessSoft}" TextColor="{StaticResource SecondaryDark}"
-                                    Command="{Binding Source={RelativeSource AncestorType={x:Type MobileArchivePhotoViewModel}}, Path=ExportPhotoCommand}"
-                                    CommandParameter="{Binding Photo}"/>
+                <!-- 搜索 -->
+                <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="12" Margin="0">
+                    <VerticalStackLayout Spacing="8">
+                        <Entry Text="{Binding Keyword}"
+                               Placeholder="身份证号 / 姓名 / 照片名称关键词"
+                               MinimumHeightRequest="46"
+                               ReturnCommand="{Binding SearchCommand}"/>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="查询" Style="{StaticResource ButtonPrimary}"
+                                    HeightRequest="44" Command="{Binding SearchCommand}"/>
+                            <Button Grid.Column="1" Text="扫描识别" Style="{StaticResource ButtonOutline}"
+                                    HeightRequest="44" Command="{Binding ScanIdCardCommand}"/>
+                            <Button Grid.Column="2" Text="导出 ▾" Style="{StaticResource ButtonSuccess}"
+                                    HeightRequest="44" Command="{Binding ExportMenuCommand}"/>
                         </Grid>
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Picker Grid.Column="0" ItemsSource="{Binding CategoryOptions}"
+                                    ItemDisplayBinding="{Binding Name}"
+                                    SelectedItem="{Binding SelectedCategoryOption}"
+                                    MinimumHeightRequest="44" FontSize="15"/>
+                            <Button Grid.Column="1" Text="更多 ▾" Style="{StaticResource ButtonOutline}"
+                                    HeightRequest="44" Command="{Binding MoreOptionsCommand}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
 
-        <!-- 底部：批量识别按钮 + 说明 -->
-        <Border Grid.Row="4" BackgroundColor="White" Padding="14,10" Margin="12,8" StrokeThickness="0" StrokeShape="RoundRectangle 12">
-            <VerticalStackLayout Spacing="8">
-                <Button Text="批量扫描识别" FontSize="15" HeightRequest="44" CornerRadius="10"
-                        BackgroundColor="{StaticResource Primary}" TextColor="White"
-                        IsVisible="{Binding IsRecognizeVisible}"
-                        Command="{Binding BatchRecognizeCommand}"/>
-                <Label Text="{OnPlatform WinUI='照片属公民身份敏感信息，仅存内网数据库，不上传外网；电脑端可直接把图片拖进窗口导入。', Default='照片属公民身份敏感信息，仅存内网数据库，不上传外网；照片可点「打印」推送到电脑端打印。'}"
-                       FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
-            </VerticalStackLayout>
-        </Border>
+                <!-- 操作区：两列等宽 -->
+                <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="12" Margin="0">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                            <Button Grid.Row="0" Grid.Column="0" Text="全选本页" Style="{StaticResource ButtonOutline}"
+                                    HeightRequest="44" Command="{Binding SelectAllCommand}"/>
+                            <Button Grid.Row="0" Grid.Column="1" Text="清空勾选" Style="{StaticResource ButtonOutline}"
+                                    HeightRequest="44" Command="{Binding ClearSelectionCommand}"/>
+                            <Button Grid.Row="1" Grid.Column="0" Text="拍照" Style="{StaticResource ButtonPrimary}"
+                                    HeightRequest="44" Command="{Binding TakePhotoCommand}"/>
+                            <Button Grid.Row="1" Grid.Column="1" Text="选择照片" Style="{StaticResource ButtonOutline}"
+                                    HeightRequest="44" Command="{Binding PickPhotoCommand}"/>
+                            <Button Grid.Row="2" Grid.Column="0" Text="照片补传" Style="{StaticResource ButtonOutline}"
+                                    HeightRequest="44" Command="{Binding ToggleBackfillModeCommand}"/>
+                            <Button Grid.Row="2" Grid.Column="1" Text="{Binding PendingPhotosText}"
+                                    Style="{StaticResource ButtonOutline}" HeightRequest="44"
+                                    Command="{Binding OpenPendingPhotosCommand}"/>
+                        </Grid>
+                        <Button Text="{Binding PushPrintText}" Style="{StaticResource ButtonPrimary}"
+                                HeightRequest="46" Command="{Binding PushPrintSelectedCommand}"/>
+                    </VerticalStackLayout>
+                </Border>
 
-        <!-- 加载蒙版（含批量识别进度：正在识别 n/m…） -->
-        <Border Grid.Row="0" Grid.RowSpan="5" BackgroundColor="#80000000"
-                IsVisible="{Binding IsBusy}" InputTransparent="False">
-            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12">
-                <ActivityIndicator IsRunning="{Binding IsBusy}" Color="White" HorizontalOptions="Center"/>
-                <Label Text="{Binding LoadingMessage}" TextColor="White" FontSize="15"
-                       HorizontalOptions="Center" HorizontalTextAlignment="Center"/>
-                <Label Text="图片仅发送至内网识别服务，小图约 15 秒/张、大图约 1–3 分钟/张"
-                       TextColor="#CCFFFFFF" FontSize="12" HorizontalOptions="Center"/>
-            </VerticalStackLayout>
-        </Border>
+                <!-- 当前归属 -->
+                <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="12" Margin="0"
+                        IsVisible="{Binding HasSession}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                            <Label Text="{Binding OwnerText}" FontSize="15" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextPrimary}" LineBreakMode="TailTruncation"/>
+                            <Label Text="{Binding SessionText}" FontSize="13"
+                                   TextColor="{StaticResource TextSecondary}" LineBreakMode="TailTruncation"/>
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="下一位" Style="{StaticResource ButtonOutline}"
+                                HeightRequest="40" Command="{Binding NextPersonCommand}"/>
+                    </Grid>
+                </Border>
 
-        <!-- 全屏预览（点列表缩略图/文字打开；盖住整页，右上角关闭） -->
-        <Grid Grid.Row="0" Grid.RowSpan="5" IsVisible="{Binding IsPreviewOpen}" BackgroundColor="#F2000000">
-            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                <!-- 照片列表 -->
+                <Border Grid.Row="3" Style="{StaticResource CardBorder}" Padding="8" Margin="0">
+                    <CollectionView ItemsSource="{Binding Photos}" SelectionMode="Single"
+                                    SelectedItem="{Binding SelectedPhoto, Mode=TwoWay}">
+                        <CollectionView.EmptyView>
+                            <VerticalStackLayout Padding="16" Spacing="6" VerticalOptions="Center">
+                                <Label Text="暂无照片" FontSize="15" FontAttributes="Bold"
+                                       HorizontalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="输入身份证/姓名或扫描识别后查询；插入/采集不要求已建档"
+                                       FontSize="13" HorizontalTextAlignment="Center"
+                                       TextColor="{StaticResource TextTertiary}"/>
+                            </VerticalStackLayout>
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ArchivePhotoListItem">
+                                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Padding="6,8">
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              VerticalOptions="Center"/>
+                                    <Image Grid.Column="1" Source="{Binding Thumbnail}"
+                                           WidthRequest="72" HeightRequest="72" Aspect="AspectFill"
+                                           BackgroundColor="{StaticResource Gray50}" VerticalOptions="Center"/>
+                                    <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center">
+                                        <Label Text="{Binding DisplayName}" FontSize="15" FontAttributes="Bold"
+                                               TextColor="{StaticResource TextPrimary}" LineBreakMode="TailTruncation"/>
+                                        <Label Text="{Binding CategoryName}" FontSize="13"
+                                               TextColor="{StaticResource TextTertiary}"/>
+                                        <Label Text="{Binding CreatedAt, StringFormat='{0:yyyy-MM-dd HH:mm}'}"
+                                               FontSize="12" TextColor="{StaticResource TextTertiary}"/>
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Border>
 
-                <!-- 信息条 + 关闭 -->
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="16,14,16,6">
-                    <Label Grid.Column="0" Text="{Binding PreviewInfo}"
-                           FontSize="14" TextColor="#EEFFFFFF" VerticalOptions="Center"
-                           LineBreakMode="TailTruncation"/>
-                    <Button Grid.Column="1" Text="关闭" FontSize="14" Padding="18,0" HeightRequest="36" CornerRadius="8"
-                            BackgroundColor="#33FFFFFF" TextColor="White"
-                            Command="{Binding ClosePreviewCommand}"/>
+                <!-- 分页 + 底部固定操作 -->
+                <Grid Grid.Row="4" RowDefinitions="Auto,Auto" RowSpacing="6" Padding="0,4,0,8">
+                    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="上一页" Style="{StaticResource ButtonOutline}"
+                                HeightRequest="40" Command="{Binding PreviousPageCommand}"
+                                IsEnabled="{Binding CanGoPrevious}"/>
+                        <Label Grid.Column="1" Text="{Binding PageStatusText}" FontSize="14"
+                               HorizontalOptions="Center" VerticalOptions="Center"
+                               TextColor="{StaticResource TextSecondary}"/>
+                        <Button Grid.Column="2" Text="下一页" Style="{StaticResource ButtonOutline}"
+                                HeightRequest="40" Command="{Binding NextPageCommand}"
+                                IsEnabled="{Binding CanGoNext}"/>
+                    </Grid>
+                    <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
+                        <Button Grid.Row="0" Grid.Column="0" Text="全选" Style="{StaticResource ButtonOutline}"
+                                HeightRequest="44" Command="{Binding SelectAllCommand}"/>
+                        <Button Grid.Row="0" Grid.Column="1" Text="清空" Style="{StaticResource ButtonOutline}"
+                                HeightRequest="44" Command="{Binding ClearSelectionCommand}"/>
+                        <Button Grid.Row="1" Grid.Column="0" Text="照片补传" Style="{StaticResource ButtonOutline}"
+                                HeightRequest="44" Command="{Binding ToggleBackfillModeCommand}"/>
+                        <Button Grid.Row="1" Grid.Column="1" Text="打印选中" Style="{StaticResource ButtonPrimary}"
+                                HeightRequest="44" Command="{Binding PushPrintSelectedCommand}"/>
+                    </Grid>
                 </Grid>
-
-                <!-- 大图 -->
-                <Grid Grid.Row="1" Padding="12,0">
-                    <Label Text="正在加载照片…" FontSize="15" TextColor="#CCFFFFFF"
-                           HorizontalOptions="Center" VerticalOptions="Center"
-                           IsVisible="{Binding IsPreviewLoading}"/>
-                    <Label Text="照片不可用（可能已被删除）" FontSize="15" TextColor="#CCFFFFFF"
-                           HorizontalTextAlignment="Center"
-                           HorizontalOptions="Center" VerticalOptions="Center"
-                           IsVisible="{Binding ShowPreviewEmpty}"/>
-                    <Image Source="{Binding PreviewImage}" Aspect="AspectFit"
-                           IsVisible="{Binding HasPreviewImage}"/>
-                </Grid>
-
-                <Label Grid.Row="2" Text="照片属公民身份敏感信息，仅存内网数据库 · 点「关闭」返回列表"
-                       FontSize="12" TextColor="#AAFFFFFF" HorizontalOptions="Center" Padding="0,0,0,16"/>
             </Grid>
-        </Grid>
 
+            <!-- ═══════════ 补传模式 ═══════════ -->
+            <Grid Grid.Row="0"
+                  RowDefinitions="Auto,Auto,*,Auto"
+                  RowSpacing="8"
+                  Padding="12,8,12,4"
+                  IsVisible="{Binding IsBackfillMode}">
+
+                <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="12" Margin="0">
+                    <VerticalStackLayout Spacing="8">
+                        <Entry Text="{Binding BackfillKeyword}" Placeholder="姓名 / 身份证号"
+                               MinimumHeightRequest="46" ReturnCommand="{Binding SearchBackfillCommand}"/>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Picker Grid.Column="0" ItemsSource="{Binding BackfillDomainOptions}"
+                                    ItemDisplayBinding="{Binding Name}"
+                                    SelectedItem="{Binding SelectedBackfillDomain}"
+                                    MinimumHeightRequest="44" FontSize="15"/>
+                            <Button Grid.Column="1" Text="查询" Style="{StaticResource ButtonPrimary}"
+                                    HeightRequest="44" Command="{Binding SearchBackfillCommand}"/>
+                            <Button Grid.Column="2" Text="返回照片" Style="{StaticResource ButtonOutline}"
+                                    HeightRequest="44" Command="{Binding ToggleBackfillModeCommand}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Grid.Row="1" FontSize="13" TextColor="{StaticResource TextTertiary}"
+                       LineBreakMode="WordWrap" MaxLines="2" Margin="4,0"
+                       Text="检索历史档案人员；勾选后「补传照片」组队连续采集，「打印选中」推送已有照片打印。"/>
+
+                <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="8" Margin="0">
+                    <CollectionView ItemsSource="{Binding BackfillCandidates}" SelectionMode="None">
+                        <CollectionView.EmptyView>
+                            <VerticalStackLayout Padding="16" Spacing="6" VerticalOptions="Center">
+                                <Label Text="输入姓名或身份证号后点「查询」" FontSize="15"
+                                       HorizontalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
+                            </VerticalStackLayout>
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="ent:PhotoBackfillCandidate">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="6,8">
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              VerticalOptions="Center"/>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="{Binding PersonName}" FontSize="15" FontAttributes="Bold"
+                                               TextColor="{StaticResource TextPrimary}"/>
+                                        <Label Text="{Binding IdCardMasked}" FontSize="13"
+                                               TextColor="{StaticResource TextSecondary}"/>
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="2" Text="{Binding PhotoStateText}" FontSize="13"
+                                           TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Border>
+
+                <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
+                    <Button Grid.Row="0" Grid.Column="0" Text="{Binding BackfillSelectAllText}"
+                            Style="{StaticResource ButtonOutline}" HeightRequest="44"
+                            Command="{Binding ToggleBackfillSelectAllCommand}"/>
+                    <Button Grid.Row="0" Grid.Column="1" Text="清空" Style="{StaticResource ButtonOutline}"
+                            HeightRequest="44" Command="{Binding ClearBackfillSelectionCommand}"/>
+                    <Button Grid.Row="1" Grid.Column="0" Text="{Binding BackfillButtonText}"
+                            Style="{StaticResource ButtonPrimary}" HeightRequest="44"
+                            Command="{Binding BackfillSelectedCommand}"/>
+                    <Button Grid.Row="1" Grid.Column="1" Text="{Binding BackfillPrintButtonText}"
+                            Style="{StaticResource ButtonPrimary}" HeightRequest="44"
+                            Command="{Binding PrintBackfillSelectedCommand}"/>
+                </Grid>
+            </Grid>
+
+            <!-- 全屏预览 -->
+            <Grid Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding IsPreviewOpen}"
+                  BackgroundColor="#F2000000">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="16,14,16,6">
+                        <Label Grid.Column="0" Text="{Binding PreviewInfo}" FontSize="14" TextColor="#EEFFFFFF"
+                               VerticalOptions="Center" LineBreakMode="TailTruncation"/>
+                        <Button Grid.Column="1" Text="关闭" FontSize="14" Padding="18,0" HeightRequest="36"
+                                CornerRadius="8" BackgroundColor="#33FFFFFF" TextColor="White"
+                                Command="{Binding ClosePreviewCommand}"/>
+                    </Grid>
+                    <Grid Grid.Row="1" Padding="12,0">
+                        <Label Text="正在加载照片…" FontSize="15" TextColor="#CCFFFFFF"
+                               HorizontalOptions="Center" VerticalOptions="Center"
+                               IsVisible="{Binding IsPreviewLoading}"/>
+                        <Label Text="照片不可用（可能已被删除）" FontSize="15" TextColor="#CCFFFFFF"
+                               HorizontalTextAlignment="Center" HorizontalOptions="Center"
+                               VerticalOptions="Center" IsVisible="{Binding ShowPreviewEmpty}"/>
+                        <Image Source="{Binding PreviewImage}" Aspect="AspectFit"
+                               IsVisible="{Binding HasPreviewImage}"/>
+                    </Grid>
+                    <Label Grid.Row="2" Text="照片属公民身份敏感信息，仅存内网数据库 · 点「关闭」返回列表"
+                           FontSize="12" TextColor="#AAFFFFFF" HorizontalOptions="Center" Padding="0,0,0,16"/>
+                </Grid>
+            </Grid>
+
+            <!-- 转 WebP 进度 -->
+            <Grid Grid.Row="0" Grid.RowSpan="2" BackgroundColor="#80000000"
+                  IsVisible="{Binding Progress.IsProgressVisible}">
+                <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="10">
+                    <components:ProgressPopupView
+                        Title="{Binding Progress.ProgressTitle}"
+                        Progress="{Binding Progress.ProgressValue}"
+                        ProgressText="{Binding Progress.ProgressText}"
+                        Steps="{Binding Progress.ProgressSteps}"
+                        CanClose="{Binding Progress.CanCloseProgress}"
+                        CloseCommand="{Binding Progress.CloseProgressCommand}"/>
+                    <Button Text="取消转换" Command="{Binding CancelConvertCommand}"
+                            IsVisible="{Binding IsConverting}" Style="{StaticResource ButtonOutline}"
+                            HeightRequest="36"/>
+                </VerticalStackLayout>
+            </Grid>
+
+            <!-- 加载蒙版 -->
+            <Border Grid.Row="0" Grid.RowSpan="2" BackgroundColor="#80000000"
+                    IsVisible="{Binding IsBusy}" InputTransparent="True">
+                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12">
+                    <ActivityIndicator IsRunning="True" Color="White" IsVisible="{Binding IsBusy}"/>
+                    <Label Text="{Binding LoadingMessage}" TextColor="White" FontSize="15"
+                           HorizontalOptions="Center"
+                           IsVisible="{Binding LoadingMessage, Converter={StaticResource StringNotEmptyConverter}}"/>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>

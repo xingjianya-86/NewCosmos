@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NewCosmos.Constants;
+using NewCosmos.Helpers;
 using NewCosmos.Models.Entities;
 using NewCosmos.Models.Results;
 using NewCosmos.Services.Core;
@@ -21,6 +22,8 @@ namespace NewCosmos.ViewModels.ElderlyBenefits;
 public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBase
 {
     private readonly IElderlyCertificationService _certificationService;
+    private readonly ElderlyCertificationPersonReportService _personReports;
+    private readonly IFileService _fileService;
     private readonly IDialogService _dialogService;
     private readonly ILoggerService _logger;
     private readonly IServiceProvider _serviceProvider;
@@ -89,12 +92,16 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
 
     public ElderlyCertificationListViewModel(
         IElderlyCertificationService certificationService,
+        ElderlyCertificationPersonReportService personReports,
+        IFileService fileService,
         IDialogService dialogService,
         ILoggerService logger,
         IServiceProvider serviceProvider,
         INewPermissionService permissionService)
     {
         _certificationService = certificationService;
+        _personReports = personReports;
+        _fileService = fileService;
         _dialogService = dialogService;
         _logger = logger;
         _serviceProvider = serviceProvider;
@@ -369,6 +376,39 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
     /// 信息变更入口：改走档案补全页承载录入（合同 §6），保存时按白名单字段 diff 提交 Pending 变更单。
     /// 权限 ELDERLY_EDIT；名册未建档（ApplicationId 为空）先补建档 —— 合同 §4.1 只有已确认档案可写。
     /// </summary>
+    /// <summary>单人认证报告单 PDF（含手持身份证照片），保存到输出根“认证报告单”目录。</summary>
+    [RelayCommand]
+    private async Task ExportPersonReportAsync(ElderlyCertTask? task)
+    {
+        if (task == null) return;
+
+        try
+        {
+            var pdf = await _personReports.RenderPdfAsync(task.Id, CancellationToken);
+            if (pdf.IsFailure)
+            {
+                await _dialogService.DisplayAlertAsync(
+                    "生成失败", UserFriendlyMessages.Get(pdf.ErrorCode!, pdf.Message), "确定");
+                return;
+            }
+
+            var directory = Path.Combine(OutputPathHelper.OutputRoot, "认证报告单");
+            Directory.CreateDirectory(directory);
+            var name = new string((task.Name ?? "未命名")
+                .Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray());
+            var file = Path.Combine(directory,
+                $"{name}_{task.Id}_认证报告单_{DateTime.Now:yyyyMMddHHmmss}.pdf");
+            await _fileService.WriteAllBytesAsync(file, pdf.Value, CancellationToken);
+
+            await _dialogService.DisplayAlertAsync("报告单已生成", file, "确定");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "生成高龄认证报告单失败");
+            await _dialogService.DisplayAlertAsync("生成失败", $"生成报告单异常：{ex.Message}", "确定");
+        }
+    }
+
     [RelayCommand]
     private async Task OpenInfoChangeAsync(ElderlyCertTask? task)
     {

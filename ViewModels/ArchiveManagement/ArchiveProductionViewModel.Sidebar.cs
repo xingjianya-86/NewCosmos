@@ -21,6 +21,7 @@ using NewCosmos.ViewModels.Base;
 using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ApplicationEntity = NewCosmos.Models.Entities.Application;
 
 namespace NewCosmos.ViewModels.ArchiveManagement;
@@ -1067,6 +1068,67 @@ public partial class ArchiveProductionViewModel
             _logger.Warn($"户籍地址区域名拼接失败（ApplicationId={app.Id}）: {ex.Message}");
             return "";
         }
+    }
+
+    /// <summary>
+    /// 户籍区域三段（县/镇/村）：公示“所在社区”、土地证明“所在区/镇/村”必须取户籍侧。
+    /// 优先用 Hukou*Id 经 IRegionService 取名；缺失时从 HukouAddress 文本兜底；绝不回退现住 Community。
+    /// </summary>
+    private async Task<(string District, string Town, string Village)> ResolveHukouRegionPartsAsync(
+        ApplicationEntity app)
+    {
+        var district = string.Empty;
+        var town = string.Empty;
+        var village = string.Empty;
+
+        try
+        {
+            var regionService = _serviceProvider.GetRequiredService<IRegionService>();
+
+            if (app.HukouCountyId is > 0)
+            {
+                var r = await regionService.GetCountyByIdAsync(app.HukouCountyId.Value);
+                if (r.HasValue) district = r.Value.CountyName;
+                else if (r.IsFailure) _logger.Warn($"户籍区域-县名查询失败（ApplicationId={app.Id}, CountyId={app.HukouCountyId}, {r.Message}）");
+            }
+            if (app.HukouTownId is > 0)
+            {
+                var r = await regionService.GetTownByIdAsync(app.HukouTownId.Value);
+                if (r.HasValue) town = r.Value.TownName;
+                else if (r.IsFailure) _logger.Warn($"户籍区域-镇名查询失败（ApplicationId={app.Id}, TownId={app.HukouTownId}, {r.Message}）");
+            }
+            if (app.HukouVillageId is > 0)
+            {
+                var r = await regionService.GetVillageByIdAsync(app.HukouVillageId.Value);
+                if (r.HasValue) village = r.Value.VillageName;
+                else if (r.IsFailure) _logger.Warn($"户籍区域-村名查询失败（ApplicationId={app.Id}, VillageId={app.HukouVillageId}, {r.Message}）");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"户籍区域名解析异常（ApplicationId={app.Id}）: {ex.Message}");
+        }
+
+        // ID 缺失/查询失败时，用 HukouAddress 文本补齐缺的那一段；三段都拿不到才返回空。
+        var address = app.HukouAddress?.Trim() ?? string.Empty;
+        if (address.Length > 0)
+        {
+            if (string.IsNullOrWhiteSpace(district))
+                district = MatchOrEmpty(address, @"([\u4e00-\u9fa5]{2,10}(?:县|区|旗))");
+            if (string.IsNullOrWhiteSpace(town))
+                town = MatchOrEmpty(address, @"([\u4e00-\u9fa5]{2,10}(?:镇|乡|街道))");
+            if (string.IsNullOrWhiteSpace(village))
+                village = MatchOrEmpty(address,
+                    @"([\u4e00-\u9fa5]{2,15}(?:村民委员会|村委会|社区居委会|社区))");
+        }
+
+        return (district, town, village);
+    }
+
+    private static string MatchOrEmpty(string input, string pattern)
+    {
+        var match = Regex.Match(input, pattern);
+        return match.Success ? match.Groups[1].Value : string.Empty;
     }
 
     /// <summary>

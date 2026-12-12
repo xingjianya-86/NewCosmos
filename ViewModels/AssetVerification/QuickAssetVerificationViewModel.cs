@@ -541,9 +541,8 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
             return;
         }
 
-        await NavigateToPageAsync<Pages.Mobile.MobileArchivePhotoPage, ArchivePhotoParameter>(
-            new ArchivePhotoParameter(target.ApplicantIdCard.Trim(), null, target.ApplicantName,
-                AssignContext: this));
+        await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, ArchivePhotoQueryParameter>(
+            new ArchivePhotoQueryParameter(target.ApplicantIdCard.Trim(), AssignContext: this));
     }
 
     [RelayCommand]

@@ -172,8 +172,22 @@ public partial class ArchiveOutputViewModel : ViewModelBase
     [ObservableProperty]
     private int _copies = 1;
 
+    /// <summary>整单默认双面（旧任务/单模板回退；多模板页以模板行内开关为准）。</summary>
     [ObservableProperty]
     private bool _isDuplex = true;
+
+    /// <summary>批量双面开关：切换时同步到所有可打印模板，模板行仍可单独调整。</summary>
+    [ObservableProperty]
+    private bool _allTemplatesDuplex = true;
+
+    partial void OnAllTemplatesDuplexChanged(bool value)
+    {
+        foreach (var template in Templates)
+        {
+            if (template.IsApplicable && !template.IsVerificationReport)
+                template.IsDuplex = value;
+        }
+    }
 
     /// <summary>打印照片（默认关：档案打印默认无照片输出）。</summary>
     [ObservableProperty]
@@ -919,7 +933,7 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                 ApplicantIdCard = applicantIdCard,
                 PrinterName = printToPrinter ? SelectedPrinter : null,
                 Copies = actualCopies,
-                IsDuplex = IsDuplex,
+                IsDuplex = template.IsDuplex,
                 Fields = fields,
                 TableRows = tableRows
             };
@@ -941,7 +955,7 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                     applicantIdCard,
                     printToPrinter ? SelectedPrinter : null!,
                     actualCopies,
-                    IsDuplex,
+                    template.IsDuplex,
                     printToPrinter: printToPrinter,
                     includePhotos: IncludePhotos,
                     ct2),
@@ -973,7 +987,7 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                 ("BatchNo", _batchNo),
                 ("RecordId", result.Id));
             StatusText = $"{action}完成";
-            AddOutputFiles(template.TemplateId, template.Name, template.DocType ?? string.Empty, result.FilePath, result.PdfPath);
+            AddOutputFiles(template.TemplateId, template.Name, template.DocType ?? string.Empty, result.FilePath, result.PdfPath, template.IsDuplex);
             return true;
         }
         catch (Exception ex)
@@ -991,7 +1005,7 @@ public partial class ArchiveOutputViewModel : ViewModelBase
     }
 
     /// <summary>把生成产物（源文件/PDF）加入输出列表（打印与保存共用）。docType=文档类型（打印/保存分派用）</summary>
-    private void AddOutputFiles(long templateId, string templateName, string docType, string? sourceFilePath, string? pdfPath)
+    private void AddOutputFiles(long templateId, string templateName, string docType, string? sourceFilePath, string? pdfPath, bool isDuplex = true)
     {
         // 将源文件（Excel/Word）加入输出列表
         if (!string.IsNullOrEmpty(sourceFilePath) && _fileService.FileExists(sourceFilePath))
@@ -1012,7 +1026,8 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                 IsCompleted = true,
                 FilePath = sourceFilePath,
                 TemplateName = templateName,
-                DocType = docType
+                DocType = docType,
+                IsDuplex = isDuplex
             });
         }
 
@@ -1028,7 +1043,8 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                 IsCompleted = true,
                 FilePath = pdfPath,
                 TemplateName = templateName,
-                DocType = docType
+                DocType = docType,
+                IsDuplex = isDuplex
             });
         }
     }
@@ -1059,6 +1075,10 @@ public partial class TemplateSelectItem : ObservableObject
 
     [ObservableProperty]
     private int _baseCopies = 1;
+
+    /// <summary>本模板是否双面打印（逐模板独立；默认开，与整单默认一致）。</summary>
+    [ObservableProperty]
+    private bool _isDuplex = true;
 
     [ObservableProperty]
     private bool _isDirectoryTemplate;
@@ -1107,6 +1127,10 @@ public partial class OutputFileItem : ObservableObject
 
     [ObservableProperty]
     private int _baseCopies = 1;
+
+    /// <summary>本文件对应模板的双面设置（重打印输出文件时沿用生成时的模板级选择）。</summary>
+    [ObservableProperty]
+    private bool _isDuplex = true;
 
     [ObservableProperty]
     private string _templateName = string.Empty;

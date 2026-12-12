@@ -456,15 +456,9 @@ public partial class ElderlyApplicationFormViewModel : IOcrAssignContext
             return false;
         }
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
             CommitHukou(resolution);
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
 
         Logger.Info($"OCR 户籍地址解析完成: {resolution.City}/{resolution.County}/{resolution.Town}/{resolution.Village} 详细：{HukouDetailAddress}");
@@ -483,15 +477,9 @@ public partial class ElderlyApplicationFormViewModel : IOcrAssignContext
             return false;
         }
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
             CommitFamily(resolution);
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
 
         Logger.Info($"OCR 家庭住址解析完成: {resolution.City}/{resolution.County}/{resolution.Town}/{resolution.Village} 详细：{DetailAddress}");
@@ -506,7 +494,7 @@ public partial class ElderlyApplicationFormViewModel : IOcrAssignContext
     }
 
     /// <summary>
-    /// 一次性写入户籍级联：先装选项、再设选中值（调用方已置 _suppressRegionCascade）。
+    /// 一次性写入户籍级联：先装选项、再设选中值（调用方已进入 <c>BeginRegionCascadeSuppress()</c> 作用域）。
     /// 全程不查库、不 await，不存在"选项已清空但新数据没回来"的中间态。
     /// </summary>
     private void CommitHukou(RegionResolution resolution)

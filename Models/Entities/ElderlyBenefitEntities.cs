@@ -108,6 +108,9 @@ public class ElderlyApplication
     /// <summary>命中导入库表名</summary>
     public string IdentitySource { get; set; } = string.Empty;
 
+    /// <summary>身份生效月（YYYY-MM，命中身份自该月起适用高补贴档；空=补发全区间按命中身份）</summary>
+    public string IdentityEffectiveMonth { get; set; } = string.Empty;
+
     /// <summary>享受类别是否人工修正</summary>
     public bool IsCategoryManual { get; set; }
 
@@ -305,6 +308,12 @@ public class ElderlyEvaluateResult
 
     /// <summary>命中导入库表名</summary>
     public string IdentitySource { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 身份生效月（YYYY-MM）：命中身份自该月起适用高补贴档，之前的补发月份按普通档分段；
+    /// 空 = 退化旧行为（补发全区间按命中身份）
+    /// </summary>
+    public string IdentityEffectiveMonth { get; set; } = string.Empty;
 
     /// <summary>补发计算明细</summary>
     public ElderlyPaybackResult Payback { get; set; } = new();
@@ -587,6 +596,9 @@ public class ElderlyReviewEvaluation
 
     /// <summary>命中的身份来源表</summary>
     public string IdentitySource { get; set; } = string.Empty;
+
+    /// <summary>身份生效月（yyyy-MM，命中身份自该月起适用高补贴档；空=未知，补发按旧行为）</summary>
+    public string IdentityEffectiveMonth { get; set; } = string.Empty;
 
     public string OldCategory { get; set; } = string.Empty;
     public decimal OldMonthlyAmount { get; set; }

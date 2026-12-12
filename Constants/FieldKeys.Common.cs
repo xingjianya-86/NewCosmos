@@ -84,6 +84,13 @@ public static partial class FieldKeys
     // 入户调查
     public const string SURVEY_DATE = "SURVEY_DATE";
     public const string HUKOU_ADDRESS = "HUKOU_ADDRESS";
+
+    /// <summary>户籍县（公示/土地证明等“所在区”必须取户籍侧，禁止用现住 community）。</summary>
+    public const string HUKOU_DISTRICT = "HUKOU_DISTRICT";
+    /// <summary>户籍镇（同上）。</summary>
+    public const string HUKOU_TOWN = "HUKOU_TOWN";
+    /// <summary>户籍村/社区（公示“所在社区”、土地证明“所在村”用）。</summary>
+    public const string HUKOU_COMMUNITY = "HUKOU_COMMUNITY";
     // 批5 net-new（2026-10-16）：近亲属域/变更域/临救域目标键合并落点（此前代码零常量/零供给，
     // 含 config 既存孤儿读者 REPORT_UNIT、APPLICANT_AGE；需先建常量再双写）
     public const string RESIDENCE_ADDRESS = "RESIDENCE_ADDRESS";                    // 居住地
