@@ -214,6 +214,16 @@
                         </Grid>
                         <Button Text="{Binding Output.PrintSelectedActionText}" Style="{StaticResource ButtonPrimary}" BackgroundColor="{StaticResource WarningDark}" Command="{Binding Output.PrintAllCommand}" />
                         <Button Text="{Binding Output.OpenOutputFolderActionText}" Style="{StaticResource ButtonOutline}" Command="{Binding Output.OpenOutputFolderCommand}" HeightRequest="34" />
+                        <Button Text="完成工单" Style="{StaticResource ButtonSecondary}"
+                                Command="{Binding Output.CompleteWorkOrderCommand}"
+                                IsVisible="{Binding Output.IsWorkOrderCompleteVisible}">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding Output.IsWorkOrderCompleted}" Value="True">
+                                    <Setter Property="Text" Value="✓ 工单已完成" />
+                                    <Setter Property="IsEnabled" Value="False" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
                     </VerticalStackLayout>
                 </Border>
 
