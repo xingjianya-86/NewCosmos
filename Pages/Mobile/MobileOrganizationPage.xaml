@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="NewCosmos.Pages.Mobile.MobileOrganizationPage"
+             x:Name="Root"
+             x:DataType="OrganizationTreeViewModel"
+             Title="经办机构管理"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource Background}">
+
+    <ContentPage.Resources>
+        <converters:NullToBoolConverter x:Key="NullToBoolConverter" />
+        <converters:NullToInverseBoolConverter x:Key="NullToInverseBoolConverter" />
+        <converters:BoolToTextConverter x:Key="BoolToTextConverter" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*">
+        <components:PageHeaderView Grid.Row="0"
+                                   Glyph="{OnPlatform WinUI='&#xE73E;', Android='&#x1F3E2;'}"
+                                   Title="经办机构管理"
+                                   Subtitle="组织架构 · 机构树 · 区划归属"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回工作台">
+            <components:PageHeaderView.HeaderActions>
+                <Button Text="刷新" FontSize="14" HeightRequest="34" Padding="14,0"
+                        BackgroundColor="Transparent" BorderColor="{StaticResource LineStrong}" BorderWidth="1"
+                        TextColor="{StaticResource Ink}" Command="{Binding LoadTreeCommand}" />
+            </components:PageHeaderView.HeaderActions>
+        </components:PageHeaderView>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12,10,12,24" Spacing="12">
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Border Style="{StaticResource StatCard}" Background="{StaticResource StatCardBlueGradient}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="组织总数" FontSize="12" TextColor="White" Opacity="0.9" />
+                            <Label Text="{Binding TotalOrganizations}" FontSize="24" FontAttributes="Bold" TextColor="White" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource StatCard}" Background="{StaticResource StatCardGreenGradient}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="关联用户" FontSize="12" TextColor="White" Opacity="0.9" />
+                            <Label Text="{Binding TotalUsers}" FontSize="24" FontAttributes="Bold" TextColor="White" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource StatCard}" Background="{StaticResource StatCardPurpleGradient}">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="特困机构" FontSize="12" TextColor="White" Opacity="0.9" />
+                            <Label Text="{Binding SpecialCareInstitutionCount}" FontSize="24" FontAttributes="Bold" TextColor="White" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource CardBorder}" Padding="10" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <SearchBar Placeholder="搜索组织名称..." Text="{Binding SearchText}" HeightRequest="38"
+                                       BackgroundColor="{StaticResource Gray100}" />
+                            <Button Grid.Column="1" Text="新建组织" FontSize="14" HeightRequest="38" Padding="12,0"
+                                    Style="{StaticResource ButtonPrimary}" Command="{Binding CreateOrganizationCommand}"
+                                    IsEnabled="{Binding CanCreateOrganization}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="组织列表" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding TotalOrganizations, StringFormat='共 {0} 个'}" FontSize="12"
+                                   TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" />
+                        </Grid>
+                        <CollectionView ItemsSource="{Binding FilteredOrganizationTree}" MaximumHeightRequest="360" SelectionMode="None">
+                            <CollectionView.EmptyView>
+                                <Label Text="暂无组织数据" Style="{StaticResource EmptyStateLabel}" Margin="0,20" />
+                            </CollectionView.EmptyView>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="domain:OrganizationTreeNode">
+                                    <Border Padding="8,7" Margin="0,1" BackgroundColor="{StaticResource Gray50}"
+                                            StrokeThickness="0" StrokeShape="RoundRectangle 8">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding BindingContext.SelectOrganizationCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <HorizontalStackLayout Spacing="6">
+                                            <BoxView WidthRequest="{Binding IndentWidth}" BackgroundColor="Transparent" />
+                                            <Label Text="🏢" FontSize="15" VerticalOptions="Center" />
+                                            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                                <Label Text="{Binding Name}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                                <Label Text="{Binding Abbreviation}" FontSize="11" TextColor="{StaticResource TextTertiary}" />
+                                            </VerticalStackLayout>
+                                        </HorizontalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White"
+                        IsVisible="{Binding SelectedOrganizationDetails, Converter={StaticResource NullToInverseBoolConverter}}">
+                    <Label Text="请从上方选择一个组织查看详情" Style="{StaticResource EmptyStateLabel}" Margin="0,16" />
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White"
+                        IsVisible="{Binding SelectedOrganizationDetails, Converter={StaticResource NullToBoolConverter}}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding SelectedOrganizationDetails.Name}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                        <Label Text="{Binding SelectedOrganizationDetails.Abbreviation}" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                        <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}" />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                            <Label Text="负责人" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            <Label Grid.Column="1" Text="{Binding SelectedOrganizationDetails.Principal}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+                            <Label Grid.Row="1" Text="联系电话" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            <Label Grid.Row="1" Grid.Column="1" Text="{Binding SelectedOrganizationDetails.Phone}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+                            <Label Grid.Row="2" Text="上级组织" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            <Label Grid.Row="2" Grid.Column="1" Text="{Binding SelectedOrganizationDetails.ParentName}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+                            <Label Grid.Row="3" Text="机构类别" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            <Label Grid.Row="3" Grid.Column="1" Text="{Binding SelectedOrganizationDetails.InstitutionCategory}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+                            <Label Grid.Row="4" Text="机构类型" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            <Label Grid.Row="4" Grid.Column="1" Text="{Binding SelectedOrganizationDetails.InstitutionType}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+                            <Label Grid.Row="5" Text="地址" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            <Label Grid.Row="5" Grid.Column="1" Text="{Binding SelectedOrganizationDetails.Address}" FontSize="14" TextColor="{StaticResource TextPrimary}" LineBreakMode="WordWrap" />
+                        </Grid>
+                        <Label FontSize="13" TextColor="{StaticResource TextSecondary}">
+                            <Label.Text>
+                                <MultiBinding StringFormat="{}{0} {1} {2} {3}">
+                                    <Binding Path="SelectedOrganizationDetails.CityName" />
+                                    <Binding Path="SelectedOrganizationDetails.CountyName" />
+                                    <Binding Path="SelectedOrganizationDetails.TownName" />
+                                    <Binding Path="SelectedOrganizationDetails.VillageName" />
+                                </MultiBinding>
+                            </Label.Text>
+                        </Label>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="编辑组织" Style="{StaticResource ButtonPrimary}" Command="{Binding EditOrganizationCommand}" IsEnabled="{Binding CanEditOrganization}" />
+                            <Button Grid.Column="1" Text="删除组织" Style="{StaticResource WarningButton}" Command="{Binding DeleteOrganizationCommand}" IsEnabled="{Binding CanDeleteOrganization}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- 编辑器 -->
+        <Grid Grid.Row="0" Grid.RowSpan="2" BackgroundColor="#80000000" IsVisible="{Binding IsOrganizationEditorVisible}">
+            <Border BackgroundColor="White" StrokeShape="RoundRectangle 14" Padding="16" Margin="12" VerticalOptions="Center" HorizontalOptions="Fill">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12" MaximumHeightRequest="680">
+                    <Label Grid.Row="0" Text="{Binding OrganizationEditorViewModel.EditorTitle}" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout Spacing="10">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="组织名称" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                <Entry Text="{Binding OrganizationEditorViewModel.Name}" Placeholder="请输入组织名称" BackgroundColor="{StaticResource Gray50}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="组织简称" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                <Entry Text="{Binding OrganizationEditorViewModel.Abbreviation}" Placeholder="请输入组织简称" BackgroundColor="{StaticResource Gray50}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="上级组织" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                <Picker ItemsSource="{Binding OrganizationEditorViewModel.ParentOrganizationOptions}"
+                                        SelectedItem="{Binding OrganizationEditorViewModel.SelectedParentOrganization}"
+                                        ItemDisplayBinding="{Binding Name, x:DataType=domain:Organization}" BackgroundColor="{StaticResource Gray50}" />
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="负责人" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                    <Entry Text="{Binding OrganizationEditorViewModel.Principal}" BackgroundColor="{StaticResource Gray50}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                    <Label Text="联系电话" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                    <Entry Text="{Binding OrganizationEditorViewModel.Phone}" BackgroundColor="{StaticResource Gray50}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="地址" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                <Entry Text="{Binding OrganizationEditorViewModel.Address}" BackgroundColor="{StaticResource Gray50}" />
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="邮政编码" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                    <Entry Text="{Binding OrganizationEditorViewModel.PostalCode}" BackgroundColor="{StaticResource Gray50}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                    <Label Text="机构性质" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                    <Entry Text="{Binding OrganizationEditorViewModel.InstitutionNature}" BackgroundColor="{StaticResource Gray50}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <HorizontalStackLayout Spacing="8">
+                                <Switch IsToggled="{Binding OrganizationEditorViewModel.IsSpecialCareInstitution}" OnColor="{StaticResource Primary}" />
+                                <Label Text="特困供养机构" FontSize="14" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="机构类别" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                    <Picker ItemsSource="{Binding OrganizationEditorViewModel.InstitutionCategoryOptions}"
+                                            SelectedItem="{Binding OrganizationEditorViewModel.InstitutionCategory}" BackgroundColor="{StaticResource Gray50}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                    <Label Text="机构类型" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                    <Picker ItemsSource="{Binding OrganizationEditorViewModel.InstitutionTypeOptions}"
+                                            SelectedItem="{Binding OrganizationEditorViewModel.InstitutionTypeValue}" BackgroundColor="{StaticResource Gray50}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="所在地区" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                <Picker Title="选择省/直辖市" ItemsSource="{Binding OrganizationEditorViewModel.ProvinceOptions}" SelectedItem="{Binding OrganizationEditorViewModel.SelectedProvinceName}" BackgroundColor="{StaticResource Gray50}" />
+                                <Picker Title="选择地级市" ItemsSource="{Binding OrganizationEditorViewModel.CityOptions}" SelectedItem="{Binding OrganizationEditorViewModel.SelectedCityName}" BackgroundColor="{StaticResource Gray50}" />
+                                <Picker Title="选择区县" ItemsSource="{Binding OrganizationEditorViewModel.CountyOptions}" SelectedItem="{Binding OrganizationEditorViewModel.SelectedCountyName}" BackgroundColor="{StaticResource Gray50}" />
+                                <Picker Title="选择乡镇" ItemsSource="{Binding OrganizationEditorViewModel.TownOptions}" SelectedItem="{Binding OrganizationEditorViewModel.SelectedTownName}" BackgroundColor="{StaticResource Gray50}" />
+                                <Picker Title="选择村/社区" ItemsSource="{Binding OrganizationEditorViewModel.VillageOptions}" SelectedItem="{Binding OrganizationEditorViewModel.SelectedVillageName}" BackgroundColor="{StaticResource Gray50}" />
+                                <Label IsVisible="{Binding OrganizationEditorViewModel.RegionLoadFailed}" Text="{Binding OrganizationEditorViewModel.RegionLoadMessage}" FontSize="13" TextColor="#B45309" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="取消" Style="{StaticResource ButtonOutline}" Command="{Binding OrganizationEditorViewModel.CancelCommand}" />
+                        <Button Grid.Column="1" Text="保存" Style="{StaticResource ButtonPrimary}" Command="{Binding OrganizationEditorViewModel.SaveCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="0" Grid.RowSpan="2" VerticalOptions="End" Padding="16,0,16,24" InputTransparent="True">
+            <components:SnackBarView Message="{Binding SnackBarMessage}" Type="{Binding SnackBarType}" IsVisible="{Binding IsSnackBarVisible}" />
+        </Grid>
+    </Grid>
+</ContentPage>

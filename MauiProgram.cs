@@ -570,6 +570,12 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<Pages.Mobile.MobileRecoverySearchPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileRecoveryFormPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileRecoveryManualPage>();
+        // P8：管理工具手机端（数据中心/用户权限/经办机构/文书模板/历史补打）
+        builder.Services.AddTransient<Pages.Mobile.MobileDatabaseManagementPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileUserManagementPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileOrganizationPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileTemplateManagementPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileUnifiedReprintPage>();
 
         // 业务域模块首页（首页布局重构）
         builder.Services.AddTransient<Pages.SocialAssistance.SocialAssistanceHomePage>();

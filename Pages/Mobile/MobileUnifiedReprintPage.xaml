@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="NewCosmos.Pages.Mobile.MobileUnifiedReprintPage"
+             x:Name="Root"
+             x:DataType="UnifiedReprintViewModel"
+             Title="历史补打中心"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource Background}">
+
+    <ContentPage.Resources>
+        <converters:BoolToInverseConverter x:Key="BoolToInverseConverter" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+        <components:PageHeaderView Grid.Row="0"
+                                   Glyph="{OnPlatform WinUI='&#xE749;', Android='&#x1F4DC;'}"
+                                   Title="历史补打中心"
+                                   Subtitle="按人检索跨域文书 · 支持按月批量补打"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回工作台" />
+
+        <Border Grid.Row="1" BackgroundColor="{StaticResource CardBackground}" Padding="12,8" StrokeThickness="0">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="按人补打" HeightRequest="40" CornerRadius="10"
+                        BackgroundColor="{Binding IsBatchMode, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#E8EEF4'}"
+                        TextColor="{Binding IsBatchMode, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#1a73e8'}"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="person" />
+                <Button Grid.Column="1" Text="批量打印" HeightRequest="40" CornerRadius="10"
+                        BackgroundColor="{Binding IsBatchMode, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#E8EEF4|#1a73e8'}"
+                        TextColor="{Binding IsBatchMode, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#FFFFFF'}"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="batch" />
+            </Grid>
+        </Border>
+
+        <!-- 按人补打 -->
+        <ScrollView Grid.Row="2" IsVisible="{Binding IsBatchMode, Converter={StaticResource BoolToInverseConverter}}">
+            <VerticalStackLayout Padding="12,10,12,24" Spacing="12">
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <SearchBar Placeholder="按姓名/身份证筛选（可留空）"
+                                       Text="{Binding SearchKeyword}"
+                                       SearchCommand="{Binding RefreshPersonsCommand}"
+                                       HeightRequest="38" BackgroundColor="{StaticResource Gray100}" />
+                            <Button Grid.Column="1" Text="搜索" Style="{StaticResource ButtonPrimary}"
+                                    HeightRequest="38" Padding="14,0" VerticalOptions="Center"
+                                    Command="{Binding RefreshPersonsCommand}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="年份" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                <Picker ItemsSource="{Binding FilterYearOptions}" SelectedItem="{Binding FilterYear}" HeightRequest="36" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Text="月份" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                <Picker ItemsSource="{Binding MonthOptions}" SelectedIndex="{Binding MonthFilterIndex}" HeightRequest="36" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="2">
+                                <Label Text="分类" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                <Picker ItemsSource="{Binding DomainFilterOptions}" SelectedIndex="{Binding DomainFilterIndex}" HeightRequest="36" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Label Text="{Binding MonthFilterHint}" FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="人员名单" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource ChipInfo}" VerticalOptions="Center">
+                                <Label Text="{Binding PersonResults.Count}" Style="{StaticResource ChipInfoText}" FontAttributes="Bold" />
+                            </Border>
+                        </Grid>
+                        <CollectionView ItemsSource="{Binding PersonResults}" SelectionMode="Single"
+                                        SelectedItem="{Binding SelectedPerson}" MaximumHeightRequest="260">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="ReprintPerson">
+                                    <Border Padding="10,8" Margin="0,2"
+                                            BackgroundColor="{Binding IsSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#E8F0FE|#FAFAFA'}"
+                                            StrokeThickness="0" StrokeShape="RoundRectangle 8">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="1">
+                                                <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                                <Label Text="{Binding IdCard}" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                                <Label Text="{Binding DomainSummary}" FontSize="12" TextColor="{StaticResource Primary}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="{Binding LatestTime, StringFormat='{0:MM-dd}'}" FontSize="12" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                            <CollectionView.EmptyView>
+                                <Label Text="暂无名单" Style="{StaticResource EmptyStateLabel}" FontSize="14" Margin="0,10" />
+                            </CollectionView.EmptyView>
+                        </CollectionView>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White" IsVisible="{Binding HasSelectedPerson}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="名下分类（点击查看文书）" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Branches}" Spacing="4">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="ReprintBranch">
+                                    <Border Padding="10,8"
+                                            BackgroundColor="{Binding IsSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#E8F0FE|#FAFAFA'}"
+                                            StrokeThickness="0" StrokeShape="RoundRectangle 8">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding BindingContext.SelectBranchCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="1">
+                                                <Label Text="{Binding DisplayName}" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                                <Label Text="{Binding LatestTime, StringFormat='最近 {0:yyyy-MM-dd}'}" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="{Binding Count}" FontSize="14" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White" IsVisible="{Binding HasSelectedBranch}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="记录（点击切换）" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding BranchRecords}" Spacing="4">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="ReprintArchiveItem">
+                                    <Border Padding="10,8"
+                                            BackgroundColor="{Binding IsSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#E8F0FE|#FAFAFA'}"
+                                            StrokeThickness="0" StrokeShape="RoundRectangle 8">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding BindingContext.SelectRecordCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <VerticalStackLayout Spacing="1">
+                                            <Label Text="{Binding BusinessTime, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                            <Label Text="{Binding ArchiveVersionText}" FontSize="12" TextColor="{StaticResource WarningDark}" IsVisible="{Binding HasArchiveVersion}" />
+                                            <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource TextSecondary}" LineBreakMode="TailTruncation" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 选中记录 + 模板 + 打印设置 -->
+                <Border Style="{StaticResource CardBorder}" Padding="12" IsVisible="{Binding HasSelectedRecord}" BackgroundColor="White">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="👤" FontSize="22" TextColor="{StaticResource Primary}" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="1">
+                            <Label Text="{Binding SelectedRecordName}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                            <Label Text="{Binding SelectedRecordIdCard}" FontSize="13" TextColor="{StaticResource TextSecondary}" />
+                            <Label Text="{Binding SelectedRecordExtra}" FontSize="13" TextColor="{StaticResource Primary}" />
+                            <Label Text="{Binding SelectedRecordNo, StringFormat='文号 {0}'}" FontSize="12" TextColor="{StaticResource TextTertiary}"
+                                   IsVisible="{Binding SelectedRecordNo, Converter={StaticResource StringNotEmptyConverter}}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" IsVisible="{Binding ShowDocsPanel}" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="输出分类" Style="{StaticResource SectionTitleLabel}" Margin="0" IsVisible="{Binding SupportsDocMode}" />
+                        <Picker ItemsSource="{Binding OutputCategoryOptions}" SelectedIndex="{Binding OutputCategoryIndex}" IsVisible="{Binding SupportsDocMode}" HeightRequest="40" />
+                        <Label Text="选择打印模板" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                        <Picker ItemsSource="{Binding Output.Templates}" SelectedItem="{Binding Output.SelectedPreviewTemplate}"
+                                ItemDisplayBinding="{Binding Name, x:DataType=TemplateSelectItem}" HeightRequest="40" />
+                        <Label Text="{Binding Output.StatusText}" FontSize="13" TextColor="{StaticResource TextSecondary}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" IsVisible="{Binding IsAssetMode}" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="选择核查模板（直打）" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                        <Picker ItemsSource="{Binding AssetTemplates}" SelectedItem="{Binding SelectedAssetTemplate}"
+                                ItemDisplayBinding="{Binding Name, x:DataType=TemplateSelectItem}" HeightRequest="40" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Button Text="{Binding PreviewActionText}" Style="{StaticResource ButtonPrimary}" Command="{Binding PreviewAssetCommand}" />
+                            <Button Grid.Column="1" Text="{Binding PrintActionText}" Style="{StaticResource ButtonPrimary}" Command="{Binding PrintAssetCommand}" />
+                            <Button Grid.Column="2" Text="{Binding SaveActionText}" Style="{StaticResource ButtonSuccess}" Command="{Binding SaveAssetCommand}" />
+                        </Grid>
+                        <HorizontalStackLayout Spacing="8">
+                            <Label Text="生成PDF" FontSize="14" VerticalOptions="Center" />
+                            <Switch IsToggled="{Binding IsGeneratePdf}" OnColor="{StaticResource Primary}" />
+                            <Button Text="{Binding OpenOutputFolderActionText}" Style="{StaticResource ButtonOutline}" Command="{Binding OpenOutputFolderCommand}" HeightRequest="34" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" IsVisible="{Binding ShowDocsPanel}" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="打印设置" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                            <Label Grid.Row="0" Text="打印机" FontSize="14" VerticalOptions="Center" />
+                            <Picker Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Output.PrinterNames}" SelectedItem="{Binding Output.SelectedPrinter}" />
+                            <Label Grid.Row="1" Text="倍数(份)" FontSize="14" VerticalOptions="Center" />
+                            <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Spacing="8">
+                                <Button Text="−" Command="{Binding Output.DecreaseCopiesCommand}" WidthRequest="36" HeightRequest="36" Padding="0" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource TextPrimary}" CornerRadius="6" />
+                                <Entry Text="{Binding Output.Copies}" Keyboard="Numeric" WidthRequest="60" HeightRequest="36" HorizontalTextAlignment="Center" />
+                                <Button Text="+" Command="{Binding Output.IncreaseCopiesCommand}" WidthRequest="36" HeightRequest="36" Padding="0" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource TextPrimary}" CornerRadius="6" />
+                            </HorizontalStackLayout>
+                            <Label Grid.Row="2" Text="双面打印" FontSize="14" VerticalOptions="Center" />
+                            <Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding Output.IsDuplex}" OnColor="{StaticResource Primary}" HorizontalOptions="Start" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Button Text="{Binding Output.PreviewActionText}" Style="{StaticResource ButtonPrimary}" Command="{Binding Output.PreviewCommand}" />
+                            <Button Grid.Column="1" Text="{Binding Output.PrintActionText}" Style="{StaticResource ButtonPrimary}" Command="{Binding Output.PrintCommand}" />
+                            <Button Grid.Column="2" Text="{Binding Output.SaveActionText}" Style="{StaticResource ButtonSuccess}" Command="{Binding Output.SaveCommand}" />
+                        </Grid>
+                        <Button Text="{Binding Output.PrintSelectedActionText}" Style="{StaticResource ButtonPrimary}" BackgroundColor="{StaticResource WarningDark}" Command="{Binding Output.PrintAllCommand}" />
+                        <Button Text="{Binding Output.OpenOutputFolderActionText}" Style="{StaticResource ButtonOutline}" Command="{Binding Output.OpenOutputFolderCommand}" HeightRequest="34" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" IsVisible="{Binding IsDynamicMode}" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="打印留痕（选中后可原样补打）" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                        <CollectionView ItemsSource="{Binding DynamicHistory}" SelectionMode="Single" SelectedItem="{Binding SelectedDynamicHistory}" MaximumHeightRequest="180">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="DynamicPrintHistoryItem">
+                                    <Border Padding="8,6" Margin="0,2" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 6">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="1">
+                                                <Label Text="{Binding DisplayTime}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                                <Label Text="{Binding OperatorName}" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="可原样补打" FontSize="12" TextColor="{StaticResource SecondaryDark}" IsVisible="{Binding HasPdfData}" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="原样补打" Style="{StaticResource ButtonPrimary}" Command="{Binding ReprintOriginalCommand}" />
+                            <Button Grid.Column="1" Text="重新生成" Style="{StaticResource ButtonPrimary}" BackgroundColor="{StaticResource WarningDark}" Command="{Binding RegenerateCommand}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                            <Label Text="打印机" FontSize="13" VerticalOptions="Center" />
+                            <Picker Grid.Column="1" ItemsSource="{Binding DynamicPrinterNames}" SelectedItem="{Binding SelectedDynamicPrinter}" HeightRequest="36" />
+                            <Label Grid.Column="2" Text="份数" FontSize="13" VerticalOptions="Center" />
+                            <Entry Grid.Column="3" Text="{Binding DynamicCopies}" Keyboard="Numeric" WidthRequest="56" HeightRequest="36" HorizontalTextAlignment="Center" />
+                        </Grid>
+                        <Button Text="打印当前档案" Style="{StaticResource ButtonPrimary}" BackgroundColor="{StaticResource WarningDark}" Command="{Binding PrintDynamicCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" IsVisible="{Binding ShowPrintHistory}" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="历史打印留痕" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                        <CollectionView ItemsSource="{Binding PrintRecords}" MaximumHeightRequest="180" SelectionMode="None">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="PrintRecordDisplayItem">
+                                    <Border Padding="8,6" Margin="0,2" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 6">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="1">
+                                                <Label Text="{Binding TemplateName}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" LineBreakMode="TailTruncation" />
+                                                <Label Text="{Binding PrinterName, StringFormat='打印机: {0}'}" FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                                <Label Text="{Binding DisplayTime}" FontSize="12" TextColor="{StaticResource TextSecondary}" HorizontalOptions="End" />
+                                                <Label Text="{Binding OperatorName}" FontSize="12" TextColor="{StaticResource TextSecondary}" HorizontalOptions="End" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="8" BackgroundColor="{StaticResource SurfaceVariant}">
+                    <Grid HeightRequest="300">
+                        <controls:PdfPreviewView PdfFilePath="{Binding Output.PdfFilePath}" IsVisible="{Binding Output.HasPdf}" />
+                        <Label Text="选择人员与分类后点击预览" Style="{StaticResource EmptyStateLabel}"
+                               IsVisible="{Binding Output.HasPdf, Converter={StaticResource BoolToInverseConverter}}"
+                               VerticalOptions="Center" HorizontalOptions="Center" />
+                    </Grid>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- 批量打印 -->
+        <ScrollView Grid.Row="2" IsVisible="{Binding IsBatchMode}">
+            <VerticalStackLayout Padding="12,10,12,24" Spacing="12">
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="批量条件" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="刷新名单" Style="{StaticResource ButtonPrimary}" HeightRequest="36" Padding="14,0" Command="{Binding BatchSearchCommand}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                            <Label Text="业务域" FontSize="13" VerticalOptions="Center" />
+                            <Picker Grid.Column="1" ItemsSource="{Binding BatchDomainOptions}" SelectedIndex="{Binding BatchDomainIndex}" HeightRequest="36" />
+                            <Label Grid.Row="1" Text="批量方式" FontSize="13" VerticalOptions="Center" IsVisible="{Binding IsBatchDynamicMode, Converter={StaticResource BoolToInverseConverter}}" />
+                            <Picker Grid.Row="1" Grid.Column="1" ItemsSource="{Binding BatchModeOptions}" SelectedIndex="{Binding BatchModeIndex}" HeightRequest="36" IsVisible="{Binding IsBatchDynamicMode, Converter={StaticResource BoolToInverseConverter}}" />
+                            <Label Grid.Row="2" Text="年份" FontSize="13" VerticalOptions="Center" />
+                            <Picker Grid.Row="2" Grid.Column="1" ItemsSource="{Binding BatchYearOptions}" SelectedItem="{Binding BatchYear}" HeightRequest="36" />
+                            <Label Grid.Row="3" Text="月份" FontSize="13" VerticalOptions="Center" />
+                            <Picker Grid.Row="3" Grid.Column="1" ItemsSource="{Binding BatchMonthOptions}" SelectedIndex="{Binding BatchMonthIndex}" HeightRequest="36" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasBatchKeywordInput}">
+                            <Label Text="关键词" FontSize="13" VerticalOptions="Center" />
+                            <Entry Grid.Column="1" Placeholder="可留空 = 按年月加载全部" Text="{Binding BatchKeyword}" HeightRequest="38" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowBatchTemplatePicker}">
+                            <Label Text="模板" FontSize="13" VerticalOptions="Center" />
+                            <Picker Grid.Column="1" ItemsSource="{Binding BatchTemplates}" SelectedItem="{Binding SelectedBatchTemplate}"
+                                    ItemDisplayBinding="{Binding Name, x:DataType=TemplateSelectItem}" HeightRequest="38" />
+                        </Grid>
+                        <Label Text="{Binding BatchResultSummary}" FontSize="13" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="筛选结果" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center" />
+                            <Border Grid.Column="1" Style="{StaticResource ChipInfo}" VerticalOptions="Center">
+                                <Label Text="{Binding BatchRecords.Count}" Style="{StaticResource ChipInfoText}" FontAttributes="Bold" />
+                            </Border>
+                        </Grid>
+                        <CollectionView ItemsSource="{Binding BatchRecords}" MaximumHeightRequest="280" SelectionMode="None">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="ReprintArchiveItem">
+                                    <Border Padding="10,8" Margin="0,2" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 8">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" />
+                                            <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                                <Label Text="{Binding IdCard}" FontSize="12" TextColor="{StaticResource TextSecondary}" />
+                                                <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="2" Text="{Binding BusinessTime, StringFormat='{0:MM-dd}'}" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                            <CollectionView.EmptyView>
+                                <Label Text="暂无筛选结果（先筛选记录再执行批量）" Style="{StaticResource EmptyStateLabel}" FontSize="14" Margin="0,12" />
+                            </CollectionView.EmptyView>
+                        </CollectionView>
+
+                        <CollectionView ItemsSource="{Binding BatchTemplates}" SelectionMode="None" MaximumHeightRequest="160" IsVisible="{Binding IsArchiveSetMode}">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="TemplateSelectItem">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" Padding="4,2" ColumnSpacing="8">
+                                        <Label Text="{Binding Name}" FontSize="14" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                        <Label Grid.Column="1" Text="{Binding BaseCopies, StringFormat='{}{0}份'}" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center" />
+                                        <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                                            <Label Text="双面" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center" />
+                                            <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource Primary}" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8" IsVisible="{Binding IsArchiveSetMode, Converter={StaticResource BoolToInverseConverter}}">
+                            <Label Text="打印机" FontSize="13" VerticalOptions="Center" />
+                            <Picker Grid.Column="1" ItemsSource="{Binding Output.PrinterNames}" SelectedItem="{Binding Output.SelectedPrinter}" HeightRequest="36" />
+                            <Label Grid.Column="2" Text="全部双面" FontSize="13" VerticalOptions="Center" />
+                            <Switch Grid.Column="3" IsToggled="{Binding AllBatchTemplatesDuplex}" OnColor="{StaticResource Primary}" HorizontalOptions="Start" />
+                        </Grid>
+
+                        <Button Text="开始批量打印" Style="{StaticResource ButtonPrimary}" BackgroundColor="{StaticResource WarningDark}"
+                                Command="{Binding BatchRunCommand}" IsEnabled="{Binding BatchIsGenerating, Converter={StaticResource BoolToInverseConverter}}" />
+                        <VerticalStackLayout Spacing="4" IsVisible="{Binding BatchIsGenerating}">
+                            <Label Text="{Binding BatchProgressText}" FontSize="13" TextColor="{StaticResource TextSecondary}" />
+                            <ProgressBar Progress="{Binding BatchProgress}" ProgressColor="{StaticResource Primary}" HeightRequest="6" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

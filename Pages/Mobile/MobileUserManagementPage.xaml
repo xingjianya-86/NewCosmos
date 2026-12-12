@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:uent="clr-namespace:NewCosmos.Models.Entities.UserManagement"
+             x:Class="NewCosmos.Pages.Mobile.MobileUserManagementPage"
+             x:Name="Root"
+             x:DataType="UserManagementViewModel"
+             Title="用户与权限管理"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource Background}">
+
+    <ContentPage.Resources>
+        <converters:BoolToTextConverter x:Key="BoolToTextConverter" />
+        <converters:BoolToInverseConverter x:Key="BoolToInverseConverter" />
+        <converters:NullToBoolConverter x:Key="NullToBoolConverter" />
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+        <components:PageHeaderView Grid.Row="0"
+                                   Glyph="{OnPlatform WinUI='&#xE77B;', Android='&#x1F465;'}"
+                                   Title="用户与权限管理"
+                                   Subtitle="账户 · 角色 · 权限配置"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回工作台" />
+
+        <Border Grid.Row="1" BackgroundColor="{StaticResource CardBackground}" Padding="10,8" StrokeThickness="0">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button Text="用户" HeightRequest="38" CornerRadius="10"
+                        BackgroundColor="{Binding IsUsersTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#E8EEF4'}"
+                        TextColor="{Binding IsUsersTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#1a73e8'}"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="Users" />
+                <Button Grid.Column="1" Text="角色" HeightRequest="38" CornerRadius="10"
+                        BackgroundColor="{Binding IsRolesTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#E8EEF4'}"
+                        TextColor="{Binding IsRolesTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#1a73e8'}"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="Roles" />
+                <Button Grid.Column="2" Text="权限" HeightRequest="38" CornerRadius="10"
+                        BackgroundColor="{Binding IsPermissionsTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#E8EEF4'}"
+                        TextColor="{Binding IsPermissionsTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#1a73e8'}"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="Permissions" />
+            </Grid>
+        </Border>
+
+        <!-- 用户 -->
+        <ScrollView Grid.Row="2" IsVisible="{Binding IsUsersTabSelected}">
+            <VerticalStackLayout Padding="12,10,12,24" Spacing="10">
+                <Button Text="＋ 新建用户" Style="{StaticResource ButtonPrimary}" HeightRequest="42"
+                        Command="{Binding CreateUserCommand}" IsEnabled="{Binding CanCreateUser}" />
+                <CollectionView ItemsSource="{Binding Users}">
+                    <CollectionView.EmptyView>
+                        <Label Text="暂无用户数据" Style="{StaticResource EmptyStateLabel}" Margin="0,30" />
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="domain:User">
+                            <Border Style="{StaticResource CardBorder}" Padding="12" Margin="0,3">
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Username}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                        <Border Grid.Column="1" Padding="8,2" StrokeThickness="0" BackgroundColor="{Binding IsActive, Converter={StaticResource BoolToColorConverter}}">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
+                                            <Label Text="{Binding IsActive, Converter={StaticResource BoolToTextConverter}, ConverterParameter='激活|停用'}" FontSize="11" TextColor="White" />
+                                        </Border>
+                                    </Grid>
+                                    <Label Text="{Binding FullName}" FontSize="13" TextColor="{StaticResource TextSecondary}" />
+                                    <Label Text="{Binding Phone}" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                                    <Label Text="{Binding OrganizationName}" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6" IsVisible="{Binding CanBeManaged}">
+                                        <Button Text="编辑" FontSize="12" HeightRequest="32" Padding="0"
+                                                Command="{Binding BindingContext.EditUserCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="重置" FontSize="12" HeightRequest="32" Padding="0"
+                                                Command="{Binding BindingContext.ResetPasswordCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="2" Text="启停" FontSize="12" HeightRequest="32" Padding="0"
+                                                Command="{Binding BindingContext.ToggleUserStatusCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="3" Text="删除" FontSize="12" HeightRequest="32" Padding="0"
+                                                Style="{StaticResource WarningButton}"
+                                                Command="{Binding BindingContext.DeleteUserCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- 角色 -->
+        <ScrollView Grid.Row="2" IsVisible="{Binding IsRolesTabSelected}">
+            <VerticalStackLayout Padding="12,10,12,24" Spacing="10">
+                <Button Text="＋ 新建角色" Style="{StaticResource ButtonPrimary}" HeightRequest="42"
+                        Command="{Binding CreateRoleCommand}" IsEnabled="{Binding CanManageRoles}" />
+                <CollectionView ItemsSource="{Binding Roles}">
+                    <CollectionView.EmptyView>
+                        <Label Text="暂无角色数据" Style="{StaticResource EmptyStateLabel}" Margin="0,30" />
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="uent:Role">
+                            <Border Style="{StaticResource CardBorder}" Padding="12" Margin="0,3">
+                                <VerticalStackLayout Spacing="6">
+                                    <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                    <Label Text="{Binding Code}" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                                    <Label Text="{Binding Description}" FontSize="12" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="编辑" FontSize="12" HeightRequest="32" Command="{Binding BindingContext.EditRoleCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" IsEnabled="{Binding Source={x:Reference Root}, Path=BindingContext.CanManageRoles}" />
+                                        <Button Grid.Column="1" Text="删除" FontSize="12" HeightRequest="32" Style="{StaticResource WarningButton}" Command="{Binding BindingContext.DeleteRoleCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" IsEnabled="{Binding Source={x:Reference Root}, Path=BindingContext.CanDeleteRoles}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- 权限 -->
+        <ScrollView Grid.Row="2" IsVisible="{Binding IsPermissionsTabSelected}">
+            <VerticalStackLayout Padding="12,10,12,24" Spacing="10">
+                <Border Style="{StaticResource CardBorder}" Padding="10" BackgroundColor="White">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="选择角色" FontSize="13" TextColor="{StaticResource TextSecondary}" />
+                        <Picker ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRoleForPermission}" ItemDisplayBinding="{Binding Name}" HeightRequest="38" />
+                    </VerticalStackLayout>
+                </Border>
+                <CollectionView ItemsSource="{Binding PermissionGroups}" IsVisible="{Binding SelectedRoleForPermission, Converter={StaticResource NullToBoolConverter}}">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="PermissionGroupViewModel">
+                            <Border Style="{StaticResource CardBorder}" Padding="12" Margin="0,3">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="{Binding GroupName}" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                    <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Start">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="PermissionItemViewModel">
+                                                <HorizontalStackLayout Spacing="2" Margin="0,2,10,2" VerticalOptions="Center">
+                                                    <CheckBox IsChecked="{Binding IsChecked}" Scale="0.85" VerticalOptions="Center" />
+                                                    <Label Text="{Binding Name}" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center" />
+                                                </HorizontalStackLayout>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                        <BindableLayout.ItemsSource>
+                                            <Binding Path="Permissions" />
+                                        </BindableLayout.ItemsSource>
+                                    </FlexLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+                <Button Text="保存权限配置" Style="{StaticResource ButtonPrimary}" Command="{Binding SaveRolePermissionsCommand}"
+                        IsVisible="{Binding SelectedRoleForPermission, Converter={StaticResource NullToBoolConverter}}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- 用户编辑 -->
+        <Grid Grid.Row="0" Grid.RowSpan="3" BackgroundColor="#80000000" IsVisible="{Binding IsUserEditorVisible}">
+            <Border BackgroundColor="White" Margin="12" VerticalOptions="Center" HorizontalOptions="Fill" StrokeShape="RoundRectangle 14" Padding="16">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10" MaximumHeightRequest="700">
+                    <Label Grid.Row="0" Text="{Binding UserEditorViewModel.IsEditMode, Converter={StaticResource BoolToTextConverter}, ConverterParameter='编辑用户|新建用户'}" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="用户名" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding UserEditorViewModel.Username}" IsReadOnly="{Binding UserEditorViewModel.IsEditMode}" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="密码" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" IsVisible="{Binding UserEditorViewModel.IsEditMode, Converter={StaticResource BoolToInverseConverter}}" />
+                            <Entry Text="{Binding UserEditorViewModel.Password}" IsPassword="True" IsVisible="{Binding UserEditorViewModel.IsEditMode, Converter={StaticResource BoolToInverseConverter}}" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="姓名" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding UserEditorViewModel.DisplayName}" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="手机号" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding UserEditorViewModel.Phone}" Keyboard="Telephone" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="身份证号" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding UserEditorViewModel.IdentityCard}" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="职位" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Picker ItemsSource="{Binding UserEditorViewModel.PositionOptions}" SelectedItem="{Binding UserEditorViewModel.SelectedPosition}" HeightRequest="38" />
+                            <Label Text="所属组织" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Picker ItemsSource="{Binding UserEditorViewModel.AvailableOrganizations}" ItemDisplayBinding="{Binding Name}" SelectedItem="{Binding UserEditorViewModel.SelectedOrganization}" HeightRequest="38" />
+                            <HorizontalStackLayout Spacing="8">
+                                <Switch IsToggled="{Binding UserEditorViewModel.IsActive}" OnColor="{StaticResource Primary}" />
+                                <Label Text="账号启用" FontSize="14" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Label Text="分配角色" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <CollectionView ItemsSource="{Binding UserEditorViewModel.UserRoles}" MaximumHeightRequest="120">
+                                <CollectionView.EmptyView>
+                                    <Label Text="暂未分配角色" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                                </CollectionView.EmptyView>
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="UserRoleItem">
+                                        <Border BackgroundColor="#F1F5F9" Padding="8" Margin="0,2" StrokeShape="RoundRectangle 6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding RoleName}" FontSize="13" VerticalOptions="Center" />
+                                                <Button Grid.Column="1" Text="删" FontSize="11" WidthRequest="34" HeightRequest="30" Padding="0"
+                                                        Style="{StaticResource WarningButton}"
+                                                        Command="{Binding BindingContext.UserEditorViewModel.RemoveRoleCommand, Source={x:Reference Root}}" CommandParameter="{Binding .}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Picker ItemsSource="{Binding UserEditorViewModel.AvailableRoles}" ItemDisplayBinding="{Binding Name}" SelectedItem="{Binding UserEditorViewModel.SelectedRoleToAdd}" HeightRequest="38" />
+                                <Button Grid.Column="1" Text="＋" WidthRequest="40" HeightRequest="38" Padding="0" Style="{StaticResource ButtonOutline}" Command="{Binding UserEditorViewModel.AddRoleCommand}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="取消" Style="{StaticResource ButtonOutline}" Command="{Binding UserEditorViewModel.CancelCommand}" />
+                        <Button Grid.Column="1" Text="保存" Style="{StaticResource ButtonPrimary}" Command="{Binding UserEditorViewModel.SaveCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 角色编辑 -->
+        <Grid Grid.Row="0" Grid.RowSpan="3" BackgroundColor="#80000000" IsVisible="{Binding IsRoleEditorVisible}">
+            <Border BackgroundColor="White" Margin="12" VerticalOptions="Center" HorizontalOptions="Fill" StrokeShape="RoundRectangle 14" Padding="16">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                    <Label Grid.Row="0" Text="{Binding RoleEditorViewModel.IsEditMode, Converter={StaticResource BoolToTextConverter}, ConverterParameter='编辑角色|新建角色'}" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                    <ScrollView Grid.Row="1">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="角色名称" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding RoleEditorViewModel.RoleName}" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="角色编码" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding RoleEditorViewModel.RoleCode}" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="角色描述" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Editor Text="{Binding RoleEditorViewModel.RoleDescription}" AutoSize="TextChanges" HeightRequest="80" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="角色级别" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding RoleEditorViewModel.RoleLevel}" Keyboard="Numeric" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="数据范围" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Picker ItemsSource="{Binding RoleEditorViewModel.DataScopeOptions}" SelectedItem="{Binding RoleEditorViewModel.RoleDataScope}" HeightRequest="38" />
+                        </VerticalStackLayout>
+                    </ScrollView>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="取消" Style="{StaticResource ButtonOutline}" Command="{Binding RoleEditorViewModel.CancelCommand}" />
+                        <Button Grid.Column="1" Text="保存" Style="{StaticResource ButtonPrimary}" Command="{Binding RoleEditorViewModel.SaveCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

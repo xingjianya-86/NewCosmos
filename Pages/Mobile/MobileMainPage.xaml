@@ -6,6 +6,10 @@
              NavigationPage.HasNavigationBar="False"
              BackgroundColor="{StaticResource Background}">
 
+    <ContentPage.Resources>
+        <converters:BoolToFlexBasisConverter x:Key="BoolToFlexBasisConverter"/>
+    </ContentPage.Resources>
+
     <Grid RowDefinitions="Auto,*,Auto">
 
         <!-- 顶部报头（纸墨档案风：朱砂竖条 + 宋体标题 + DM Mono 读数 + 底部双线） -->
@@ -41,45 +45,87 @@
         <!-- 主内容区 -->
         <Grid Grid.Row="1">
 
-            <!-- 工作台 -->
+            <!-- 工作台：Windows 8 风格磁贴瀑布流 -->
             <ScrollView IsVisible="{Binding IsWorkspaceSelected}">
-                <VerticalStackLayout Padding="20,16" Spacing="16">
-                    <Label Text="{Binding CurrentUserName, StringFormat='你好，{0}'}" FontSize="20"
-                           FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
-                    <Label Text="选择一个功能模块开始工作" FontSize="15"
-                           TextColor="{StaticResource TextTertiary}" Margin="0,-8,0,0" />
+                <VerticalStackLayout Padding="14,14,14,20" Spacing="18">
+
+                    <!-- 顶部主磁贴 -->
+                    <Border Padding="20" StrokeThickness="0" BackgroundColor="#0F172A">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="20" />
+                        </Border.StrokeShape>
+                        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="{Binding CurrentUserName, StringFormat='你好，{0}'}"
+                                       FontSize="22" FontAttributes="Bold" TextColor="White" />
+                                <Border Grid.Column="1" Padding="10,4" StrokeThickness="0"
+                                        BackgroundColor="#33FFFFFF" VerticalOptions="Center">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="10" />
+                                    </Border.StrokeShape>
+                                    <Label Text="移动工作台" FontSize="12" TextColor="White" />
+                                </Border>
+                            </Grid>
+                            <Label Grid.Row="1" Text="点击磁贴开始工作 · 业务、档案、管理工具统一入口"
+                                   FontSize="14" TextColor="#CBD5E1" />
+                            <Label Grid.Row="2" Text="{Binding AppVersion, StringFormat='版本 {0}'}"
+                                   FontSize="12" TextColor="#94A3B8" />
+                        </Grid>
+                    </Border>
+
                     <Label Text="暂无可用功能模块，请联系管理员分配权限" FontSize="15"
                            TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center"
-                           Margin="0,40,0,0" IsVisible="{Binding HasNoWorkspaceCards}" />
-                    <VerticalStackLayout Spacing="12"
-                                         BindableLayout.ItemsSource="{Binding WorkspaceCards}">
+                           Margin="0,40,0,0" IsVisible="{Binding HasNoWorkspaceGroups}" />
+
+                    <VerticalStackLayout Spacing="18"
+                                         BindableLayout.ItemsSource="{Binding WorkspaceGroups}">
                         <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="ModuleCardViewModel">
-                                <Border Padding="14,12" StrokeThickness="0" BackgroundColor="{StaticResource CardBackground}">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="14" />
-                                    </Border.StrokeShape>
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding Command}" />
-                                    </Border.GestureRecognizers>
-                                    <Grid ColumnDefinitions="1*,4*" ColumnSpacing="14">
-                                        <Border HeightRequest="50" StrokeThickness="0"
-                                                BackgroundColor="{Binding BgColor, Converter={StaticResource StringToColorConverter}}"
-                                                HorizontalOptions="Fill">
-                                            <Border.StrokeShape>
-                                                <RoundRectangle CornerRadius="14" />
-                                            </Border.StrokeShape>
-                                            <Label Text="{Binding Icon}" FontSize="24"
-                                                   HorizontalOptions="Center" VerticalOptions="Center" />
-                                        </Border>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                                            <Label Text="{Binding Title}" FontSize="16" FontAttributes="Bold"
-                                                   TextColor="{StaticResource TextPrimary}" />
-                                            <Label Text="{Binding Subtitle}" FontSize="14"
-                                                   TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation" />
-                                        </VerticalStackLayout>
+                            <DataTemplate x:DataType="MobileTileGroup">
+                                <VerticalStackLayout Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold"
+                                               TextColor="{StaticResource TextPrimary}" />
+                                        <Label Grid.Column="1" Text="{Binding CountText}" FontSize="12"
+                                               TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" />
                                     </Grid>
-                                </Border>
+                                    <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Start" JustifyContent="Start"
+                                                BindableLayout.ItemsSource="{Binding Cards}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="ModuleCardViewModel">
+                                                <Border Padding="14" Margin="0,0,8,8" StrokeThickness="0"
+                                                        FlexLayout.Basis="{Binding IsWide, Converter={StaticResource BoolToFlexBasisConverter}}"
+                                                        MinimumHeightRequest="{Binding MinHeight}"
+                                                        BackgroundColor="{Binding AccentColor, Converter={StaticResource StringToColorConverter}}">
+                                                    <Border.StrokeShape>
+                                                        <RoundRectangle CornerRadius="16" />
+                                                    </Border.StrokeShape>
+                                                    <Border.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding Command}" />
+                                                    </Border.GestureRecognizers>
+                                                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                                                        <Border WidthRequest="40" HeightRequest="40" StrokeThickness="0"
+                                                                BackgroundColor="#33FFFFFF" HorizontalOptions="Start">
+                                                            <Border.StrokeShape>
+                                                                <RoundRectangle CornerRadius="12" />
+                                                            </Border.StrokeShape>
+                                                            <Label Text="{Binding Icon}" FontSize="20"
+                                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                                        </Border>
+                                                        <VerticalStackLayout Grid.Row="1" Spacing="4">
+                                                            <Label Text="{Binding Title}" FontSize="16"
+                                                                   FontAttributes="Bold" TextColor="White"
+                                                                   LineBreakMode="WordWrap" />
+                                                            <Label Text="{Binding Subtitle}" FontSize="12"
+                                                                   TextColor="#E6FFFFFF" LineBreakMode="WordWrap" />
+                                                        </VerticalStackLayout>
+                                                        <Label Grid.Row="2" Text="›" FontSize="20"
+                                                               TextColor="#B3FFFFFF" HorizontalOptions="End" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </FlexLayout>
+                                </VerticalStackLayout>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
@@ -144,6 +190,9 @@
                     <VerticalStackLayout Padding="20,20,20,0" Spacing="12">
                         <Label Text="业务办理" FontSize="16" FontAttributes="Bold"
                                TextColor="{StaticResource TextPrimary}" Margin="4,0,0,4" />
+                        <Label Text="当前账号暂无核对办理权限" FontSize="15"
+                               TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center"
+                               Margin="0,30,0,0" IsVisible="{Binding HasNoVerifyCards}" />
                         <VerticalStackLayout Spacing="12"
                                              BindableLayout.ItemsSource="{Binding VerifyFeatureCards}">
                             <BindableLayout.ItemTemplate>
@@ -251,14 +300,23 @@
                             </VerticalStackLayout>
                         </HorizontalStackLayout>
                     </Border>
-                    <Button Text="退出登录" Command="{Binding LogoutCommand}"
-                            BackgroundColor="#FEE2E2" TextColor="#DC2626"
+                    <Button Text="在线会话" Command="{Binding OpenOnlineSessionsCommand}"
+                            BackgroundColor="#EEF2FF" TextColor="#334155"
                             FontSize="16" HeightRequest="50" CornerRadius="12" />
                     <Button Text="检查更新" Command="{Binding CheckForUpdatesCommand}"
                             BackgroundColor="#EFF6FF" TextColor="#1a73e8"
                             FontSize="16" HeightRequest="50" CornerRadius="12" />
                     <Button Text="更新日志" Command="{Binding OpenUpdateLogCommand}"
                             BackgroundColor="#F0F9FF" TextColor="#6d6354"
+                            FontSize="16" HeightRequest="50" CornerRadius="12" />
+                    <Button Text="作者官网" Command="{Binding OpenWebsite1Command}"
+                            BackgroundColor="#F8FAFC" TextColor="#475569"
+                            FontSize="16" HeightRequest="50" CornerRadius="12" />
+                    <Button Text="民政官网" Command="{Binding OpenWebsite2Command}"
+                            BackgroundColor="#F8FAFC" TextColor="#475569"
+                            FontSize="16" HeightRequest="50" CornerRadius="12" />
+                    <Button Text="退出登录" Command="{Binding LogoutCommand}"
+                            BackgroundColor="#FEE2E2" TextColor="#DC2626"
                             FontSize="16" HeightRequest="50" CornerRadius="12" />
                 </VerticalStackLayout>
             </ScrollView>

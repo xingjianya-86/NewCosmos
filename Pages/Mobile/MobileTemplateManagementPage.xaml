@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
+             x:Class="NewCosmos.Pages.Mobile.MobileTemplateManagementPage"
+             x:DataType="TemplateManagementViewModel"
+             Title="文书模板管理"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource Background}">
+
+    <Grid RowDefinitions="Auto,*">
+        <components:PageHeaderView Grid.Row="0"
+                                   Glyph="{OnPlatform WinUI='&#xE943;', Android='&#x1F527;'}"
+                                   Title="文书模板管理"
+                                   Subtitle="模板列表 · 上传 · 字段映射 · 默认份数"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回工作台" />
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12,10,12,24" Spacing="12">
+
+                <!-- 工具栏 -->
+                <Border Style="{StaticResource CardBorder}" Padding="10" BackgroundColor="White">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <SearchBar Placeholder="搜索模板名称..." Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}"
+                                   HeightRequest="38" BackgroundColor="{StaticResource Gray100}" />
+                        <Button Grid.Column="1" Text="{Binding IsUploadFormVisible, Converter={StaticResource BoolToTextConverter}, ConverterParameter='返回列表|上传模板'}"
+                                FontSize="13" HeightRequest="38" Padding="10,0" Style="{StaticResource ButtonPrimary}"
+                                Command="{Binding ToggleUploadFormCommand}" />
+                    </Grid>
+                </Border>
+
+                <!-- 浏览模式 -->
+                <VerticalStackLayout IsVisible="{Binding IsBrowsing}" Spacing="12">
+                    <Border Style="{StaticResource CardBorder}" Padding="10" BackgroundColor="White">
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="模板列表" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding Templates.Count, StringFormat='共 {0} 个'}" FontSize="12" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" />
+                            </Grid>
+                            <CollectionView ItemsSource="{Binding Templates}" SelectionMode="Single" SelectedItem="{Binding SelectedTemplate}" MaximumHeightRequest="360">
+                                <CollectionView.EmptyView>
+                                    <Label Text="暂无模板" Style="{StaticResource EmptyStateLabel}" Margin="0,20" />
+                                </CollectionView.EmptyView>
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="ent:Template">
+                                        <Border Padding="10,8" Margin="0,2" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 8">
+                                            <VerticalStackLayout Spacing="3">
+                                                <Label Text="{Binding Name}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                                <HorizontalStackLayout Spacing="6">
+                                                    <Label Text="{Binding FileType}" FontSize="11" TextColor="{StaticResource TextSecondary}" />
+                                                    <Label Text="{Binding DocType}" FontSize="11" TextColor="{StaticResource TextTertiary}" />
+                                                </HorizontalStackLayout>
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White" IsVisible="{Binding HasSelectedTemplate}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="{Binding SelectedTemplate.Name}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                            <Label Text="{Binding SelectedTemplate.DocType}" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                            <Label Text="默认打印份数" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <HorizontalStackLayout Spacing="8">
+                                <Entry Text="{Binding EditingCopies}" Keyboard="Numeric" WidthRequest="70" HeightRequest="38" HorizontalTextAlignment="Center" />
+                                <Button Text="保存份数" FontSize="13" HeightRequest="38" Style="{StaticResource ButtonPrimary}" Command="{Binding SaveCopiesCommand}" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding CopiesHint}" FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="下载模板" FontSize="13" HeightRequest="38" Style="{StaticResource ButtonOutline}" Command="{Binding DownloadCommand}" />
+                                <Button Grid.Column="1" Text="替换文件" FontSize="13" HeightRequest="38" Style="{StaticResource ButtonOutline}" Command="{Binding ReplaceFileCommand}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="修改字段映射" FontSize="13" HeightRequest="38" Style="{StaticResource ButtonPrimary}" Command="{Binding EditConfigCommand}" />
+                                <Button Grid.Column="1" Text="删除模板" FontSize="13" HeightRequest="38" Style="{StaticResource WarningButton}" Command="{Binding DeleteCommand}" />
+                            </Grid>
+                            <Label Text="分类级份数与模板分类勾选：字段映射 JSON 中可维护 copiesByClassification；模板分类树建议在电脑端操作。"
+                                   FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap" />
+
+                            <VerticalStackLayout IsVisible="{Binding IsEditingConfig}" Spacing="8">
+                                <Label Text="字段映射配置 (JSON)" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                <Editor Text="{Binding EditingConfigJson}" AutoSize="TextChanges" HeightRequest="220" FontFamily="dmmono" FontSize="12" BackgroundColor="{StaticResource Gray50}" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <Button Text="取消" Style="{StaticResource ButtonOutline}" Command="{Binding CancelEditConfigCommand}" />
+                                    <Button Grid.Column="1" Text="保存配置" Style="{StaticResource ButtonPrimary}" Command="{Binding SaveConfigCommand}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- 上传模式 -->
+                <VerticalStackLayout IsVisible="{Binding IsUploadFormVisible}" Spacing="10">
+                    <Border Style="{StaticResource CardBorder}" Padding="12" BackgroundColor="White">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="上传新模板" Style="{StaticResource SectionTitleLabel}" Margin="0" />
+                            <Button Text="选择 Word/Excel 文件" Style="{StaticResource ButtonOutline}" Command="{Binding SelectFileCommand}" />
+                            <Label Text="{Binding FileName, StringFormat='已选文件: {0}'}" FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation" />
+                            <Label Text="模板名称" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Entry Text="{Binding TemplateName}" Placeholder="请输入模板名称" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="文件类型" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Picker ItemsSource="{Binding TemplateTypes}" SelectedItem="{Binding TemplateType}" HeightRequest="38" />
+                            <Label Text="文档类型" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Picker ItemsSource="{Binding DocTypes}" SelectedItem="{Binding SelectedDocType}" HeightRequest="38" />
+                            <Label Text="字段映射配置 (JSON，可留空)" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <Editor Text="{Binding ConfigJson}" AutoSize="TextChanges" HeightRequest="180" FontFamily="dmmono" FontSize="12" BackgroundColor="{StaticResource Gray50}" />
+                            <Button Text="上传模板" Style="{StaticResource ButtonPrimary}" Command="{Binding UploadCommand}" IsEnabled="{Binding IsUploading, Converter={StaticResource BoolToInverseConverter}}" />
+                            <ActivityIndicator IsRunning="{Binding IsUploading}" IsVisible="{Binding IsUploading}" Color="{StaticResource Primary}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

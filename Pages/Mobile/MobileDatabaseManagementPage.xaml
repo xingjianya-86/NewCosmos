@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="NewCosmos.Pages.Mobile.MobileDatabaseManagementPage"
+             x:Name="PageRoot"
+             x:DataType="DatabaseManagementViewModel"
+             Title="数据中心"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource Background}">
+
+    <Grid RowDefinitions="Auto,*">
+        <components:PageHeaderView Grid.Row="0"
+                                   Glyph="{OnPlatform WinUI='&#xE88E;', Android='&#x1F4CA;'}"
+                                   Title="数据中心"
+                                   Subtitle="数据库状态 · Schema · 备份与导入"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回工作台" />
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="14,12,14,24" Spacing="14">
+
+                <Label Text="快捷入口" Style="{StaticResource SectionTitleLabel}" Margin="4,0,0,0" />
+
+                <Border Style="{StaticResource CardBorderElevated}">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Border WidthRequest="44" HeightRequest="44" BackgroundColor="#FEF3C7" StrokeShape="RoundRectangle 12">
+                                <Label Text="📥" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="数据导入" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                <Label Text="导入 Excel 数据文件" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Button Text="进入导入" Style="{StaticResource ButtonPrimary}" Command="{Binding NavigateToDataImportCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderElevated}">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Border WidthRequest="44" HeightRequest="44" BackgroundColor="#DBEAFE" StrokeShape="RoundRectangle 12">
+                                <Label Text="🏦" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="银行流水核对" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                <Label Text="查看核对表批次与人员汇总" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Button Text="进入查看" Style="{StaticResource ButtonPrimary}" Command="{Binding NavigateToBankFlowCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Border Style="{StaticResource CardBorderElevated}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="🗂️ 数据字典" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                            <Label Text="管理系统数据字典" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                            <Button Text="进入管理" Style="{StaticResource ButtonOutline}" Command="{Binding NavigateToDictionaryManagementCommand}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource CardBorderElevated}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="📊 标准配置" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                            <Label Text="管理政策标准配置" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                            <Button Text="进入管理" Style="{StaticResource ButtonOutline}" Command="{Binding NavigateToStandardConfigManagementCommand}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource CardBorderElevated}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="🗺️ 行政区划管理" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                        <Label Text="管理黑龙江省行政区划" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                        <Button Text="进入管理" Style="{StaticResource ButtonOutline}" Command="{Binding NavigateToRegionManagementCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="Schema 状态" Style="{StaticResource SectionTitleLabel}" Margin="4,8,0,0" />
+                <Border Style="{StaticResource CardBorderElevated}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="{Binding SchemaStatusText}" FontSize="18" FontAttributes="Bold" TextColor="{Binding SchemaStatusColor}" />
+                        <Label Text="{Binding SchemaStatusSummary}" FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap" />
+                        <Button Text="创建缺失表" Style="{StaticResource ButtonPrimary}" Command="{Binding InitializeSchemaCommand}" IsVisible="{Binding CanInitializeSchema}" />
+                        <Button Text="修复缺失列" Style="{StaticResource WarningButton}" Command="{Binding FixSchemaCommand}" IsVisible="{Binding HasMissingColumns}" />
+                        <Label Text="{Binding SchemaMissingTablesSummary}" FontSize="13" TextColor="#856404" IsVisible="{Binding HasMissingTables}" LineBreakMode="WordWrap" />
+                        <Label Text="{Binding SchemaMissingColumnsSummary}" FontSize="13" TextColor="#856404" IsVisible="{Binding HasMissingColumns}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="数据库状态" Style="{StaticResource SectionTitleLabel}" Margin="4,8,0,0" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                    <Border Style="{StaticResource StatCard}" Background="{StaticResource StatCardGreenGradient}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="连接状态" FontSize="13" TextColor="White" Opacity="0.9" />
+                            <Label Text="{Binding DatabaseStatus.IsConnected, Converter={StaticResource BoolToTextConverter}, ConverterParameter='已连接|未连接'}" FontSize="20" FontAttributes="Bold" TextColor="White" />
+                            <Label Text="{Binding DatabaseStatus.Version, StringFormat='版本: {0}'}" FontSize="12" TextColor="White" Opacity="0.8" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource StatCard}" Background="{StaticResource StatCardBlueGradient}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="数据库大小" FontSize="13" TextColor="White" Opacity="0.9" />
+                            <Label Text="{Binding DatabaseStatus.DatabaseSizeFormatted}" FontSize="20" FontAttributes="Bold" TextColor="White" />
+                            <Label Text="{Binding DatabaseStatistics.TotalTables, StringFormat='{0} 张表'}" FontSize="12" TextColor="White" Opacity="0.8" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Row="1" Style="{StaticResource StatCard}" Background="{StaticResource StatCardPurpleGradient}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="总记录数" FontSize="13" TextColor="White" Opacity="0.9" />
+                            <Label Text="{Binding DatabaseStatistics.TotalRecords}" FontSize="20" FontAttributes="Bold" TextColor="White" />
+                            <Label Text="历史数据" FontSize="12" TextColor="White" Opacity="0.8" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource StatCard}" Background="{StaticResource StatCardOrangeGradient}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="活跃用户" FontSize="13" TextColor="White" Opacity="0.9" />
+                            <Label Text="{Binding DatabaseStatistics.ActiveUsers}" FontSize="20" FontAttributes="Bold" TextColor="White" />
+                            <Label Text="当前在线用户" FontSize="12" TextColor="White" Opacity="0.8" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <Label Text="功能操作" Style="{StaticResource SectionTitleLabel}" Margin="4,8,0,0" />
+                <Border Style="{StaticResource CardBorderElevated}" Opacity="{Binding BackupOpacity}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="🗄️ 数据库备份" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                        <Button Text="执行备份" Style="{StaticResource ButtonPrimary}" Command="{Binding BackupDatabaseCommand}" />
+                        <Label Text="{Binding BackupPath, StringFormat='备份路径: {0}'}" FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderElevated}" Opacity="{Binding CleanupOpacity}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="🧹 清理本地日志" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                        <Label Text="app/30天 · biz/180天 · err/90天" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                        <Button Text="清理本地日志" Style="{StaticResource WarningButton}" Command="{Binding CleanupLogsCommand}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource CardBorderElevated}" Opacity="{Binding CleanupOpacity}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="🗑️ 清理软删除档案" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                        <Label Text="检测并物理删除全库软删除行；执行前先本地备份。" FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button Text="检测软删除" Style="{StaticResource ButtonOutline}" Command="{Binding DetectSoftDeleteCommand}" />
+                            <Button Grid.Column="1" Text="执行清理" Style="{StaticResource WarningButton}" Command="{Binding CleanupSoftDeletedCommand}" />
+                        </Grid>
+                        <Label Text="{Binding SoftDeleteResultText}" FontSize="13" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"
+                               IsVisible="{Binding SoftDeleteResultText, Converter={StaticResource StringNotEmptyConverter}}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label Text="备份文件" Style="{StaticResource SectionTitleLabel}" Margin="4,8,0,0" />
+                <Border Style="{StaticResource CardBorderElevated}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding BackupFiles.Count, StringFormat='共 {0} 个备份文件'}" FontSize="13" TextColor="{StaticResource TextTertiary}" />
+                        <CollectionView ItemsSource="{Binding BackupFiles}" MaximumHeightRequest="260">
+                            <CollectionView.EmptyView>
+                                <Label Text="暂无备份文件" Style="{StaticResource EmptyStateLabel}" />
+                            </CollectionView.EmptyView>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="sys:BackupFileInfo">
+                                    <Border Style="{StaticResource CardBorder}" Padding="10" Margin="0,3">
+                                        <VerticalStackLayout Spacing="4">
+                                            <Label Text="{Binding FileName}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                            <Label Text="{Binding CreatedAt, StringFormat='{0:yyyy-MM-dd HH:mm}'}" FontSize="12" TextColor="{StaticResource TextTertiary}" />
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding SizeFormatted}" FontSize="12" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center" />
+                                                <Button Grid.Column="1" Text="还原" FontSize="13" HeightRequest="32" Padding="12,0"
+                                                        Style="{StaticResource ButtonOutline}"
+                                                        Command="{Binding Source={x:Reference PageRoot}, Path=BindingContext.RestoreDatabaseCommand}"
+                                                        CommandParameter="{Binding .}" />
+                                            </Grid>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
