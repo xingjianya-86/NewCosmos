@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
+             xmlns:cat="clr-namespace:NewCosmos.Models.Categories"
              x:Class="NewCosmos.Pages.Mobile.MobileTemplateManagementPage"
              x:DataType="TemplateManagementViewModel"
              Title="文书模板管理"
@@ -75,10 +76,27 @@
                             </Grid>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                 <Button Text="修改字段映射" FontSize="13" HeightRequest="38" Style="{StaticResource ButtonPrimary}" Command="{Binding EditConfigCommand}" />
-                                <Button Grid.Column="1" Text="删除模板" FontSize="13" HeightRequest="38" Style="{StaticResource WarningButton}" Command="{Binding DeleteCommand}" />
+                                <Button Grid.Column="1" Text="编辑分类" FontSize="13" HeightRequest="38" Style="{StaticResource ButtonOutline}" Command="{Binding EditCategoriesCommand}" />
                             </Grid>
-                            <Label Text="分类级份数与模板分类勾选：字段映射 JSON 中可维护 copiesByClassification；模板分类树建议在电脑端操作。"
-                                   FontSize="12" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap" />
+                            <Button Text="删除模板" FontSize="13" HeightRequest="38" Style="{StaticResource WarningButton}" Command="{Binding DeleteCommand}" />
+
+                            <VerticalStackLayout IsVisible="{Binding IsEditingCategories}" Spacing="8">
+                                <Label Text="模板分类（勾选叶子分类）" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                                <CollectionView ItemsSource="{Binding FlattenedNodes}" MaximumHeightRequest="240">
+                                    <CollectionView.ItemTemplate>
+                                        <DataTemplate x:DataType="cat:TemplateCategoryNode">
+                                            <HorizontalStackLayout Spacing="4" Padding="2,1">
+                                                <CheckBox IsChecked="{Binding IsChecked}" Scale="0.85" VerticalOptions="Center" />
+                                                <Label Text="{Binding Label}" FontSize="13" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
+                                        </DataTemplate>
+                                    </CollectionView.ItemTemplate>
+                                </CollectionView>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <Button Text="取消" Style="{StaticResource ButtonOutline}" Command="{Binding CancelEditCategoriesCommand}" />
+                                    <Button Grid.Column="1" Text="保存分类" Style="{StaticResource ButtonPrimary}" Command="{Binding SaveCategoriesCommand}" />
+                                </Grid>
+                            </VerticalStackLayout>
 
                             <VerticalStackLayout IsVisible="{Binding IsEditingConfig}" Spacing="8">
                                 <Label Text="字段映射配置 (JSON)" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
@@ -107,6 +125,17 @@
                             <Picker ItemsSource="{Binding DocTypes}" SelectedItem="{Binding SelectedDocType}" HeightRequest="38" />
                             <Label Text="字段映射配置 (JSON，可留空)" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
                             <Editor Text="{Binding ConfigJson}" AutoSize="TextChanges" HeightRequest="180" FontFamily="dmmono" FontSize="12" BackgroundColor="{StaticResource Gray50}" />
+                            <Label Text="模板分类（勾选叶子分类，可多选）" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}" />
+                            <CollectionView ItemsSource="{Binding FlattenedNodes}" MaximumHeightRequest="220">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="cat:TemplateCategoryNode">
+                                        <HorizontalStackLayout Spacing="4" Padding="2,1">
+                                            <CheckBox IsChecked="{Binding IsChecked}" Scale="0.85" VerticalOptions="Center" />
+                                            <Label Text="{Binding Label}" FontSize="13" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
                             <Button Text="上传模板" Style="{StaticResource ButtonPrimary}" Command="{Binding UploadCommand}" IsEnabled="{Binding IsUploading, Converter={StaticResource BoolToInverseConverter}}" />
                             <ActivityIndicator IsRunning="{Binding IsUploading}" IsVisible="{Binding IsUploading}" Color="{StaticResource Primary}" />
                         </VerticalStackLayout>
