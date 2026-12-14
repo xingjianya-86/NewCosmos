@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using NewCosmos.Constants;
 using NewCosmos.Helpers;
@@ -77,34 +78,51 @@ public static class ElderlyCertificationPersonReportRenderer
             var y = DrawSection(gfx, sectionFont, bodyBold, "一、基本信息", 104, PageMargin, contentWidth);
 
             var leftX = PageMargin + 8;
-            var labelWidth = 72;
-            var valueWidth = 220;
             var rowStep = 21;
+            var labelWidth = 60;
 
-            DrawField(gfx, bodyBold, bodyFont, "姓    名", report.Name, leftX, y, labelWidth, valueWidth);
-            DrawField(gfx, bodyBold, bodyFont, "性    别", report.Gender, leftX + 320, y, 56, 110);
+            // 右上角照片框：给正文预留 x ≤ photoX - 12，避免覆盖右侧字段
+            const double photoW = 152;
+            const double photoH = 202;
+            var photoX = PageMargin + contentWidth - photoW;
+            const double photoY = 112;
+            var textRight = photoX - 12;
+            var textWidth = textRight - leftX;
+            const double colGap = 14;
+            var halfWidth = (textWidth - colGap) / 2;
+            var col2X = leftX + halfWidth + colGap;
+
+            var gender = string.IsNullOrWhiteSpace(report.Gender)
+                ? AddressResolver.ExtractGenderFromIdCard(report.IdCard)
+                : report.Gender;
+            var birthDate = report.BirthDate ?? ExtractBirthDateFromIdCard(report.IdCard);
+            var age = report.Age ?? (birthDate is { } bd ? CalculateAge(bd, DateTime.Today) : (int?)null);
+
+            DrawField(gfx, bodyBold, bodyFont, "姓    名", report.Name, leftX, y, labelWidth, halfWidth - labelWidth);
+            DrawField(gfx, bodyBold, bodyFont, "性    别", gender, col2X, y, 50, halfWidth - 50);
             y += rowStep;
 
-            DrawField(gfx, bodyBold, bodyFont, "身份证号", report.IdCard, leftX, y, labelWidth, valueWidth);
-            DrawField(gfx, bodyBold, bodyFont, "出生日期", report.BirthDate?.ToString("yyyy-MM-dd") ?? "", leftX + 320, y, 60, 110);
+            DrawField(gfx, bodyBold, bodyFont, "身份证号", report.IdCard, leftX, y, labelWidth, halfWidth - labelWidth);
+            DrawField(gfx, bodyBold, bodyFont, "出生日期", birthDate?.ToString("yyyy-MM-dd") ?? "", col2X, y, 56, halfWidth - 56);
             y += rowStep;
 
-            DrawField(gfx, bodyBold, bodyFont, "年    龄", report.Age?.ToString() ?? "", leftX, y, labelWidth, 60);
-            DrawField(gfx, bodyBold, bodyFont, "享受类别", report.CategoryText, leftX + 130, y, 60, 190);
+            DrawField(gfx, bodyBold, bodyFont, "年    龄", age?.ToString() ?? "", leftX, y, labelWidth, 60);
+            DrawField(gfx, bodyBold, bodyFont, "月标准", report.IssueAmount is { } amount ? $"{amount:F2} 元" : "", col2X, y, 56, halfWidth - 56);
             y += rowStep;
 
-            DrawField(gfx, bodyBold, bodyFont, "月标准", report.IssueAmount is { } amount ? $"{amount:F2} 元" : "", leftX, y, labelWidth, 100);
-            DrawField(gfx, bodyBold, bodyFont, "联系电话", report.Phone, leftX + 240, y, 60, 120);
+            DrawField(gfx, bodyBold, bodyFont, "联系电话", report.Phone, leftX, y, labelWidth, textWidth - labelWidth);
+            y += rowStep;
+
+            DrawField(gfx, bodyBold, bodyFont, "享受类别", report.CategoryText, leftX, y, labelWidth, textWidth - labelWidth);
             y += rowStep + 4;
 
-            y = DrawWrappedField(gfx, bodyBold, bodyFont, "户籍地址", report.HukouAddress, leftX, y, labelWidth, 425);
-            y = DrawWrappedField(gfx, bodyBold, bodyFont, "现居住地址", report.FamilyAddress, leftX, y, labelWidth, 425);
+            y = DrawWrappedField(gfx, bodyBold, bodyFont, "户籍地址",
+                FormatAddress(report.HukouAddress), leftX, y, labelWidth, textWidth - labelWidth);
+            y = DrawWrappedField(gfx, bodyBold, bodyFont, "现居住地址",
+                string.IsNullOrWhiteSpace(report.FamilyAddress) ? "未采集" : FormatAddress(report.FamilyAddress),
+                leftX, y, labelWidth, textWidth - labelWidth);
 
             // ── 照片框（右上角） ──
-            double photoX = PageMargin + contentWidth - 152;
-            double photoY = 112;
-            double photoW = 152;
-            double photoH = 202;
             gfx.DrawRectangle(new XPen(LineColor, 0.9), photoX, photoY, photoW, photoH);
 
             var image = TryLoadImage(report.PhotoData, keepAlive);
@@ -139,9 +157,9 @@ public static class ElderlyCertificationPersonReportRenderer
             DrawField(gfx, bodyBold, bodyFont, "停发决定", report.StopDecisionText, leftX + 260, y, 60, 120);
             y += rowStep;
 
-            DrawField(gfx, bodyBold, bodyFont, "填报人", string.IsNullOrWhiteSpace(report.AgentName)
-                ? report.VerifiedBy : $"{report.AgentName}（{report.AgentRelation}）",
-                leftX, y, labelWidth, 240);
+            DrawField(gfx, bodyBold, bodyFont, "填报人",
+                string.IsNullOrWhiteSpace(report.VerifiedBy) ? "—" : report.VerifiedBy,
+                leftX, y, labelWidth, textWidth - labelWidth);
             y += rowStep;
 
             y = DrawWrappedField(gfx, bodyBold, bodyFont, "定位信息", string.IsNullOrWhiteSpace(report.Location)
@@ -250,6 +268,34 @@ public static class ElderlyCertificationPersonReportRenderer
             drawY += lineHeight;
         }
         return Math.Max(y + 20, drawY + 4);
+    }
+
+    /// <summary>地址展示归一：去掉名册里的 “|” 分隔与定位文本的 “/” 分隔，连续输出。</summary>
+    private static string FormatAddress(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return string.Empty;
+        return address.Replace("|", string.Empty).Replace("/", string.Empty).Trim();
+    }
+
+    /// <summary>身份证号兜底取出生日期（数据缺失时使用）。</summary>
+    private static DateTime? ExtractBirthDateFromIdCard(string? idCard)
+    {
+        if (idCard is { Length: 18 }
+            && DateTime.TryParseExact(idCard.Substring(6, 8), "yyyyMMdd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+            return value;
+        if (idCard is { Length: 15 }
+            && DateTime.TryParseExact("19" + idCard.Substring(6, 6), "yyyyMMdd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var legacy))
+            return legacy;
+        return null;
+    }
+
+    private static int CalculateAge(DateTime birthDate, DateTime reference)
+    {
+        var age = reference.Year - birthDate.Year;
+        if (birthDate.Date > reference.AddYears(-age)) age--;
+        return age;
     }
 
     private static List<string> Wrap(string text, int maxChars)

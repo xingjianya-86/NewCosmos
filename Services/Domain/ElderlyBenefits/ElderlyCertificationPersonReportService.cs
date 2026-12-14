@@ -27,6 +27,33 @@ public sealed class ElderlyCertificationPersonReportService : BaseService
         return ElderlyCertificationPersonReportRenderer.Render(report.Value!);
     }
 
+    /// <summary>
+    /// 批次内全部认证人员（批量生成个人报告单用；按村/姓名/身份证排序）。
+    /// </summary>
+    public async Task<Result<List<PersonReportTaskRef>>> GetCampaignTasksAsync(
+        long campaignId, CancellationToken ct = default)
+    {
+        if (campaignId <= 0)
+            return Result.Failure<List<PersonReportTaskRef>>(
+                ErrorCodes.VALIDATION_FAILED, "认证批次ID无效");
+
+        const string sql = @"
+            SELECT t.id,
+                   t.name,
+                   t.id_card,
+                   COALESCE(NULLIF(t.hukou_village, ''), v.village_name, '') AS village_name
+            FROM nc_biz_elderly_cert_tasks t
+            LEFT JOIN nc_regions_villages v ON v.id = t.hukou_village_id
+            WHERE t.campaign_id = $1 AND t.deleted_at IS NULL
+            ORDER BY village_name, t.name, t.id_card";
+
+        var result = await _db.QueryAsync<PersonReportTaskRef>(sql, ct, campaignId);
+        if (result.IsFailure)
+            return Result.Failure<List<PersonReportTaskRef>>(result.ErrorCode!, result.Message!);
+
+        return Result.Success(result.Value ?? new List<PersonReportTaskRef>());
+    }
+
     public async Task<Result<ElderlyCertificationPersonReport>> GetAsync(
         long taskId,
         CancellationToken ct = default)
@@ -59,7 +86,7 @@ public sealed class ElderlyCertificationPersonReportService : BaseService
                    t.result_note,
                    c.campaign_no,
                    c.year,
-                   c.display_name,
+                   c.name AS display_name,
                    COALESCE(NULLIF(tw.town_name, ''),
                             CASE WHEN position('|' in COALESCE(t.hukou_address, '')) > 0
                                  THEN NULLIF(split_part(t.hukou_address, '|', 4), '') END) AS town_name,
@@ -188,4 +215,13 @@ public sealed class ElderlyCertificationPersonReportService : BaseService
         public string? OriginalName { get; set; }
         public DateTime? CreatedAt { get; set; }
     }
+}
+
+/// <summary>批次内认证人员（个人报告单批量生成用）</summary>
+public sealed class PersonReportTaskRef
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? IdCard { get; set; }
+    public string VillageName { get; set; } = string.Empty;
 }

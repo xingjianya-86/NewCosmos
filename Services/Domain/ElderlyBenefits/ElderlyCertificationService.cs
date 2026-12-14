@@ -264,6 +264,32 @@ public class ElderlyCertificationService : BaseService, IElderlyCertificationSer
             if (insertResult.IsFailure)
                 return Result.Failure<int>(insertResult.ErrorCode!, insertResult.Message!);
 
+            // 历史名册行的 category 原本为 NULL：按 年龄 + 月标准 回填（CAT1 标准取 nc_config_standards）。
+            const string fillCategorySql = @"
+                UPDATE nc_biz_elderly_cert_tasks
+                SET category = CASE
+                        WHEN age_snapshot >= 100 THEN 'CAT4'
+                        WHEN age_snapshot >= 90 THEN 'CAT3'
+                        WHEN age_snapshot >= 80 AND issue_amount >= (
+                            SELECT standard_value FROM nc_config_standards
+                            WHERE standard_type = $2 AND hukou_type = $3 AND is_active
+                            ORDER BY effective_start_date DESC NULLS LAST
+                            LIMIT 1) THEN 'CAT1'
+                        WHEN age_snapshot >= 80 THEN 'CAT2'
+                    END,
+                    updated_at = NOW()
+                WHERE campaign_id = $1
+                  AND deleted_at IS NULL
+                  AND (category IS NULL OR category = '')
+                  AND age_snapshot >= 80
+                  AND issue_amount > 0";
+            var fillCategoryResult = await _db.ExecuteNonQueryAsync(fillCategorySql, ct,
+                campaignId,
+                ElderlyBenefitConstants.StandardType,
+                ElderlyBenefitConstants.CatLowSubsidy);
+            if (fillCategoryResult.IsFailure)
+                return Result.Failure<int>(fillCategoryResult.ErrorCode!, fillCategoryResult.Message!);
+
             const string updateSql = @"
                 UPDATE nc_biz_elderly_cert_campaigns
                 SET roster_generated_at = NOW(),

@@ -638,7 +638,9 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         ["result"] = new[] { "认证结果", "核查结果", "结果", "认证情况" },
         ["verified_at"] = new[] { "认证日期", "核查日期", "认证时间", "核查时间" },
         ["submitted_at"] = new[] { "提交时间", "填写时间", "申报时间" },
-        ["operator"] = new[] { "填报人", "填报人姓名", "经办人", "核查人", "提交者" },
+        ["reporter"] = new[] { "填报人", "填报人姓名" },
+        ["submitter"] = new[] { "提交者" },
+        ["operator"] = new[] { "经办人", "核查人" },
         ["remark"] = new[] { "备注", "说明" },
         ["death_date"] = new[] { "死亡日期", "去世日期" },
         ["file_names"] = new[] { "图片文件名", "照片文件名", "附件名", "文件名" }
@@ -699,6 +701,8 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             var rawResult = ReadCell(reader, rowNo, map.Columns, "result");
             var rawVerifiedAt = ReadCell(reader, rowNo, map.Columns, "verified_at");
             var rawSubmittedAt = ReadCell(reader, rowNo, map.Columns, "submitted_at");
+            var rawReporter = ReadCell(reader, rowNo, map.Columns, "reporter");
+            var rawSubmitter = ReadCell(reader, rowNo, map.Columns, "submitter");
             var rawOperator = ReadCell(reader, rowNo, map.Columns, "operator");
             var rawRemark = ReadCell(reader, rowNo, map.Columns, "remark");
             var rawDeathDate = ReadCell(reader, rowNo, map.Columns, "death_date");
@@ -741,7 +745,12 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 AgentReceiveBankName = rawAgentReceiveBankName?.Trim() ?? string.Empty,
                 AgentReceiveBankAccount = rawAgentReceiveBankAccount?.Trim() ?? string.Empty,
                 Village = rawVillage?.Trim() ?? string.Empty,
-                Operator = rawOperator?.Trim() ?? string.Empty,
+                // 填报人：优先 Excel「填报人姓名」，为空取「提交者」，再空回退本人姓名（收集表本人提交且 J 也为空）
+                Operator = FirstNonEmpty(
+                    NormalizePersonText(rawReporter),
+                    NormalizePersonText(rawSubmitter),
+                    NormalizePersonText(rawOperator),
+                    name),
                 Remark = rawRemark?.Trim() ?? string.Empty,
                 CertStatus = certStatus,
                 VerifyMethod = verifyMethod,
@@ -1583,6 +1592,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 verified_at = CASE WHEN $2 = $14 THEN verified_at ELSE COALESCE($4::date, verified_at) END,
                 verified_by = CASE WHEN $2 = $14 THEN verified_by ELSE COALESCE(NULLIF($5, ''), verified_by) END,
                 verifier_org = COALESCE(NULLIF($6, ''), verifier_org),
+                family_address = COALESCE(NULLIF($16, ''), family_address),
                 result_note = COALESCE(NULLIF($7, ''), result_note),
                 death_date = CASE WHEN $2 = $8 THEN COALESCE($9::date, death_date) ELSE death_date END,
                 expected_evidence_count = $10,
@@ -1599,7 +1609,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             row.CertStatus,
             row.VerifyMethod,
             row.VerifiedAt?.Date,
-            Truncate(string.IsNullOrWhiteSpace(row.Operator) ? operatorName : row.Operator, 50),
+            Truncate(string.IsNullOrWhiteSpace(row.Operator) ? string.Empty : row.Operator, 50),
             Truncate(row.Village, 200),
             Truncate(note, 500),
             ElderlyCertificationConstants.CertStatusDeceased,
@@ -1609,7 +1619,8 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
             sourceFile,
             row.RowNo,
             ElderlyCertificationConstants.CertStatusPending,
-            row.SubmittedAt);
+            row.SubmittedAt,
+            Truncate(NormalizeLocation(row.Location), 200));
 
         if (result.IsFailure)
             return Result.Failure(result.ErrorCode!, result.Message!);
@@ -1834,7 +1845,6 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         if (row.IsNameMismatch)
             parts.Add($"姓名不一致（Excel：{row.Name}，系统：{task.Name}）");
         if (!string.IsNullOrWhiteSpace(row.CheckNote)) parts.Add(row.CheckNote);
-        if (!string.IsNullOrWhiteSpace(row.Location)) parts.Add($"定位：{row.Location}");
 
         var note = string.Join("；", parts);
         return note.Length > 500 ? note[..500] : note;
@@ -1859,6 +1869,33 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         => string.IsNullOrEmpty(value) || value.Length <= maxLength
             ? value
             : value[..maxLength];
+
+    /// <summary>定位文本归一：去“定位：”前缀与首尾空白（收集表 D 列 → 现居住地址）。</summary>
+    private static string? NormalizeLocation(string? location)
+    {
+        if (string.IsNullOrWhiteSpace(location)) return location;
+        var value = location.Trim();
+        if (value.StartsWith("定位：", StringComparison.Ordinal))
+            value = value[3..].Trim();
+        return value;
+    }
+
+    /// <summary>清除零宽/不可见字符后取首个非空值（收集表填报人/提交者常带零宽字符）。</summary>
+    private static string FirstNonEmpty(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
+        }
+        return string.Empty;
+    }
+
+    private static string NormalizePersonText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var chars = value.Where(c => c is not ('\u200B' or '\u200C' or '\u200D' or '\uFEFF' or '\u2060')).ToArray();
+        return new string(chars).Trim();
+    }
 
     private static string SanitizeFileNamePart(string? value, string fallback)
     {

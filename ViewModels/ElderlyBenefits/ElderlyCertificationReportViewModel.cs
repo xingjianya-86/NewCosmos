@@ -24,6 +24,7 @@ public partial class ElderlyCertificationReportViewModel : ViewModelBase
 {
     private readonly IElderlyCertificationService _certificationService;
     private readonly ElderlyCertificationReportService _reportService;
+    private readonly ElderlyCertificationPersonReportService _personReports;
     private readonly IDialogService _dialogService;
     private readonly ILoggerService _logger;
     private readonly IServiceProvider _serviceProvider;
@@ -67,9 +68,14 @@ public partial class ElderlyCertificationReportViewModel : ViewModelBase
     [ObservableProperty]
     private string _lastExportText = string.Empty;
 
+    /// <summary>最近一次个人报告单输出目录（「打开报告单目录」用）。</summary>
+    [ObservableProperty]
+    private string _personReportFolder = string.Empty;
+
     public ElderlyCertificationReportViewModel(
         IElderlyCertificationService certificationService,
         ElderlyCertificationReportService reportService,
+        ElderlyCertificationPersonReportService personReports,
         IDialogService dialogService,
         ILoggerService logger,
         IServiceProvider serviceProvider,
@@ -77,6 +83,7 @@ public partial class ElderlyCertificationReportViewModel : ViewModelBase
     {
         _certificationService = certificationService;
         _reportService = reportService;
+        _personReports = personReports;
         _dialogService = dialogService;
         _logger = logger;
         _serviceProvider = serviceProvider;
@@ -414,6 +421,151 @@ public partial class ElderlyCertificationReportViewModel : ViewModelBase
             ("Bytes", pdfResult.Value.Length));
 
         await ShellPrintPdfAsync(tempPath);
+    }
+
+    /// <summary>
+    /// 批量生成个人认证报告单：本批次全部人员，每人一份 PDF，保存到
+    /// {输出根}\认证报告单\{批次编号_年度}\。不按筛选、不打包 ZIP（桌面端口径）。
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportPersonReportsAsync()
+    {
+        if (!CanView)
+        {
+            await _dialogService.DisplayAlertAsync(
+                "无权限", "当前账号没有查看高龄认证的权限，不能生成个人报告单。", "确定");
+            return;
+        }
+        if (SelectedCampaign == null)
+        {
+            await _dialogService.DisplayAlertAsync("提示", "请先选择认证批次", "确定");
+            return;
+        }
+
+        var campaign = SelectedCampaign;
+        var personReportRoot = OutputPathHelper.GetCategoryDirectory(
+            OutputCategories.ElderlyCertificationPersonReport);
+        var folder = Path.Combine(
+            personReportRoot,
+            SafeFileName($"{campaign.CampaignNo}_{campaign.Year}"));
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex)
+        {
+            await _dialogService.DisplayAlertAsync("生成失败", $"创建输出目录失败：{ex.Message}", "确定");
+            return;
+        }
+
+        var tasksResult = await _personReports.GetCampaignTasksAsync(campaign.Id, CancellationToken);
+        if (tasksResult.IsFailure)
+        {
+            await _dialogService.DisplayAlertAsync(
+                "生成失败", UserFriendlyMessages.Get(tasksResult.ErrorCode!, tasksResult.Message), "确定");
+            return;
+        }
+
+        var tasks = tasksResult.Value ?? new List<PersonReportTaskRef>();
+        if (tasks.Count == 0)
+        {
+            await _dialogService.DisplayAlertAsync("提示", "本批次没有可生成报告单的人员", "确定");
+            return;
+        }
+
+        var confirm = await _dialogService.DisplayAlertAsync(
+            "生成个人报告单",
+            $"将为 {campaign.DisplayName} 的 {tasks.Count} 人生成认证报告单 PDF。\n目录：{folder}\n\n是否继续？",
+            "生成", "取消");
+        if (!confirm) return;
+
+        var success = 0;
+        var failed = 0;
+        var failures = new List<string>();
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var result = await ExecuteAsync(async () =>
+        {
+            for (var i = 0; i < tasks.Count; i++)
+            {
+                CancellationToken.ThrowIfCancellationRequested();
+                var task = tasks[i];
+                LoadingMessage = $"正在生成个人报告单 {i + 1}/{tasks.Count}...";
+
+                var pdf = await _personReports.RenderPdfAsync(task.Id, CancellationToken);
+                if (pdf.IsFailure)
+                {
+                    failed++;
+                    if (failures.Count < 5)
+                        failures.Add($"{task.Name}：{pdf.Message}");
+                    continue;
+                }
+
+                var path = Path.Combine(folder, BuildPersonReportFileName(campaign, task, usedNames));
+                await File.WriteAllBytesAsync(path, pdf.Value, CancellationToken);
+                success++;
+            }
+
+            return Result.Success();
+        }, "正在生成个人报告单...");
+
+        PersonReportFolder = folder;
+        if (result.IsFailure)
+        {
+            await _dialogService.DisplayAlertAsync("生成失败", result.Message, "确定");
+            return;
+        }
+
+        Logger.LogBusiness("批量生成高龄认证个人报告单",
+            ("CampaignId", campaign.Id),
+            ("CampaignNo", campaign.CampaignNo),
+            ("Success", success),
+            ("Failed", failed));
+
+        var extra = $"成功 {success} 份，失败 {failed} 份";
+        if (failed > 0)
+        {
+            extra += $"\n失败示例：{string.Join("；", failures)}";
+            if (failed > failures.Count) extra += "…";
+        }
+        await ShowExportSuccessAsync(folder, null, extra);
+    }
+
+    [RelayCommand]
+    private async Task OpenPersonReportFolderAsync()
+    {
+        if (string.IsNullOrWhiteSpace(PersonReportFolder) || !Directory.Exists(PersonReportFolder))
+        {
+            await _dialogService.DisplayAlertAsync("提示", "尚未生成个人报告单", "确定");
+            return;
+        }
+
+        TryOpenFolder(PersonReportFolder);
+    }
+
+    private static string BuildPersonReportFileName(
+        ElderlyCertCampaign campaign, PersonReportTaskRef task, HashSet<string> usedNames)
+    {
+        var village = SafeFileName(string.IsNullOrWhiteSpace(task.VillageName) ? "未分组" : task.VillageName);
+        var name = SafeFileName(task.Name);
+        var tail = task.IdCard is { Length: >= 4 }
+            ? task.IdCard[^4..]
+            : task.Id.ToString(CultureInfo.InvariantCulture);
+        var baseName = $"{campaign.Year}年度_{village}_{name}_{tail}";
+        var fileName = baseName + ".pdf";
+
+        var suffix = 2;
+        while (!usedNames.Add(fileName))
+            fileName = $"{baseName}_{suffix++}.pdf";
+
+        return fileName;
+    }
+
+    private static string SafeFileName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "未命名";
+        var chars = value.Trim().Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray();
+        return chars.Length == 0 ? "未命名" : new string(chars);
     }
 
     private List<string> GetSelectedKeys()

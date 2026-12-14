@@ -392,8 +392,8 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
                 return;
             }
 
-            var directory = Path.Combine(OutputPathHelper.OutputRoot, "认证报告单");
-            Directory.CreateDirectory(directory);
+            var directory = OutputPathHelper.GetCategoryDirectory(
+                OutputCategories.ElderlyCertificationPersonReport);
             var name = new string((task.Name ?? "未命名")
                 .Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray());
             var file = Path.Combine(directory,
