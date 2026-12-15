@@ -14,7 +14,7 @@
                 BackgroundColor="{StaticResource WarningSoft}" Stroke="{StaticResource Warning}" StrokeThickness="1"
                 IsVisible="{Binding IsSingleRescueApplication}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                <Label Text="⚠️" FontSize="22" VerticalOptions="Center"/>
+                <Label Text="&#xE7BA;" FontFamily="Segoe Fluent Icons" FontSize="18" TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
                 <Label Grid.Column="1" Text="单人保申请 - 经济状况已锁定，不可编辑" FontSize="17"
                        FontAttributes="Bold" TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
             </Grid>
@@ -178,7 +178,7 @@
                         StrokeShape="RoundRectangle 12,12,0,0"
                         Stroke="{StaticResource Gray200}" StrokeThickness="1">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="🌾 土地信息" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
+                        <Label Text="土地信息" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="{OnPlatform WinUI='&#xE70D;', Android='&#x2705;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18"
                                 BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
                                 WidthRequest="38" HeightRequest="38" Padding="0" Command="{Binding ToggleLandExpandedCommand}"/>
@@ -187,11 +187,11 @@
                 <VerticalStackLayout Padding="16,12" Spacing="12" IsVisible="{Binding IsLandExpanded}">
                     <!-- 操作按钮 -->
                     <Grid ColumnDefinitions="*,Auto,Auto">
-                        <Label Text="📋 土地确权归户表" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                        <Label Text="土地确权归户表" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="+ 新增组" Style="{StaticResource ButtonSmall}" HeightRequest="32" Padding="8,0" FontSize="18"
                                 Command="{Binding AddLandConfirmationGroupCommand}"
                                 IsVisible="{Binding IsEconomyEditable}"/>
-                        <Button Grid.Column="2" Text="📥 导入" Style="{StaticResource ButtonPrimary}" HeightRequest="32" Padding="8,0" FontSize="18"
+                        <Button Grid.Column="2" Text="导入" Style="{StaticResource ButtonPrimary}" HeightRequest="32" Padding="8,0" FontSize="18"
                                 Command="{Binding ImportLandConfirmationCommand}"
                                 IsVisible="{Binding IsEconomyEditable}"/>
                     </Grid>
@@ -424,7 +424,7 @@
                         StrokeShape="RoundRectangle 12,12,0,0"
                         Stroke="{StaticResource Gray200}" StrokeThickness="1">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="📑 农业补贴" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
+                        <Label Text="农业补贴" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="{OnPlatform WinUI='&#xE70D;', Android='&#x2705;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18"
                                 BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
                                 WidthRequest="38" HeightRequest="38" Padding="0" Command="{Binding ToggleSubsidyExpandedCommand}"/>
@@ -433,7 +433,7 @@
                 <VerticalStackLayout Padding="16,12" Spacing="12" IsVisible="{Binding IsSubsidyExpanded}">
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                         <Label Text="农业补贴明细" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
-                        <Button Grid.Column="1" Text="📥 导入" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="12,0" FontSize="18"
+                        <Button Grid.Column="1" Text="导入" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="12,0" FontSize="18"
                                 Command="{Binding ImportSubsidyDataCommand}"
                                 IsVisible="{Binding IsEconomyEditable}"/>
                         <Button Grid.Column="2" Text="+ 添加" Style="{StaticResource ButtonPrimary}" HeightRequest="34" Padding="12,0" FontSize="18"
@@ -509,7 +509,7 @@
                         StrokeShape="RoundRectangle 12,12,0,0"
                         Stroke="{StaticResource Gray200}" StrokeThickness="1">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="💸 刚性支出" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
+                        <Label Text="刚性支出" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="{OnPlatform WinUI='&#xE70D;', Android='&#x2705;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18"
                                 BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
                                 WidthRequest="38" HeightRequest="38" Padding="0" Command="{Binding ToggleRigidExpenditureExpandedCommand}"/>
@@ -580,7 +580,7 @@
                         StrokeShape="RoundRectangle 12,12,0,0"
                         Stroke="{StaticResource Gray200}" StrokeThickness="1">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="🏠 财产信息" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
+                        <Label Text="财产信息" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="{OnPlatform WinUI='&#xE70D;', Android='&#x2705;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18"
                                 BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
                                 WidthRequest="38" HeightRequest="38" Padding="0" Command="{Binding TogglePropertyExpandedCommand}"/>
@@ -588,7 +588,7 @@
                 </Border>
                 <VerticalStackLayout Padding="16,12" Spacing="12" IsVisible="{Binding IsPropertyExpanded}">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="🏡 房产" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                        <Label Text="房产" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="+ 添加" Style="{StaticResource ButtonPrimary}" HeightRequest="34" Padding="12,0" FontSize="18"
                                 Command="{Binding AddFamilyPropertyCommand}"
                                 IsVisible="{Binding IsEconomyEditable}"/>
@@ -641,7 +641,7 @@
                         </CollectionView.ItemTemplate>
                     </CollectionView>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-                        <Label Text="🚗 车辆" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                        <Label Text="车辆" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="+ 添加" Style="{StaticResource ButtonPrimary}" HeightRequest="34" Padding="12,0" FontSize="18"
                                 Command="{Binding AddVehicleCommand}"
                                 IsVisible="{Binding IsEconomyEditable}"/>
@@ -691,7 +691,7 @@
                         </CollectionView.ItemTemplate>
                     </CollectionView>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-                        <Label Text="🚜 农机具" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                        <Label Text="农机具" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="+ 添加" Style="{StaticResource ButtonPrimary}" HeightRequest="34" Padding="12,0" FontSize="18"
                                 Command="{Binding AddMachineryCommand}"
                                 IsVisible="{Binding IsEconomyEditable}"/>
@@ -743,8 +743,8 @@
 
                     <!-- 💰 金融资产（银行存款，按户存储） -->
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-                        <Label Text="💰 金融资产（银行存款）" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
-                        <Button Grid.Column="1" Text="📥 从核对数据带入" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="12,0" FontSize="18"
+                        <Label Text="金融资产（银行存款）" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                        <Button Grid.Column="1" Text="从核对数据带入" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="12,0" FontSize="18"
                                 Command="{Binding ImportBankFlowCommand}"
                                 IsVisible="{Binding IsEconomyEditable}"/>
                     </Grid>
@@ -799,7 +799,7 @@
                             </CollectionView.ItemTemplate>
                         </CollectionView>
                         <!-- 农机超 60 马力提示（政策：名下无 60 马力以上农业机械，仅提示） -->
-                        <Label Text="⚠️ 核对数据中存在 60 马力以上农业机械，请人工核定"
+                        <Label Text="核对数据中存在 60 马力以上农业机械，请人工核定"
                                FontSize="15" TextColor="{StaticResource Error}"
                                IsVisible="{Binding HasBankFlowMachineryExceed}"/>
                     </VerticalStackLayout>
@@ -817,7 +817,7 @@
                         StrokeShape="RoundRectangle 12,12,0,0"
                         Stroke="{StaticResource Gray200}" StrokeThickness="1">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="👨‍👩‍👧 赡养抚养扶养" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
+                        <Label Text="‍‍ 赡养抚养扶养" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
                         <Button Grid.Column="1" Text="{OnPlatform WinUI='&#xE70D;', Android='&#x2705;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18"
                                 BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
                                 WidthRequest="38" HeightRequest="38" Padding="0" Command="{Binding ToggleSupportExpandedCommand}"/>
@@ -826,7 +826,7 @@
                 <VerticalStackLayout Padding="16,12" Spacing="12" IsVisible="{Binding IsSupportExpanded}">
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                         <Label Text="赡养抚养扶养明细" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
-                        <Button Grid.Column="1" Text="📥 导入家庭成员" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="12,0" FontSize="18"
+                        <Button Grid.Column="1" Text="导入家庭成员" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="12,0" FontSize="18"
                                 Command="{Binding ImportSupportMembersCommand}"/>
                         <Button Grid.Column="2" Text="+ 赡养" Style="{StaticResource ButtonPrimary}" HeightRequest="34" Padding="10,0" FontSize="18"
                                 Command="{Binding AddSupporterCommand}" CommandParameter="赡养"/>
@@ -887,7 +887,7 @@
                                             <Label Text="月数:" FontSize="16" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
                                             <Entry Grid.Column="1" Text="{Binding SupportMonths}" HeightRequest="32" FontSize="17" Keyboard="Numeric" BackgroundColor="Transparent"/>
                                             <Label Grid.Column="3" Text="家庭人口:" FontSize="16" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
-                                            <Entry Grid.Column="4" Text="{Binding BindingContext.FamilySize, Source={x:Reference StepRoot}}"
+                                            <Entry Grid.Column="4" Text="{Binding BindingContext.CalcAlimonyFamilySize, Source={x:Reference StepRoot}}"
                                                    IsEnabled="False" HeightRequest="32" FontSize="17" BackgroundColor="Transparent"/>
                                         </Grid>
                                         <!-- 年赡养费（自动计算，只读） -->

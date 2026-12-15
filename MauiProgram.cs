@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Hosting;
 using NewCosmos.Helpers;
 using NewCosmos.Models.Options;
 using NewCosmos.Services.Templates;
@@ -64,7 +65,16 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
 
         builder
-            .UseMauiApp<App>();
+            .UseMauiApp<App>()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("dmmono.ttf", "dmmono");
+                fonts.AddFont("notosansregular.ttf", "notosansregular");
+                fonts.AddFont("notosansbold.ttf", "notosansbold");
+                fonts.AddFont("notoserifregular.ttf", "notoserifregular");
+                fonts.AddFont("notoserifbold.ttf", "notoserifbold");
+                fonts.AddFont("MaterialIconsRound-Regular.ttf", "MaterialIconsRound");
+            });
 
         #region 核心服务注册
 

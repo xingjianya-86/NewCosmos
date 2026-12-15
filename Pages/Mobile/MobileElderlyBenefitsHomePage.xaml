@@ -5,7 +5,7 @@
              x:DataType="ElderlyBenefitsHomeViewModel"
              Title="高龄津贴发放"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,*">
 
@@ -21,7 +21,7 @@
                                            BackText="返回工作台">
                     <components:PageHeaderView.Stats>
                         <VerticalStackLayout Spacing="10">
-                    <Label Text="80 周岁以上老年人津贴申请登记 · 停发管理 · 类别复核" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                    <Label Text="80 周岁以上老年人津贴申请登记 · 停发管理 · 类别复核" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                     <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" Margin="0,4,0,0">
                                                 <components:StatCapsule IsLight="True" Grid.Column="0" Value="{Binding ActiveCountText}" Caption="在享领取（人）"/>
                                                 <components:StatCapsule IsLight="True" Grid.Column="1" Value="{Binding MonthlyNewText}" Caption="本月新增（人）"/>
@@ -36,7 +36,7 @@
                 <VerticalStackLayout Padding="16" Spacing="12">
 
                     <Label Text="业务办理" FontSize="16" FontAttributes="Bold"
-                           TextColor="{StaticResource TextPrimary}" Margin="4,4,0,4"/>
+                           TextColor="{StaticResource MobileTextPrimary}" Margin="4,4,0,4"/>
 
                     <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="14,12"
                             Opacity="{Binding ElderlyOpacity}">
@@ -46,11 +46,11 @@
                         <Grid ColumnDefinitions="1*,4*" ColumnSpacing="12">
                             <Border Grid.Column="0" HeightRequest="46" BackgroundColor="#F5F3FF"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0" HorizontalOptions="Fill">
-                                <Label Text="📝" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe145;" FontFamily="MaterialIconsRound" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="津贴申请登记" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="受理登记、审核确认高龄津贴申请" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="津贴申请登记" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="受理登记、审核确认高龄津贴申请" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -63,11 +63,11 @@
                         <Grid ColumnDefinitions="1*,4*" ColumnSpacing="12">
                             <Border Grid.Column="0" HeightRequest="46" BackgroundColor="#F5F3FF"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0" HorizontalOptions="Fill">
-                                <Label Text="🛑" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe5cd;" FontFamily="MaterialIconsRound" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="停发办理" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="死亡、户籍迁出等情形停发处理" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="停发办理" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="死亡、户籍迁出等情形停发处理" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -80,11 +80,11 @@
                         <Grid ColumnDefinitions="1*,4*" ColumnSpacing="12">
                             <Border Grid.Column="0" HeightRequest="46" BackgroundColor="#F5F3FF"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0" HorizontalOptions="Fill">
-                                <Label Text="🔄" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe862;" FontFamily="MaterialIconsRound" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="高龄津贴复核" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="身份/年龄重评，停旧增新" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="高龄津贴复核" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="身份/年龄重评，停旧增新" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -97,11 +97,11 @@
                         <Grid ColumnDefinitions="1*,4*" ColumnSpacing="12">
                             <Border Grid.Column="0" HeightRequest="46" BackgroundColor="#FFFBEB"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0" HorizontalOptions="Fill">
-                                <Label Text="📅" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe935;" FontFamily="MaterialIconsRound" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="下月待办" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="满80周岁待新增 / 需停旧增新名单" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="下月待办" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="满80周岁待新增 / 需停旧增新名单" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -114,11 +114,11 @@
                         <Grid ColumnDefinitions="1*,4*" ColumnSpacing="12">
                             <Border Grid.Column="0" HeightRequest="46" BackgroundColor="#F5F3FF"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0" HorizontalOptions="Fill">
-                                <Label Text="📊" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe85c;" FontFamily="MaterialIconsRound" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="高龄津贴月报表" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="按月生成、导出发放统计报表" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="高龄津贴月报表" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="按月生成、导出发放统计报表" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
                         </Grid>
                     </Border>

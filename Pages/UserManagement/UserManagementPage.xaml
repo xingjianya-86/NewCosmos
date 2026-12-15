@@ -366,17 +366,17 @@
                         Command="{Binding SwitchTabCommand}" CommandParameter="Users"
                         BackgroundColor="{Binding IsUsersTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#3B82F6|#F1F5F9'}"
                         TextColor="{Binding IsUsersTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='White|#475569'}"
-                        CornerRadius="0" Padding="16,8" FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"/>
+                        CornerRadius="10" Padding="16,8" FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"/>
                 <Button Text="{OnPlatform WinUI='&#xE8C7; 角色管理', Android='&#x1F3E0; 角色管理'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}"
                         Command="{Binding SwitchTabCommand}" CommandParameter="Roles"
                         BackgroundColor="{Binding IsRolesTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#3B82F6|#F1F5F9'}"
                         TextColor="{Binding IsRolesTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='White|#475569'}"
-                        CornerRadius="0" Padding="16,8" FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"/>
+                        CornerRadius="10" Padding="16,8" FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"/>
                 <Button Text="{OnPlatform WinUI='&#xE9D9; 权限配置', Android='&#x1F4CA; 权限配置'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}"
                         Command="{Binding SwitchTabCommand}" CommandParameter="Permissions"
                         BackgroundColor="{Binding IsPermissionsTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#3B82F6|#F1F5F9'}"
                         TextColor="{Binding IsPermissionsTabSelected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='White|#475569'}"
-                        CornerRadius="0" Padding="16,8" FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"/>
+                        CornerRadius="10" Padding="16,8" FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"/>
             </HorizontalStackLayout>
         </Border>
 
@@ -556,7 +556,7 @@
             </Border.GestureRecognizers>
             
             <Border BackgroundColor="White" WidthRequest="400" HorizontalOptions="End"
-                    StrokeShape="RoundRectangle 0">
+                    StrokeShape="RoundRectangle 12">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer/>
                 </Border.GestureRecognizers>
@@ -685,7 +685,7 @@
             </Border.GestureRecognizers>
             
             <Border BackgroundColor="White" WidthRequest="400" HorizontalOptions="End"
-                    StrokeShape="RoundRectangle 0">
+                    StrokeShape="RoundRectangle 12">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer/>
                 </Border.GestureRecognizers>

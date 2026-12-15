@@ -18,7 +18,7 @@
                 <Border Padding="16,10"
                         BackgroundColor="{StaticResource Gray50}"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 0">
+                        StrokeShape="RoundRectangle 8">
                     <Label Text="{Binding GroupName}"
                            FontSize="{OnPlatform WinUI=16, Android=15, Default=16}"
                            FontAttributes="Bold"
@@ -82,7 +82,7 @@
                 <Border Padding="16,10"
                         BackgroundColor="{StaticResource Gray50}"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 0">
+                        StrokeShape="RoundRectangle 8">
                     <Label Text="{Binding GroupName}"
                            FontSize="{OnPlatform WinUI=16, Android=15, Default=16}"
                            FontAttributes="Bold"
@@ -241,7 +241,7 @@
             <Border Grid.Column="1"
                     BackgroundColor="{StaticResource White}"
                     StrokeThickness="0"
-                    StrokeShape="RoundRectangle 0">
+                    StrokeShape="RoundRectangle 8">
                 <Grid RowDefinitions="Auto,*">
                     <!-- 边栏标题 -->
                     <Grid Grid.Row="0" Padding="16,12" BackgroundColor="{StaticResource Gray50}">

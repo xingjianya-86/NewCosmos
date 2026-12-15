@@ -803,6 +803,8 @@ public partial class ApplicationFormViewModel
                 ApplicantPhone = app.ApplicantPhone ?? string.Empty;
                 Address = app.Address ?? string.Empty;
                 HukouType = HukouTypeOptions.FirstOrDefault(o => o.Key == (string.IsNullOrEmpty(app.HukouType) ? DefaultValuesConstants.HUKOU_TYPE_KEY : app.HukouType));
+                // 计赡养费人口先于 FamilySize 赋值：FamilySize setter 会联动下发乘数，此时需已拿到独立核定值。
+                AlimonyFamilySize = app.AlimonyFamilySize ?? 0;
                 FamilySize = app.FamilySize;
                 SelectedApplicationReasonObj = ApplicationReasonOptions.FirstOrDefault(o => o.Key == (string.IsNullOrEmpty(app.ApplicationReason) ? DefaultValuesConstants.APPLICATION_REASON_KEY : app.ApplicationReason));
                 ApplicationReasonDetail = app.ApplicationReasonDetail ?? string.Empty;

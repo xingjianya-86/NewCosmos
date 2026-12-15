@@ -95,7 +95,7 @@
 
         <!-- 底部双线（code.html 报头：3px 墨线 + 间距 + 1px 细线） -->
         <BoxView x:Name="RuleStrong" HeightRequest="3" Color="{StaticResource Ink}"/>
-        <BoxView HeightRequest="4" Color="Transparent"/>
+        <BoxView x:Name="RuleSpacer" HeightRequest="4" Color="Transparent"/>
         <BoxView x:Name="RuleThin" HeightRequest="1" Color="{StaticResource LineStrong}"/>
     </VerticalStackLayout>
 </ContentView>

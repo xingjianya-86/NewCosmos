@@ -215,4 +215,41 @@ public class AddressResolverTests
         var result = AddressResolver.BuildAddressFromText("林口县", "柳树镇", village, detail);
         Assert.Equal(expected, result);
     }
+
+    // ── 居住地址：五级区划（全国）+ 详细地址（2026-12-15 快速核对申请）──
+
+    [Theory]
+    // 标准五级 + 裸门牌
+    [InlineData("黑龙江省", "牡丹江市", "林口县", "柳树镇", "柞木村村民委员会", "工农屯245号", "黑龙江省牡丹江市林口县柳树镇柞木村工农屯245号")]
+    // 直辖市省=市 → 相邻同名只保留一次
+    [InlineData("北京市", "北京市", "朝阳区", "三里屯街道", "三里屯社区", "1号", "北京市朝阳区三里屯街道三里屯社区1号")]
+    // 详细地址自带完整省市 → 剥前缀后不重复叠加
+    [InlineData("黑龙江省", "牡丹江市", "林口县", "柳树镇", "柞木村", "黑龙江省牡丹江市林口县柳树镇柞木村51号", "黑龙江省牡丹江市林口县柳树镇柞木村51号")]
+    // 详细地址自带市县 → 不重复叠加
+    [InlineData("黑龙江省", "牡丹江市", "林口县", "柳树镇", "柞木村", "牡丹江市林口县柳树镇柞木村51号", "黑龙江省牡丹江市林口县柳树镇柞木村51号")]
+    // 镇直社区名自带镇前缀（区划原名「柳树镇镇直第一居民委员会」）
+    [InlineData("黑龙江省", "牡丹江市", "林口县", "柳树镇", "柳树镇镇直第一居民委员会", "205号", "黑龙江省牡丹江市林口县柳树镇镇直第一社区205号")]
+    // 详细地址重复选中的村名 → 已含不重复
+    [InlineData("黑龙江省", "牡丹江市", "林口县", "柳树镇", "柞木村", "柞木村51号", "黑龙江省牡丹江市林口县柳树镇柞木村51号")]
+    // 详细地址为占位横杠/空白 → 只剩区划部分（提交校验会拦截空详细地址）
+    [InlineData("黑龙江省", "牡丹江市", "林口县", "柳树镇", "柞木村", " - ", "黑龙江省牡丹江市林口县柳树镇柞木村")]
+    public void 居住地址_五级区划加详细地址_去重拼接(
+        string province, string city, string district, string town, string village, string detail, string expected)
+    {
+        var result = AddressResolver.BuildFullResidenceAddress(province, city, district, town, village, detail);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void 居住地址_全部为空_返回空串()
+    {
+        Assert.Equal(string.Empty, AddressResolver.BuildFullResidenceAddress(null, null, null, null, null, null));
+    }
+
+    [Fact]
+    public void 居住地址_缺市时仍按省区县镇村拼接()
+    {
+        var result = AddressResolver.BuildFullResidenceAddress("黑龙江省", "", "林口县", "柳树镇", "柞木村", "51号");
+        Assert.Equal("黑龙江省林口县柳树镇柞木村51号", result);
+    }
 }

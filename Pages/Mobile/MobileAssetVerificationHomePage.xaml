@@ -5,7 +5,7 @@
              x:DataType="ViewModels.AssetVerification.AssetVerificationHomeViewModel"
              Title="家庭经济状况核对"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,*" RowSpacing="0">
 
@@ -18,28 +18,28 @@
                                    BackText="返回">
             <components:PageHeaderView.Stats>
 <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" Margin="0,4,0,0">
-                    <Border Grid.Column="0" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Paper3}" StrokeThickness="0" Padding="4,8">
+                    <Border Grid.Column="0" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0" Padding="4,8">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="{Binding PendingReportCountText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource Ink}" HorizontalOptions="Center"/>
-                            <Label Text="待上传" FontSize="12" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center"/>
+                            <Label Text="{Binding PendingReportCountText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" HorizontalOptions="Center"/>
+                            <Label Text="待上传" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" HorizontalOptions="Center"/>
                         </VerticalStackLayout>
                     </Border>
-                    <Border Grid.Column="1" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Paper3}" StrokeThickness="0" Padding="4,8">
+                    <Border Grid.Column="1" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0" Padding="4,8">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="{Binding MonthlyCompletedText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource Ink}" HorizontalOptions="Center"/>
-                            <Label Text="本月完成" FontSize="12" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center"/>
+                            <Label Text="{Binding MonthlyCompletedText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" HorizontalOptions="Center"/>
+                            <Label Text="本月完成" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" HorizontalOptions="Center"/>
                         </VerticalStackLayout>
                     </Border>
-                    <Border Grid.Column="2" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Paper3}" StrokeThickness="0" Padding="4,8">
+                    <Border Grid.Column="2" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0" Padding="4,8">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="{Binding MonthlyNewText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource Ink}" HorizontalOptions="Center"/>
-                            <Label Text="本月新增" FontSize="12" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center"/>
+                            <Label Text="{Binding MonthlyNewText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" HorizontalOptions="Center"/>
+                            <Label Text="本月新增" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" HorizontalOptions="Center"/>
                         </VerticalStackLayout>
                     </Border>
-                    <Border Grid.Column="3" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Paper3}" StrokeThickness="0" Padding="4,8">
+                    <Border Grid.Column="3" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0" Padding="4,8">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="{Binding YearTotalText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource Ink}" HorizontalOptions="Center"/>
-                            <Label Text="全年累计" FontSize="12" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center"/>
+                            <Label Text="{Binding YearTotalText}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" HorizontalOptions="Center"/>
+                            <Label Text="全年累计" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" HorizontalOptions="Center"/>
                         </VerticalStackLayout>
                     </Border>
                 </Grid>
@@ -51,7 +51,7 @@
             <VerticalStackLayout Padding="16" Spacing="12">
 
                 <Label Text="业务办理" FontSize="16" FontAttributes="Bold"
-                       TextColor="{StaticResource TextPrimary}" Margin="4,4,0,4"/>
+                       TextColor="{StaticResource MobileTextPrimary}" Margin="4,4,0,4"/>
 
                 <!-- 快速经济核对 -->
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="14,12">
@@ -61,11 +61,11 @@
                     <Grid ColumnDefinitions="1*,4*" ColumnSpacing="12">
                         <Border Grid.Column="0" HeightRequest="46" BackgroundColor="#FFFBEB"
                                 StrokeShape="RoundRectangle 12" StrokeThickness="0" HorizontalOptions="Fill">
-                            <Label Text="⚡" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                            <Label Text="&#xe862;" FontFamily="MaterialIconsRound" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="快速经济核对" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                            <Label Text="发起单户家庭经济状况核对申请" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                            <Label Text="快速经济核对" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                            <Label Text="发起单户家庭经济状况核对申请" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                         </VerticalStackLayout>
                     </Grid>
                 </Border>
@@ -78,11 +78,11 @@
                     <Grid ColumnDefinitions="1*,4*" ColumnSpacing="12">
                         <Border Grid.Column="0" HeightRequest="46" BackgroundColor="#FFFBEB"
                                 StrokeShape="RoundRectangle 12" StrokeThickness="0" HorizontalOptions="Fill">
-                            <Label Text="📋" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                            <Label Text="&#xe85d;" FontFamily="MaterialIconsRound" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center"/>
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="月度审核" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                            <Label Text="核对报告上传、复核与批量处理" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                            <Label Text="月度审核" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                            <Label Text="核对报告上传、复核与批量处理" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                         </VerticalStackLayout>
                     </Grid>
                 </Border>

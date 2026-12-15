@@ -30,7 +30,7 @@
 
         <!-- 顶部检索工具条 -->
         <Border Grid.Row="1"
-                BackgroundColor="{StaticResource Paper}"
+                BackgroundColor="{StaticResource CardBackground}"
                 StrokeThickness="0"
                 Padding="24,14">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
@@ -54,9 +54,9 @@
                 <Button Grid.Column="2"
                         Text="检 索"
                         Style="{StaticResource ButtonSmall}"
-                        BackgroundColor="{StaticResource Ink}"
-                        TextColor="{StaticResource Paper}"
-                        BorderColor="{StaticResource Ink}"
+                        BackgroundColor="{StaticResource Primary}"
+                        TextColor="{StaticResource White}"
+                        BorderColor="{StaticResource Primary}"
                         BorderWidth="1"
                         Command="{Binding SearchCommand}"
                         VerticalOptions="Center"/>
@@ -87,7 +87,7 @@
                 <Grid Grid.Row="0" Padding="16,14,16,10" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
                         <Label Text="异地协助记录" FontSize="{OnPlatform WinUI=21, Android=18, Default=21}" FontAttributes="Bold"
-                               FontFamily="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"
+                               FontFamily="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"
                                TextColor="{StaticResource TextPrimary}"/>
                         <Label Text="{Binding PageStatusText}"
                                FontFamily="{OnPlatform WinUI='DM Mono', Android='dmmono', Default='DM Mono'}"

@@ -7,7 +7,7 @@
              x:DataType="vm:DutyScheduleViewModel"
              Title="值班管理"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,*" RowSpacing="0">
 
@@ -21,15 +21,15 @@
             <components:PageHeaderView.Stats>
                 <VerticalStackLayout Spacing="10">
             <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="10">
-                                <Button Grid.Column="0" Text="‹" FontSize="18" BackgroundColor="{StaticResource Paper3}" TextColor="{StaticResource Ink}"
+                                <Button Grid.Column="0" Text="‹" FontSize="18" BackgroundColor="{StaticResource MobileBackground}" TextColor="{StaticResource MobileTextPrimary}"
                                         WidthRequest="40" HeightRequest="36" CornerRadius="8" Padding="0"
                                         Command="{Binding PreviousMonthCommand}"/>
-                                <Label Grid.Column="1" Text="{Binding MonthTitle}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource Ink}" VerticalOptions="Center"/>
-                                <Button Grid.Column="2" Text="›" FontSize="18" BackgroundColor="{StaticResource Paper3}" TextColor="{StaticResource Ink}"
+                                <Label Grid.Column="1" Text="{Binding MonthTitle}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center"/>
+                                <Button Grid.Column="2" Text="›" FontSize="18" BackgroundColor="{StaticResource MobileBackground}" TextColor="{StaticResource MobileTextPrimary}"
                                         WidthRequest="40" HeightRequest="36" CornerRadius="8" Padding="0"
                                         Command="{Binding NextMonthCommand}"/>
                             </Grid>
-            <Label Text="{Binding SummaryText}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+            <Label Text="{Binding SummaryText}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                 </VerticalStackLayout>
             </components:PageHeaderView.Stats>
         </components:PageHeaderView>
@@ -37,14 +37,14 @@
         <!-- 月度值班表 -->
         <CollectionView Grid.Row="1" ItemsSource="{Binding Days}" Margin="12,8" SelectionMode="None">
             <CollectionView.EmptyView>
-                <Label Text="本月暂无值班表，请在电脑端生成" TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
+                <Label Text="本月暂无值班表，请在电脑端生成" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="ent:DutyDayRow">
                     <Border StrokeShape="RoundRectangle 12" BackgroundColor="White" StrokeThickness="0" Padding="12" Margin="0,5">
                         <VerticalStackLayout Spacing="8">
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-                                <Label Grid.Column="0" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center">
+                                <Label Grid.Column="0" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center">
                                     <Label.FormattedText>
                                         <FormattedString>
                                             <Span Text="{Binding DateDisplay}"/><Span Text="  "/><Span Text="{Binding WeekLabel}"/>
@@ -52,7 +52,7 @@
                                     </Label.FormattedText>
                                 </Label>
                                 <Label Grid.Column="2" Text="{Binding DateTypeName}" FontSize="14"
-                                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center">
+                                       TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center">
                                     <Label.Triggers>
                                         <DataTrigger TargetType="Label" Binding="{Binding IsHoliday}" Value="True">
                                             <Setter Property="TextColor" Value="#C62828"/>
@@ -63,50 +63,50 @@
                                     </Label.Triggers>
                                 </Label>
                             </Grid>
-                            <BoxView HeightRequest="1" Color="{StaticResource Gray200}"/>
+                            <BoxView HeightRequest="1" Color="{StaticResource MobileLine}"/>
 
                             <!-- 领导组 -->
                             <Grid ColumnDefinitions="70,*" ColumnSpacing="8">
-                                <Label Text="领导组" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Label Text="领导组" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                                 <HorizontalStackLayout Grid.Column="1" Spacing="6">
-                                    <Label Text="{Binding LeaderCell.DisplayText}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="{Binding LeaderCell.DisplayText}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                                     <Border StrokeShape="RoundRectangle 4" Padding="4,0" BackgroundColor="#FEF3C7" IsVisible="{Binding LeaderCell.IsAdjusted}" VerticalOptions="Center">
                                         <Label Text="调" FontSize="12" TextColor="#B45309"/>
                                     </Border>
-                                    <Label Text="{Binding LeaderCell.Phone}" FontSize="14" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" IsVisible="{Binding LeaderCell.HasPhone}"/>
+                                    <Label Text="{Binding LeaderCell.Phone}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center" IsVisible="{Binding LeaderCell.HasPhone}"/>
                                 </HorizontalStackLayout>
                             </Grid>
                             <!-- 中层管理组 -->
                             <Grid ColumnDefinitions="70,*" ColumnSpacing="8" IsVisible="{Binding MiddleCell.HasPhone}">
-                                <Label Text="中层组" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Label Text="中层组" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                                 <HorizontalStackLayout Grid.Column="1" Spacing="6">
-                                    <Label Text="{Binding MiddleCell.DisplayText}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="{Binding MiddleCell.DisplayText}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                                     <Border StrokeShape="RoundRectangle 4" Padding="4,0" BackgroundColor="#FEF3C7" IsVisible="{Binding MiddleCell.IsAdjusted}" VerticalOptions="Center">
                                         <Label Text="调" FontSize="12" TextColor="#B45309"/>
                                     </Border>
-                                    <Label Text="{Binding MiddleCell.Phone}" FontSize="14" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" IsVisible="{Binding MiddleCell.HasPhone}"/>
+                                    <Label Text="{Binding MiddleCell.Phone}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center" IsVisible="{Binding MiddleCell.HasPhone}"/>
                                 </HorizontalStackLayout>
                             </Grid>
                             <!-- 男生组 -->
                             <Grid ColumnDefinitions="70,*" ColumnSpacing="8">
-                                <Label Text="男生组" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Label Text="男生组" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                                 <HorizontalStackLayout Grid.Column="1" Spacing="6">
-                                    <Label Text="{Binding MaleCell.DisplayText}" FontSize="16" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="{Binding MaleCell.DisplayText}" FontSize="16" TextColor="{StaticResource MobileTextPrimary}"/>
                                     <Border StrokeShape="RoundRectangle 4" Padding="4,0" BackgroundColor="#FEF3C7" IsVisible="{Binding MaleCell.IsAdjusted}" VerticalOptions="Center">
                                         <Label Text="调" FontSize="12" TextColor="#B45309"/>
                                     </Border>
-                                    <Label Text="{Binding MaleCell.Phone}" FontSize="14" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" IsVisible="{Binding MaleCell.HasPhone}"/>
+                                    <Label Text="{Binding MaleCell.Phone}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center" IsVisible="{Binding MaleCell.HasPhone}"/>
                                 </HorizontalStackLayout>
                             </Grid>
                             <!-- 女生组 -->
                             <Grid ColumnDefinitions="70,*" ColumnSpacing="8">
-                                <Label Text="女生组" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Label Text="女生组" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                                 <HorizontalStackLayout Grid.Column="1" Spacing="6">
-                                    <Label Text="{Binding FemaleCell.DisplayText}" FontSize="16" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="{Binding FemaleCell.DisplayText}" FontSize="16" TextColor="{StaticResource MobileTextPrimary}"/>
                                     <Border StrokeShape="RoundRectangle 4" Padding="4,0" BackgroundColor="#FEF3C7" IsVisible="{Binding FemaleCell.IsAdjusted}" VerticalOptions="Center">
                                         <Label Text="调" FontSize="12" TextColor="#B45309"/>
                                     </Border>
-                                    <Label Text="{Binding FemaleCell.Phone}" FontSize="14" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center" IsVisible="{Binding FemaleCell.HasPhone}"/>
+                                    <Label Text="{Binding FemaleCell.Phone}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center" IsVisible="{Binding FemaleCell.HasPhone}"/>
                                 </HorizontalStackLayout>
                             </Grid>
                         </VerticalStackLayout>
@@ -115,7 +115,7 @@
             </CollectionView.ItemTemplate>
             <CollectionView.Footer>
                 <Label Text="值班表生成、班务调整、成员/节假日维护与导出打印请在电脑端操作。" FontSize="14"
-                       TextColor="{StaticResource TextTertiary}" Margin="4,12,4,24"/>
+                       TextColor="{StaticResource MobileTextTertiary}" Margin="4,12,4,24"/>
             </CollectionView.Footer>
         </CollectionView>
 

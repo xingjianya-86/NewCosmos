@@ -64,61 +64,52 @@
         </Style>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="76,Auto,*,44">
+    <Grid RowDefinitions="64,Auto,*,40">
 
-        <!-- 顶部报头（纸墨档案风：朱砂竖条 + 宋体标题 + DM Mono kicker + 底部双线） -->
-        <Grid Grid.Row="0" ColumnDefinitions="6,*">
-
-            <!-- 左侧朱砂竖条（code.html .tab-strip） -->
-            <BoxView Grid.Column="0" Color="{StaticResource Seal}"/>
-
-            <Grid Grid.Column="1" RowDefinitions="*,3,4,1">
-                <Border Grid.Row="0" Style="{StaticResource TopBar}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-                        <!-- Logo 和标题（窗口变窄时标题截断收缩，避免把右侧操作区挤出窗口） -->
-                        <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                            <!-- 应用内 Logo：吉祥物图标（与系统图标同源，Resources\Images\mascot_icon.png） -->
-                            <Image Source="mascot_icon.png" WidthRequest="34" HeightRequest="34" Aspect="AspectFill" VerticalOptions="Center"/>
-                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
-                                <Label Text="NEWCOSMOS" FontFamily="{OnPlatform WinUI='DM Mono', Android='dmmono', Default='DM Mono'}"
-                                       FontSize="13" CharacterSpacing="3.6" TextColor="{StaticResource Seal}"/>
-                                <Label Text="{Binding Title}" FontSize="21" FontAttributes="Bold"
-                                       FontFamily="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"
-                                       TextColor="{StaticResource TextPrimary}" LineBreakMode="TailTruncation" MaxLines="1"/>
-                            </VerticalStackLayout>
-                        </Grid>
-
-                        <!-- 右侧操作区 -->
-                        <HorizontalStackLayout Grid.Column="1" Spacing="20">
-                            <!-- 当前日期 -->
-                            <HorizontalStackLayout Spacing="8">
-                                <Label Text="{OnPlatform WinUI='&#xE823;', Android='&#x1F4C5;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                                <Label Text="{Binding CurrentDateString}" FontSize="18" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                            </HorizontalStackLayout>
-
-                            <!-- 用户信息（显示真实姓名；姓名过长时截断，避免把设置按钮挤出窗口） -->
-                            <Border StrokeThickness="1" Stroke="{StaticResource LineStrong}" BackgroundColor="{StaticResource Gray100}" Padding="10,5" MaximumWidthRequest="260">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <Label Text="{OnPlatform WinUI='&#xE77B;', Android='&#x1F464;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="20" TextColor="{StaticResource Primary}" VerticalOptions="Center"/>
-                                    <Label Grid.Column="1" Text="{Binding CurrentUserDisplayName}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" LineBreakMode="TailTruncation" MaxLines="1"/>
-                                </Grid>
-                            </Border>
-
-                            <!-- 设置按钮 -->
-                            <Grid Style="{StaticResource TopIconButton}">
-                                <Grid.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding OpenSettingsCommand}"/>
-                                </Grid.GestureRecognizers>
-                                <Label Text="{OnPlatform WinUI='&#xE713;', Android='&#x2699;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" VerticalOptions="Center"/>
-                            </Grid>
-                        </HorizontalStackLayout>
+        <!-- 顶部栏（现代：白底 + 底部发丝线，无朱砂条 / 双线） -->
+        <Grid Grid.Row="0" RowDefinitions="*,1">
+            <Border Grid.Row="0" Style="{StaticResource TopBar}" Padding="20,0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <!-- Logo 和标题（窗口变窄时标题截断收缩，避免把右侧操作区挤出窗口） -->
+                    <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <!-- 应用内 Logo：吉祥物图标（与系统图标同源，Resources\Images\mascot_icon.png） -->
+                        <Image Source="mascot_icon.png" WidthRequest="32" HeightRequest="32" Aspect="AspectFill" VerticalOptions="Center"/>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="0">
+                            <Label Text="NEWCOSMOS" FontFamily="{OnPlatform WinUI='DM Mono', Android='dmmono', Default='DM Mono'}"
+                                   FontSize="10" CharacterSpacing="2.6" TextColor="{StaticResource Primary}"/>
+                            <Label Text="{Binding Title}" FontSize="19" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextPrimary}" LineBreakMode="TailTruncation" MaxLines="1"/>
+                        </VerticalStackLayout>
                     </Grid>
-                </Border>
 
-                <!-- 报头底部双线（3px 墨线 + 4px 间距 + 1px 细线，code.html 签名） -->
-                <BoxView Grid.Row="1" Color="{StaticResource Ink}"/>
-                <BoxView Grid.Row="3" Color="{StaticResource LineStrong}"/>
-            </Grid>
+                    <!-- 右侧操作区 -->
+                    <HorizontalStackLayout Grid.Column="1" Spacing="14" VerticalOptions="Center">
+                        <!-- 当前日期 -->
+                        <HorizontalStackLayout Spacing="6">
+                            <Label Text="{OnPlatform WinUI='&#xE823;', Android='&#x1F4C5;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="15" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Text="{Binding CurrentDateString}" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
+
+                        <!-- 用户信息（显示真实姓名；姓名过长时截断，避免把设置按钮挤出窗口） -->
+                        <Border StrokeThickness="0" BackgroundColor="{StaticResource Gray100}" StrokeShape="RoundRectangle 10" Padding="10,6" MaximumWidthRequest="240">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <Label Text="{OnPlatform WinUI='&#xE77B;', Android='&#x1F464;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                                <Label Grid.Column="1" Text="{Binding CurrentUserDisplayName}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" LineBreakMode="TailTruncation" MaxLines="1"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- 设置按钮 -->
+                        <Grid Style="{StaticResource TopIconButton}">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenSettingsCommand}"/>
+                            </Grid.GestureRecognizers>
+                            <Label Text="{OnPlatform WinUI='&#xE713;', Android='&#x2699;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="{StaticResource TextSecondary}" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Grid>
+                    </HorizontalStackLayout>
+                </Grid>
+            </Border>
+
+            <BoxView Grid.Row="1" Color="{StaticResource Gray200}"/>
         </Grid>
 
         <!-- 警告横幅区（Schema + 渐退期到期提醒） -->
@@ -127,9 +118,9 @@
             <!-- Schema警告横幅 -->
             <Border IsVisible="{Binding ShowSchemaWarning}"
                     BackgroundColor="{StaticResource WarningSoft}"
-                    StrokeShape="RoundRectangle 0"
+                    StrokeShape="RoundRectangle 10"
                     Padding="16,10"
-                    Margin="10,5,10,5">
+                    Margin="16,6,16,6">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                     <Label Grid.Column="0" Text="{OnPlatform WinUI='&#xE7BA;', Android='&#x26A0;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
                     <Label Grid.Column="1" Text="{Binding SchemaWarningMessage}" FontSize="18" TextColor="{StaticResource WarningDark}" VerticalOptions="Center" HorizontalOptions="Fill"/>
@@ -140,9 +131,9 @@
             <!-- 渐退期提醒横幅（点击跳转到渐退期管理页面） -->
             <Border IsVisible="{Binding ShowGracePeriodWarning}"
                     BackgroundColor="{StaticResource WarningSoft}"
-                    StrokeShape="RoundRectangle 0"
+                    StrokeShape="RoundRectangle 10"
                     Padding="16,10"
-                    Margin="10,5,10,5">
+                    Margin="16,6,16,6">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding NavigateToGracePeriodExpiringCommand}"/>
                 </Border.GestureRecognizers>
@@ -156,9 +147,9 @@
             <!-- 普惠高龄待办提醒横幅（点击跳转到普惠高龄登记列表页） -->
             <Border IsVisible="{Binding ShowElderlyReminder}"
                     BackgroundColor="{StaticResource WarningSoft}"
-                    StrokeShape="RoundRectangle 0"
+                    StrokeShape="RoundRectangle 10"
                     Padding="16,10"
-                    Margin="10,5,10,5">
+                    Margin="16,6,16,6">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding NavigateToElderlyPendingCommand}"/>
                 </Border.GestureRecognizers>
@@ -172,9 +163,9 @@
             <!-- 大学生毕业提醒横幅（点击跳转到大学生管理页面） -->
             <Border IsVisible="{Binding ShowCollegeStudentReminder}"
                     BackgroundColor="{StaticResource WarningSoft}"
-                    StrokeShape="RoundRectangle 0"
+                    StrokeShape="RoundRectangle 10"
                     Padding="16,10"
-                    Margin="10,5,10,5">
+                    Margin="16,6,16,6">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding NavigateToCollegeStudentCommand}"/>
                 </Border.GestureRecognizers>
@@ -188,9 +179,9 @@
             <!-- 死亡申报联动提醒横幅（点击跳转到死亡情况说明页面） -->
             <Border IsVisible="{Binding ShowDeathLinkageReminder}"
                     BackgroundColor="{StaticResource WarningSoft}"
-                    StrokeShape="RoundRectangle 0"
+                    StrokeShape="RoundRectangle 10"
                     Padding="16,10"
-                    Margin="10,5,10,5">
+                    Margin="16,6,16,6">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding NavigateToDeathStatementCommand}"/>
                 </Border.GestureRecognizers>
@@ -207,22 +198,24 @@
         <Grid Grid.Row="2" ColumnDefinitions="Auto,*">
 
             <!-- 左侧导航栏（分组 + 全部真实跳转；唯一就地项为首页） -->
-            <Border Grid.Column="0" Style="{StaticResource Sidebar}" WidthRequest="200">
+            <Border Grid.Column="0" Style="{StaticResource Sidebar}" WidthRequest="216">
                 <ScrollView>
                     <VerticalStackLayout Spacing="2" Padding="8,12">
 
                         <!-- ── 工作台 ── -->
                         <Label Text="工 作 台" Style="{StaticResource NavGroupHeader}"/>
 
-                        <Grid x:Name="NavHome" Style="{StaticResource SidebarNavItem}">
-                            <Grid.GestureRecognizers>
+                        <Border x:Name="NavHome" BackgroundColor="{StaticResource SidebarItemSelected}"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 10"
+                                HeightRequest="44" Margin="4,2">
+                            <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding NavigateCommand}" CommandParameter="Home"/>
-                            </Grid.GestureRecognizers>
-                            <HorizontalStackLayout Spacing="12" VerticalOptions="Center" Margin="16,0">
-                                <Label Text="{OnPlatform WinUI='&#xE80F;', Android='&#x2696;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="16" TextColor="White"/>
-                                <Label Text="首页" FontSize="16" TextColor="White"/>
+                            </Border.GestureRecognizers>
+                            <HorizontalStackLayout Spacing="12" VerticalOptions="Center" Margin="12,0">
+                                <Label Text="{OnPlatform WinUI='&#xE80F;', Android='&#x2696;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="17" TextColor="{StaticResource Primary}"/>
+                                <Label Text="首页" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                             </HorizontalStackLayout>
-                        </Grid>
+                        </Border>
 
                         <!-- ── 救助业务 ── -->
                         <Label Text="{x:Static constants:ModuleCategoryConstants.BUSINESS}" Style="{StaticResource NavGroupHeader}"/>
@@ -370,61 +363,68 @@
                 <ScrollView Grid.Column="0">
                     <VerticalStackLayout Padding="20" Spacing="20">
 
-                        <!-- 统计概览区（宋体小标题 + 朱砂短横，code.html .stat .k 风格） -->
-                        <HorizontalStackLayout Spacing="10" Margin="0,0,0,8">
-                            <BoxView WidthRequest="14" HeightRequest="2" Color="{StaticResource Seal}" VerticalOptions="Center"/>
-                            <Label Text="数据概览" FontSize="19" FontAttributes="Bold"
-                                   FontFamily="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"
-                                   TextColor="{StaticResource TextPrimary}"/>
-                        </HorizontalStackLayout>
+                        <!-- 统计概览区（现代：白卡 + 语义色图标，数值统一深墨） -->
+                        <Label Text="数据概览" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" Margin="0,4,0,0"/>
 
                         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="16">
 
                             <!-- 本月总新增 -->
-                            <Border Grid.Column="0" Style="{StaticResource StatCard}" Background="{StaticResource StatCardBlueGradient}">
-                                <VerticalStackLayout Spacing="8">
-                                    <HorizontalStackLayout Spacing="8">
-                                        <Label Text="{OnPlatform WinUI='&#xE73E;', Android='&#x2713;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="White"/>
-                                        <Label Text="本月总新增" FontSize="18" TextColor="White" Opacity="0.9"/>
+                            <Border Grid.Column="0" BackgroundColor="{StaticResource CardBackground}" Stroke="{StaticResource Line}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 16" Padding="18">
+                                <VerticalStackLayout Spacing="10">
+                                    <HorizontalStackLayout Spacing="10">
+                                        <Border WidthRequest="34" HeightRequest="34" BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                            <Label Text="&#xE73E;" FontFamily="Segoe Fluent Icons" FontSize="17" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                        </Border>
+                                        <Label Text="本月总新增" FontSize="15" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                     </HorizontalStackLayout>
-                                    <Label Text="{Binding MonthlyNewAdditions}" FontSize="38" FontAttributes="Bold" TextColor="White"/>
-                                    <Label Text="统计周期内 新入保（户）" FontSize="16" TextColor="White" Opacity="0.8"/>
+                                    <Label Text="{Binding MonthlyNewAdditions}" FontSize="32" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="统计周期内 新入保（户）" FontSize="13" TextColor="{StaticResource TextTertiary}"/>
                                 </VerticalStackLayout>
                             </Border>
 
                             <!-- 本月总退出 -->
-                            <Border Grid.Column="1" Style="{StaticResource StatCard}" Background="{StaticResource StatCardGreenGradient}">
-                                <VerticalStackLayout Spacing="8">
-                                    <HorizontalStackLayout Spacing="8">
-                                        <Label Text="{OnPlatform WinUI='&#xE7E8;', Android='&#x1F6AA;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="White"/>
-                                        <Label Text="本月总退出" FontSize="18" TextColor="White" Opacity="0.9"/>
+                            <Border Grid.Column="1" BackgroundColor="{StaticResource CardBackground}" Stroke="{StaticResource Line}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 16" Padding="18">
+                                <VerticalStackLayout Spacing="10">
+                                    <HorizontalStackLayout Spacing="10">
+                                        <Border WidthRequest="34" HeightRequest="34" BackgroundColor="{StaticResource SuccessSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                            <Label Text="&#xE7E8;" FontFamily="Segoe Fluent Icons" FontSize="17" TextColor="{StaticResource SecondaryDark}" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                        </Border>
+                                        <Label Text="本月总退出" FontSize="15" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                     </HorizontalStackLayout>
-                                    <Label Text="{Binding MonthlyExits}" FontSize="38" FontAttributes="Bold" TextColor="White"/>
-                                    <Label Text="统计周期内 停保退出（户）" FontSize="16" TextColor="White" Opacity="0.8"/>
+                                    <Label Text="{Binding MonthlyExits}" FontSize="32" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="统计周期内 停保退出（户）" FontSize="13" TextColor="{StaticResource TextTertiary}"/>
                                 </VerticalStackLayout>
                             </Border>
 
                             <!-- 新申请经济核对 -->
-                            <Border Grid.Column="2" Style="{StaticResource StatCard}" Background="{StaticResource StatCardOrangeGradient}">
-                                <VerticalStackLayout Spacing="8">
-                                    <HorizontalStackLayout Spacing="8">
-                                        <Label Text="{OnPlatform WinUI='&#xE721;', Android='&#x1F50D;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="White"/>
-                                        <Label Text="新申请经济核对" FontSize="18" TextColor="White" Opacity="0.9"/>
+                            <Border Grid.Column="2" BackgroundColor="{StaticResource CardBackground}" Stroke="{StaticResource Line}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 16" Padding="18">
+                                <VerticalStackLayout Spacing="10">
+                                    <HorizontalStackLayout Spacing="10">
+                                        <Border WidthRequest="34" HeightRequest="34" BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                            <Label Text="&#xE721;" FontFamily="Segoe Fluent Icons" FontSize="17" TextColor="{StaticResource WarningDark}" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                        </Border>
+                                        <Label Text="新申请经济核对" FontSize="15" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                     </HorizontalStackLayout>
-                                    <Label Text="{Binding NewAssetChecks}" FontSize="38" FontAttributes="Bold" TextColor="White"/>
-                                    <Label Text="统计周期内 已申未出报告（件）" FontSize="16" TextColor="White" Opacity="0.8"/>
+                                    <Label Text="{Binding NewAssetChecks}" FontSize="32" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="统计周期内 已申未出报告（件）" FontSize="13" TextColor="{StaticResource TextTertiary}"/>
                                 </VerticalStackLayout>
                             </Border>
 
                             <!-- 本月新增高龄老人 -->
-                            <Border Grid.Column="3" Style="{StaticResource StatCard}" Background="{StaticResource StatCardPurpleGradient}">
-                                <VerticalStackLayout Spacing="8">
-                                    <HorizontalStackLayout Spacing="8">
-                                        <Label Text="{OnPlatform WinUI='&#xE7B8;', Android='&#x1F474;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="18" TextColor="White"/>
-                                        <Label Text="本月新增高龄老人" FontSize="18" TextColor="White" Opacity="0.9"/>
+                            <Border Grid.Column="3" BackgroundColor="{StaticResource CardBackground}" Stroke="{StaticResource Line}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 16" Padding="18">
+                                <VerticalStackLayout Spacing="10">
+                                    <HorizontalStackLayout Spacing="10">
+                                        <Border WidthRequest="34" HeightRequest="34" BackgroundColor="#F5F3FF" StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                            <Label Text="&#xE7B8;" FontFamily="Segoe Fluent Icons" FontSize="17" TextColor="#7C3AED" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                        </Border>
+                                        <Label Text="本月新增高龄老人" FontSize="15" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                     </HorizontalStackLayout>
-                                    <Label Text="{Binding MonthlyNewElderly}" FontSize="38" FontAttributes="Bold" TextColor="White"/>
-                                    <Label Text="自然月受理登记（人）" FontSize="16" TextColor="White" Opacity="0.8"/>
+                                    <Label Text="{Binding MonthlyNewElderly}" FontSize="32" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                    <Label Text="自然月受理登记（人）" FontSize="13" TextColor="{StaticResource TextTertiary}"/>
                                 </VerticalStackLayout>
                             </Border>
 
@@ -438,13 +438,9 @@
                                 <DataTemplate x:DataType="ModuleGroup">
                                     <VerticalStackLayout Spacing="0">
 
-                                        <!-- 分组标题（宋体小标题 + 朱砂短横，与数据概览同语言） -->
-                                        <HorizontalStackLayout Spacing="10" Margin="0,12,0,8">
-                                            <BoxView WidthRequest="14" HeightRequest="2" Color="{StaticResource Seal}" VerticalOptions="Center"/>
-                                            <Label Text="{Binding Title}" FontSize="19" FontAttributes="Bold"
-                                                   FontFamily="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"
-                                                   TextColor="{StaticResource TextPrimary}"/>
-                                        </HorizontalStackLayout>
+                                        <!-- 分组标题（现代：无装饰短横，直接标题） -->
+                                        <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold"
+                                               TextColor="{StaticResource TextPrimary}" Margin="0,18,0,10"/>
 
                                         <!-- 组内卡片（3 列流动排位，Row/Col 由 MainViewModel.RebuildDashboard 写入） -->
                                         <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="16"
@@ -517,28 +513,29 @@
         </Grid>
 
         <!-- 底部状态栏 -->
+        <BoxView Grid.Row="3" VerticalOptions="Start" HeightRequest="1" Color="{StaticResource Gray200}"/>
         <Border Grid.Row="3" Style="{StaticResource StatusBar}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
-                <HorizontalStackLayout Grid.Column="0" Spacing="16">
+                <HorizontalStackLayout Grid.Column="0" Spacing="14">
                     <HorizontalStackLayout Spacing="6">
-                        <Label Text="数据库:" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                        <Label Text="{Binding DatabaseStatusMessage}" FontSize="16" FontAttributes="Bold" VerticalOptions="Center"/>
+                        <Label Text="数据库:" FontSize="13" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                        <Label Text="{Binding DatabaseStatusMessage}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center"/>
                     </HorizontalStackLayout>
                     <BoxView WidthRequest="1" HeightRequest="12" BackgroundColor="{StaticResource Gray300}"/>
                     <HorizontalStackLayout Spacing="6">
-                        <Label Text="版本:" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                        <Label Text="{Binding AppVersion}" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                        <Button Text="检查更新" Style="{StaticResource ButtonOutline}" FontSize="14"
-                                HeightRequest="26" Padding="10,0" MinimumWidthRequest="0"
+                        <Label Text="版本:" FontSize="13" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                        <Label Text="{Binding AppVersion}" FontSize="13" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                        <Button Text="检查更新" Style="{StaticResource ButtonOutline}" FontSize="12"
+                                HeightRequest="24" Padding="10,0" MinimumWidthRequest="0"
                                 VerticalOptions="Center" Margin="6,0,0,0"
                                 Command="{Binding CheckForUpdatesCommand}"/>
-                        <Button Text="更新日志" Style="{StaticResource ButtonOutline}" FontSize="14"
-                                HeightRequest="26" Padding="10,0" MinimumWidthRequest="0"
+                        <Button Text="更新日志" Style="{StaticResource ButtonOutline}" FontSize="12"
+                                HeightRequest="24" Padding="10,0" MinimumWidthRequest="0"
                                 VerticalOptions="Center" Margin="6,0,0,0"
                                 Command="{Binding NavigateCommand}" CommandParameter="UpdateLog"/>
                     </HorizontalStackLayout>
                 </HorizontalStackLayout>
-                <Label Grid.Column="2" Text="© 2026 帝皇权杖δ-me13 社会救助管理系统" FontSize="16" TextColor="{StaticResource TextTertiary}" HorizontalOptions="End"/>
+                <Label Grid.Column="2" Text="© 2026 帝皇权杖δ-me13 社会救助管理系统" FontSize="13" TextColor="{StaticResource TextTertiary}" HorizontalOptions="End"/>
             </Grid>
         </Border>
 

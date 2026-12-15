@@ -43,6 +43,13 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
     private Dictionary<string, string> _applicationReasonCodeMap = new();
     private Dictionary<string, string> _villageCodeMap = new();
 
+    // 居住地址（实际居住地）五级区划级联：名称 → 区划 ID（按上级 ID 查下级用）
+    private readonly Dictionary<string, int> _residenceProvinceIdMap = new();
+    private readonly Dictionary<string, int> _residenceDistrictIdMap = new();
+    private readonly Dictionary<string, int> _residenceTownIdMap = new();
+    private int _residenceCascadeVersion;
+    private bool _isLoadingResidenceRegion;
+
     #region 集合属性
     public ObservableCollection<AssetCheckItemDto> Applicants { get; } = new();
     public ObservableCollection<string> Relationships { get; } = new();
@@ -50,6 +57,13 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
     public ObservableCollection<string> IdTypes { get; } = new();
     public ObservableCollection<string> Villages { get; } = new();
     public ObservableCollection<string> ApplicationReasons { get; } = new();
+
+    // 居住地址（实际居住地）五级联动：省 → 市 → 区县 → 乡镇/街道 → 村/社区，全国可选（nc_regions_*）
+    public ObservableCollection<string> ResidenceProvinceOptions { get; } = new();
+    public ObservableCollection<string> ResidenceCityOptions { get; } = new();
+    public ObservableCollection<string> ResidenceDistrictOptions { get; } = new();
+    public ObservableCollection<string> ResidenceTownOptions { get; } = new();
+    public ObservableCollection<string> ResidenceVillageOptions { get; } = new();
 
     #endregion
 
@@ -64,11 +78,37 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
     [ObservableProperty]
     private string _familyAddressDetail = string.Empty;
 
-    /// <summary>
-    /// 居住地址（授权承诺书 {居住地址}，必填）：随申请落库，重打与首次打印同源。
-    /// </summary>
+    // ── 居住地址（授权承诺书 {居住地址}，必填）：实际居住地，拆为「五级区划（全国）+ 详细地址」两项 ──
+
     [ObservableProperty]
-    private string _residenceAddress = string.Empty;
+    private string _selectedResidenceProvince = string.Empty;
+
+    [ObservableProperty]
+    private string _selectedResidenceCity = string.Empty;
+
+    [ObservableProperty]
+    private string _selectedResidenceDistrict = string.Empty;
+
+    [ObservableProperty]
+    private string _selectedResidenceTown = string.Empty;
+
+    [ObservableProperty]
+    private string _selectedResidenceVillage = string.Empty;
+
+    [ObservableProperty]
+    private string _residenceDetail = string.Empty;
+
+    /// <summary>
+    /// 居住地址全文（授权承诺书 {居住地址}，必填）：省+市+区县+乡镇+村社区+详细地址。
+    /// 随申请落库，重打与首次打印同源（<see cref="AddressResolver.BuildFullResidenceAddress"/>）。
+    /// </summary>
+    public string ResidenceAddress => AddressResolver.BuildFullResidenceAddress(
+        SelectedResidenceProvince,
+        SelectedResidenceCity,
+        SelectedResidenceDistrict,
+        SelectedResidenceTown,
+        SelectedResidenceVillage,
+        ResidenceDetail);
 
     [ObservableProperty]
     private string _selectedApplicationReason = string.Empty;
@@ -161,6 +201,7 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
             InitializeApplicants();
 
             await LoadOperatorInfoAsync();
+            await LoadResidenceRegionsAsync();
             await LoadRelationshipsAsync();
             await LoadApplicationReasonsAsync();
             await LoadIdTypesAsync();
@@ -281,6 +322,399 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
             _logger.LogError(ex, "加载乡镇列表失败");
         }
     }
+
+    #region 居住地址区划级联（全国；实际居住地，不受户籍乡镇范围限制）
+
+    /// <summary>
+    /// 加载居住地址五级区划（省 → 市 → 区县 → 乡镇/街道 → 村/社区，数据源 nc_regions_*，全国可选），
+    /// 并默认定位到经办人所属省/市/县/镇；村/社区与详细地址留空，由用户明确选择实际居住地后填写。
+    /// </summary>
+    private async Task LoadResidenceRegionsAsync()
+    {
+        try
+        {
+            var provincesResult = await _regionService.GetProvincesAsync(CancellationToken);
+            if (provincesResult.IsFailure)
+            {
+                _logger.Warn($"加载居住地址省级区划失败，居住地区无法选择: {provincesResult.Message}");
+                return;
+            }
+
+            var provinces = provincesResult.Value
+                .Where(p => p.IsActive && !string.IsNullOrWhiteSpace(p.ProvinceName))
+                .ToList();
+
+            SetResidenceSafely(() =>
+            {
+                ResidenceProvinceOptions.Clear();
+                _residenceProvinceIdMap.Clear();
+                foreach (var province in provinces)
+                {
+                    ResidenceProvinceOptions.Add(province.ProvinceName);
+                    _residenceProvinceIdMap[province.ProvinceName] = province.Id;
+                }
+            });
+
+            if (provinces.Count == 0)
+            {
+                _logger.Warn("省级区划为空，居住地区无法选择");
+                return;
+            }
+
+            // 版本号在反查默认区划前占位：期间用户若已手动切换省份（version 递增），本次默认定位作废
+            var version = ++_residenceCascadeVersion;
+            var preferred = await ResolveOperatorResidenceRegionAsync();
+            if (version != _residenceCascadeVersion) return;
+
+            var provinceName = PickResidenceOption(ResidenceProvinceOptions, preferred.Province)
+                ?? PickResidenceOption(ResidenceProvinceOptions, DefaultValuesConstants.HOME_PROVINCE)
+                ?? ResidenceProvinceOptions[0];
+            SetResidenceSafely(() => SelectedResidenceProvince = provinceName);
+
+            await LoadResidenceCitiesAsync(provinceName, version);
+            if (version != _residenceCascadeVersion) return;
+
+            var cityName = PickResidenceOption(ResidenceCityOptions, preferred.City);
+            if (cityName == null) return;
+            SetResidenceSafely(() => SelectedResidenceCity = cityName);
+
+            await LoadResidenceDistrictsAsync(cityName, version);
+            if (version != _residenceCascadeVersion) return;
+
+            var districtName = PickResidenceOption(ResidenceDistrictOptions, preferred.County);
+            if (districtName == null) return;
+            SetResidenceSafely(() => SelectedResidenceDistrict = districtName);
+
+            await LoadResidenceTownsAsync(districtName, version);
+            if (version != _residenceCascadeVersion) return;
+
+            var townName = PickResidenceOption(ResidenceTownOptions, preferred.Town);
+            if (townName == null) return;
+            SetResidenceSafely(() => SelectedResidenceTown = townName);
+
+            await LoadResidenceVillagesAsync(townName, version);
+        }
+        catch (OperationCanceledException)
+        {
+            // 页面离开/重新初始化导致加载取消：不视为错误
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "加载居住地址区划失败");
+        }
+    }
+
+    /// <summary>经办人所属区划反查（镇 → 县 → 市 → 省），仅用于默认定位，不限制可选范围。</summary>
+    private async Task<(string? Province, string? City, string? County, string? Town)> ResolveOperatorResidenceRegionAsync()
+    {
+        if (!_operatorTownId.HasValue) return (null, null, null, null);
+
+        var townResult = await _regionService.GetTownByIdAsync(_operatorTownId.Value, CancellationToken);
+        if (townResult.IsFailure || townResult.Value == null) return (null, null, null, null);
+        var town = townResult.Value;
+
+        var countyResult = await _regionService.GetCountyByIdAsync(town.CountyId, CancellationToken);
+        if (countyResult.IsFailure || countyResult.Value == null)
+            return (null, null, null, town.TownName);
+        var county = countyResult.Value;
+
+        var citiesResult = await _regionService.GetCitiesAsync(CancellationToken);
+        if (citiesResult.IsFailure)
+        {
+            _logger.Warn($"加载地级市列表失败，居住地址默认定位跳过市级: {citiesResult.Message}");
+            return (null, county.CityName, county.CountyName, town.TownName);
+        }
+
+        // RegionCounty 只存市名文本，RegionCity 才带 ProvinceId → 经市名反查省
+        var city = citiesResult.Value.FirstOrDefault(c =>
+            string.Equals(c.CityName, county.CityName, StringComparison.Ordinal));
+        string? provinceName = null;
+        if (city?.ProvinceId is int provinceId)
+        {
+            var provincesResult = await _regionService.GetProvincesAsync(CancellationToken);
+            if (provincesResult.IsSuccess)
+                provinceName = provincesResult.Value.FirstOrDefault(p => p.Id == provinceId)?.ProvinceName;
+        }
+
+        return (provinceName, county.CityName, county.CountyName, town.TownName);
+    }
+
+    private static string? PickResidenceOption(IEnumerable<string> options, string? preferred) =>
+        !string.IsNullOrWhiteSpace(preferred) && options.Contains(preferred) ? preferred : null;
+
+    /// <summary>程序赋值/清空居住地区划时屏蔽 OnSelectedResidence*Changed 触发的级联加载。</summary>
+    private void SetResidenceSafely(Action assign)
+    {
+        _isLoadingResidenceRegion = true;
+        try
+        {
+            assign();
+        }
+        finally
+        {
+            _isLoadingResidenceRegion = false;
+        }
+    }
+
+    private async Task LoadResidenceCitiesAsync(string provinceName, int version)
+    {
+        if (string.IsNullOrWhiteSpace(provinceName)
+            || !_residenceProvinceIdMap.TryGetValue(provinceName, out var provinceId))
+        {
+            SetResidenceSafely(ResidenceCityOptions.Clear);
+            return;
+        }
+
+        var result = await _regionService.GetCitiesByProvinceIdAsync(provinceId, CancellationToken);
+        if (version != _residenceCascadeVersion) return;
+
+        if (result.IsFailure)
+        {
+            _logger.Warn($"加载居住地址地级市失败: {result.Message}");
+            SetResidenceSafely(ResidenceCityOptions.Clear);
+            return;
+        }
+
+        SetResidenceSafely(() =>
+        {
+            ResidenceCityOptions.Clear();
+            foreach (var city in result.Value.Where(c => c.IsActive && !string.IsNullOrWhiteSpace(c.CityName)))
+                ResidenceCityOptions.Add(city.CityName);
+        });
+    }
+
+    private async Task LoadResidenceDistrictsAsync(string cityName, int version)
+    {
+        if (string.IsNullOrWhiteSpace(cityName))
+        {
+            SetResidenceSafely(ClearResidenceDistrictOptions);
+            return;
+        }
+
+        var result = await _regionService.GetCountiesByCityAsync(cityName, CancellationToken);
+        if (version != _residenceCascadeVersion) return;
+
+        if (result.IsFailure)
+        {
+            _logger.Warn($"加载居住地址区县失败: {result.Message}");
+            SetResidenceSafely(ClearResidenceDistrictOptions);
+            return;
+        }
+
+        SetResidenceSafely(() =>
+        {
+            ClearResidenceDistrictOptions();
+            foreach (var county in result.Value.Where(c => c.IsActive && !string.IsNullOrWhiteSpace(c.CountyName)))
+            {
+                ResidenceDistrictOptions.Add(county.CountyName);
+                _residenceDistrictIdMap[county.CountyName] = county.Id;
+            }
+        });
+    }
+
+    private void ClearResidenceDistrictOptions()
+    {
+        ResidenceDistrictOptions.Clear();
+        _residenceDistrictIdMap.Clear();
+    }
+
+    private async Task LoadResidenceTownsAsync(string districtName, int version)
+    {
+        if (string.IsNullOrWhiteSpace(districtName)
+            || !_residenceDistrictIdMap.TryGetValue(districtName, out var countyId))
+        {
+            SetResidenceSafely(ClearResidenceTownOptions);
+            return;
+        }
+
+        var result = await _regionService.GetTownsByCountyIdAsync(countyId, CancellationToken);
+        if (version != _residenceCascadeVersion) return;
+
+        if (result.IsFailure)
+        {
+            _logger.Warn($"加载居住地址乡镇/街道失败: {result.Message}");
+            SetResidenceSafely(ClearResidenceTownOptions);
+            return;
+        }
+
+        SetResidenceSafely(() =>
+        {
+            ClearResidenceTownOptions();
+            foreach (var town in result.Value.Where(t => t.IsActive && !string.IsNullOrWhiteSpace(t.TownName)))
+            {
+                ResidenceTownOptions.Add(town.TownName);
+                _residenceTownIdMap[town.TownName] = town.Id;
+            }
+        });
+    }
+
+    private void ClearResidenceTownOptions()
+    {
+        ResidenceTownOptions.Clear();
+        _residenceTownIdMap.Clear();
+    }
+
+    private async Task LoadResidenceVillagesAsync(string townName, int version)
+    {
+        if (string.IsNullOrWhiteSpace(townName)
+            || !_residenceTownIdMap.TryGetValue(townName, out var townId))
+        {
+            SetResidenceSafely(ResidenceVillageOptions.Clear);
+            return;
+        }
+
+        var result = await _regionService.GetVillagesByTownIdAsync(townId, CancellationToken);
+        if (version != _residenceCascadeVersion) return;
+
+        if (result.IsFailure)
+        {
+            _logger.Warn($"加载居住地址村/社区失败: {result.Message}");
+            SetResidenceSafely(ResidenceVillageOptions.Clear);
+            return;
+        }
+
+        SetResidenceSafely(() =>
+        {
+            ResidenceVillageOptions.Clear();
+            foreach (var village in result.Value.Where(v => v.IsActive && !string.IsNullOrWhiteSpace(v.VillageName)))
+                ResidenceVillageOptions.Add(village.VillageName);
+        });
+    }
+
+    // ── 用户切换地区后的级联重载（清空下级选项与选中项，不自动代选，避免误选非实际居住地）──
+
+    private async Task ReloadResidenceAfterProvinceChangedAsync(string provinceName)
+    {
+        var version = ++_residenceCascadeVersion;
+        SetResidenceSafely(() =>
+        {
+            SelectedResidenceCity = string.Empty;
+            SelectedResidenceDistrict = string.Empty;
+            SelectedResidenceTown = string.Empty;
+            SelectedResidenceVillage = string.Empty;
+            ResidenceCityOptions.Clear();
+            ClearResidenceDistrictOptions();
+            ClearResidenceTownOptions();
+            ResidenceVillageOptions.Clear();
+        });
+
+        if (string.IsNullOrWhiteSpace(provinceName)) return;
+        try
+        {
+            await LoadResidenceCitiesAsync(provinceName, version);
+        }
+        catch (OperationCanceledException)
+        {
+            // 新选择抢占/页面离开：旧加载作废
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "切换居住地址省份后加载地级市失败");
+        }
+    }
+
+    private async Task ReloadResidenceAfterCityChangedAsync(string cityName)
+    {
+        var version = ++_residenceCascadeVersion;
+        SetResidenceSafely(() =>
+        {
+            SelectedResidenceDistrict = string.Empty;
+            SelectedResidenceTown = string.Empty;
+            SelectedResidenceVillage = string.Empty;
+            ClearResidenceDistrictOptions();
+            ClearResidenceTownOptions();
+            ResidenceVillageOptions.Clear();
+        });
+
+        if (string.IsNullOrWhiteSpace(cityName)) return;
+        try
+        {
+            await LoadResidenceDistrictsAsync(cityName, version);
+        }
+        catch (OperationCanceledException)
+        {
+            // 新选择抢占/页面离开：旧加载作废
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "切换居住地址城市后加载区县失败");
+        }
+    }
+
+    private async Task ReloadResidenceAfterDistrictChangedAsync(string districtName)
+    {
+        var version = ++_residenceCascadeVersion;
+        SetResidenceSafely(() =>
+        {
+            SelectedResidenceTown = string.Empty;
+            SelectedResidenceVillage = string.Empty;
+            ClearResidenceTownOptions();
+            ResidenceVillageOptions.Clear();
+        });
+
+        if (string.IsNullOrWhiteSpace(districtName)) return;
+        try
+        {
+            await LoadResidenceTownsAsync(districtName, version);
+        }
+        catch (OperationCanceledException)
+        {
+            // 新选择抢占/页面离开：旧加载作废
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "切换居住地址区县后加载乡镇/街道失败");
+        }
+    }
+
+    private async Task ReloadResidenceAfterTownChangedAsync(string townName)
+    {
+        var version = ++_residenceCascadeVersion;
+        SetResidenceSafely(() =>
+        {
+            SelectedResidenceVillage = string.Empty;
+            ResidenceVillageOptions.Clear();
+        });
+
+        if (string.IsNullOrWhiteSpace(townName)) return;
+        try
+        {
+            await LoadResidenceVillagesAsync(townName, version);
+        }
+        catch (OperationCanceledException)
+        {
+            // 新选择抢占/页面离开：旧加载作废
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "切换居住地址乡镇/街道后加载村/社区失败");
+        }
+    }
+
+    /// <summary>清空居住地区划（五级选中项、选项缓存与详细地址），并重新加载默认区划。</summary>
+    private void ClearResidenceRegion()
+    {
+        _ = ++_residenceCascadeVersion;
+        SetResidenceSafely(() =>
+        {
+            SelectedResidenceProvince = string.Empty;
+            SelectedResidenceCity = string.Empty;
+            SelectedResidenceDistrict = string.Empty;
+            SelectedResidenceTown = string.Empty;
+            SelectedResidenceVillage = string.Empty;
+            ResidenceDetail = string.Empty;
+            ResidenceProvinceOptions.Clear();
+            ResidenceCityOptions.Clear();
+            ClearResidenceDistrictOptions();
+            ClearResidenceTownOptions();
+            ResidenceVillageOptions.Clear();
+            _residenceProvinceIdMap.Clear();
+        });
+        OnPropertyChanged(nameof(ResidenceAddress));
+        _ = LoadResidenceRegionsAsync();
+    }
+
+    #endregion
 
     private async Task LoadRelationshipsAsync()
     {
@@ -439,6 +873,46 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
     partial void OnFamilyAddressDetailChanged(string value)
     {
         OnPropertyChanged(nameof(FamilyAddress));
+    }
+
+    // 居住地址：上级变化 → 清空并重载下级（全国五级联动）；任意一级变化 → 通知完整地址刷新
+
+    partial void OnSelectedResidenceProvinceChanged(string value)
+    {
+        if (_isLoadingResidenceRegion) return;
+        _ = ReloadResidenceAfterProvinceChangedAsync(value);
+        OnPropertyChanged(nameof(ResidenceAddress));
+    }
+
+    partial void OnSelectedResidenceCityChanged(string value)
+    {
+        if (_isLoadingResidenceRegion) return;
+        _ = ReloadResidenceAfterCityChangedAsync(value);
+        OnPropertyChanged(nameof(ResidenceAddress));
+    }
+
+    partial void OnSelectedResidenceDistrictChanged(string value)
+    {
+        if (_isLoadingResidenceRegion) return;
+        _ = ReloadResidenceAfterDistrictChangedAsync(value);
+        OnPropertyChanged(nameof(ResidenceAddress));
+    }
+
+    partial void OnSelectedResidenceTownChanged(string value)
+    {
+        if (_isLoadingResidenceRegion) return;
+        _ = ReloadResidenceAfterTownChangedAsync(value);
+        OnPropertyChanged(nameof(ResidenceAddress));
+    }
+
+    partial void OnSelectedResidenceVillageChanged(string value)
+    {
+        OnPropertyChanged(nameof(ResidenceAddress));
+    }
+
+    partial void OnResidenceDetailChanged(string value)
+    {
+        OnPropertyChanged(nameof(ResidenceAddress));
     }
 
     partial void OnIsAgentChanged(bool value)
@@ -795,7 +1269,7 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
         ApplicationDate = DateTime.Today;
         SelectedVillage = Villages.FirstOrDefault() ?? string.Empty;
         FamilyAddressDetail = string.Empty;
-        ResidenceAddress = string.Empty;
+        ClearResidenceRegion();
         SelectedApplicationReason = ApplicationReasons.FirstOrDefault() ?? string.Empty;
         ContactPhone = string.Empty;
         _isInitialized = false;
@@ -835,8 +1309,16 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(FamilyAddressDetail))
             return "请填写详细地址";
 
-        if (string.IsNullOrWhiteSpace(ResidenceAddress))
-            return "请填写居住地址";
+        // 居住地址拆为两项必填：地区（五级区划全国联动）+ 详细地址
+        if (string.IsNullOrWhiteSpace(SelectedResidenceProvince)
+            || string.IsNullOrWhiteSpace(SelectedResidenceCity)
+            || string.IsNullOrWhiteSpace(SelectedResidenceDistrict)
+            || string.IsNullOrWhiteSpace(SelectedResidenceTown)
+            || string.IsNullOrWhiteSpace(SelectedResidenceVillage))
+            return "请选择居住地址所在地区（省/市/区县/乡镇/村社区）";
+
+        if (string.IsNullOrWhiteSpace(ResidenceDetail))
+            return "请填写居住详细地址";
 
         if (string.IsNullOrWhiteSpace(SelectedApplicationReason))
             return "请选择申请原因";

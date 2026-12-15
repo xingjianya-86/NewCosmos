@@ -47,6 +47,8 @@ public static class TemplateFieldKeyValidator
 
         var issues = new List<string>();
         var seenPlaceholders = new HashSet<string>(StringComparer.Ordinal);
+        // 同一未知基础键（HEAD_XXX_1..N）只报一次，避免月报 10 行表刷出 10 条同类警告。
+        var reportedUnknownKeys = new HashSet<string>(StringComparer.Ordinal);
 
         for (var i = 0; i < fields.Count; i++)
         {
@@ -58,10 +60,14 @@ public static class TemplateFieldKeyValidator
                 continue;
             }
 
-            if (!Whitelist.Value.Contains(key))
+            if (!TemplateRowFieldKeys.IsKnownFieldKey(key, Whitelist.Value))
             {
-                issues.Add($"第 {i + 1} 行：fieldKey『{key}』不在 FieldKeys 白名单——新键须先在 Constants\\FieldKeys.*.cs " +
-                           "声明（值=键名、禁中文），并在供给该模板的 Builder 中双写供给");
+                var label = TemplateRowFieldKeys.TryGetIndexedBase(key, out var baseKey) ? baseKey : key;
+                if (reportedUnknownKeys.Add(label))
+                {
+                    issues.Add($"第 {i + 1} 行：fieldKey『{label}』不在 FieldKeys / TemplateRowFieldKeys 白名单——" +
+                               "新键须先在 Constants\\TemplateRowFieldKeys.cs 声明基础键，并在供给该模板的 Builder 中双写供给");
+                }
             }
 
             var ph = f?.Placeholder;

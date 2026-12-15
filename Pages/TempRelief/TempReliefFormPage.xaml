@@ -17,29 +17,18 @@
 
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="0">
 
-        <!-- 顶部标题栏 -->
-        <Border Grid.Row="0" Padding="20,14" BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
-            <Border.Shadow>
-                <Shadow Brush="{StaticResource PrimaryDark}" Offset="0,4" Radius="8" Opacity="0.3"/>
-            </Border.Shadow>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                <Button Text="{OnPlatform WinUI='&#xE72B;', Android='&#x2190;'}"
-                        FontFamily="{OnPlatform WinUI='Segoe MDL2 Assets', Android=''}"
-                        BackgroundColor="Transparent"
-                        TextColor="{StaticResource White}"
-                        FontSize="22"
-                        Command="{Binding CancelCommand}"
-                        VerticalOptions="Center"
-                        Padding="8"/>
-                <HorizontalStackLayout Grid.Column="1" Spacing="14" VerticalOptions="Center">
-                    <Label Text="{OnPlatform WinUI='&#xE7B8;', Android='&#x1F474;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="28" TextColor="{StaticResource White}"/>
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="临时救助申请" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource White}"/>
-                        <Label Text="申请人来源仅限导入台账库与最低生活保障申请库" FontSize="15" TextColor="{StaticResource PrimarySoft}" Opacity="0.9"/>
-                    </VerticalStackLayout>
-                </HorizontalStackLayout>
+        <!-- 顶部标题栏 - 扁平白底（与全站页头一致） -->
+        <Border Grid.Row="0" Padding="16,12" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <components:BackButton Grid.Column="0" Command="{Binding CancelCommand}"
+                                       IconColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="临时救助申请" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                    <Label Text="申请人来源仅限导入台账库与最低生活保障申请库" FontSize="13" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation"/>
+                </VerticalStackLayout>
             </Grid>
         </Border>
+        <BoxView Grid.Row="0" VerticalOptions="End" HeightRequest="1" Color="{StaticResource Line}"/>
 
         <!-- Tab 栏（视觉顺序）：类型与申请人 / 家庭成员 / 申请信息 / 金额与公示 -->
         <Grid Grid.Row="1"

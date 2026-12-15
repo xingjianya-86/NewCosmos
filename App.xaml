@@ -11,6 +11,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Resources/Styles/Colors.xaml"/>
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml"/>
+                <ResourceDictionary Source="Resources/Styles/MobileStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             
             <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter"/>

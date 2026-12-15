@@ -468,6 +468,10 @@ public class ConfigService : IConfigService
                     // 启动动画音频（真声台词 + 音效）：现场静音分发用。
                     _appOptions.SplashSound = ParseSwitch(value, defaultValue: true, key);
                     break;
+                case "SplashVideo":
+                    // 终幕前奏视频（星尘闭眼，默认开）：关闭后验证序列走完直接进终幕。
+                    _appOptions.SplashVideo = ParseSwitch(value, defaultValue: true, key);
+                    break;
                 case "SplashSpeed":
                     // 速度倍率（0.35–3；1 = 原速）。非法值回退默认并告警。
                     if (double.TryParse(value, NumberStyles.Float,

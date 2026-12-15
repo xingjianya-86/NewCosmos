@@ -10,6 +10,10 @@ namespace NewCosmos.ViewModels.Mobile;
 public class ModuleCardViewModel
 {
     public string Icon { get; init; } = string.Empty;
+
+    /// <summary>Material Icons 字形（FontFamily=MaterialIconsRound）。</summary>
+    public string IconGlyph { get; init; } = string.Empty;
+
     public string Title { get; init; } = string.Empty;
     public string Subtitle { get; init; } = string.Empty;
 

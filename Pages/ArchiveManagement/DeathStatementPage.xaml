@@ -18,37 +18,32 @@
          蓝条 / 范围提示 / 步进条（唯一导航层）/ 内容（三选一）/ 底部操作条（常显，按步段切按钮组） -->
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="0">
 
-        <!-- ═══════ Row0 蓝色渐变标题栏 ═══════ -->
-        <Border Grid.Row="0" Padding="20" BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
-            <Border.Shadow>
-                <Shadow Brush="{StaticResource PrimaryDark}" Offset="0,4" Radius="8" Opacity="0.3"/>
-            </Border.Shadow>
+        <!-- ═══════ Row0 扁平标题栏 ═══════ -->
+        <Border Grid.Row="0" Padding="16,12" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <components:BackButton Grid.Column="0" Command="{Binding GoBackCommand}" IconColor="White" VerticalOptions="Center"/>
-                <HorizontalStackLayout Grid.Column="1" Spacing="16" VerticalOptions="Center">
-                    <Label Text="{OnPlatform WinUI='&#xE7BA;', Android='&#x26B0;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="32" TextColor="{StaticResource White}" VerticalOptions="Center"/>
-                    <VerticalStackLayout VerticalOptions="Center" Spacing="2">
-                        <Label Text="死亡情况说明" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource White}"/>
-                        <Label Text="死亡申报 · 身份聚合 · 文书出具" FontSize="17" TextColor="{StaticResource PrimarySoft}" Opacity="0.9"/>
-                    </VerticalStackLayout>
-                </HorizontalStackLayout>
+                <components:BackButton Grid.Column="0" Command="{Binding GoBackCommand}" IconColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                    <Label Text="死亡情况说明" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                    <Label Text="死亡申报 · 身份聚合 · 文书出具" FontSize="13" TextColor="{StaticResource TextTertiary}"/>
+                </VerticalStackLayout>
                 <!-- 范围徽标（村/社区：X  或  乡镇：柳树镇（全镇范围）） -->
-                <Border Grid.Column="2" BackgroundColor="{StaticResource White}" Opacity="0.95" StrokeThickness="0"
-                        StrokeShape="RoundRectangle 6" Padding="12,6" VerticalOptions="Center">
-                    <Label Text="{Binding VillageLabel}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                <Border Grid.Column="2" BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 999" Padding="12,5" VerticalOptions="Center">
+                    <Label Text="{Binding VillageLabel}" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource PrimaryDark}" VerticalOptions="Center"/>
                 </Border>
             </Grid>
         </Border>
+        <BoxView Grid.Row="0" VerticalOptions="End" HeightRequest="1" Color="{StaticResource Line}"/>
 
         <!-- ═══════ Row1 范围提示（黄=镇级降级提示，红=真失败） ═══════ -->
         <VerticalStackLayout Grid.Row="1">
-            <Border BackgroundColor="#FFF3CD" StrokeThickness="0" Padding="16,8"
+            <Border BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0" Padding="16,8"
                     IsVisible="{Binding ScopeNotice, Converter={StaticResource StringNotEmptyConverter}}">
-                <Label Text="{Binding ScopeNotice}" FontSize="14" TextColor="#856404" LineBreakMode="WordWrap"/>
+                <Label Text="{Binding ScopeNotice}" FontSize="14" TextColor="{StaticResource WarningDark}" LineBreakMode="WordWrap"/>
             </Border>
-            <Border BackgroundColor="#FEE2E2" StrokeThickness="0" Padding="16,8"
+            <Border BackgroundColor="{StaticResource DangerSoft}" StrokeThickness="0" Padding="16,8"
                     IsVisible="{Binding ScopeError, Converter={StaticResource StringNotEmptyConverter}}">
-                <Label Text="{Binding ScopeError}" FontSize="14" TextColor="#7F1D1D" LineBreakMode="WordWrap"/>
+                <Label Text="{Binding ScopeError}" FontSize="14" TextColor="{StaticResource Error}" LineBreakMode="WordWrap"/>
             </Border>
         </VerticalStackLayout>
 
@@ -492,9 +487,9 @@
                                             <FormattedString>
                                                 <Span Text="打印机："/>
                                                 <Span Text="{Binding SelectedPrinter}"/>
-                                                <Span Text=" · 份数："/>
+                                                <Span Text="· 份数："/>
                                                 <Span Text="{Binding Copies}"/>
-                                                <Span Text=" · "/>
+                                                <Span Text="·"/>
                                                 <Span Text="{Binding IsDuplex, Converter={StaticResource BoolToTextConverter}, ConverterParameter='双面|单面'}"/>
                                             </FormattedString>
                                         </Label.FormattedText>

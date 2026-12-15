@@ -42,9 +42,9 @@ public partial class ArchivePhotoQueryPage : ContentPage, IParameterizedPage<Arc
 
         var phone = DeviceInfo.Idiom == DeviceIdiom.Phone;
 
-        // 手机：清空勾选/提示收起（清空进「更多」）；打印机行仅在 Windows 显示（手机只入队，由 PC 执行）
+        // 手机：清空勾选收起（清空进「更多」）；打印机行仅在 Windows 显示（手机只入队，由 PC 执行）
         btnClearSelection.IsVisible = !phone;
-        lblHint.IsVisible = !phone;
+        insertCategoryPicker.IsVisible = !phone;
         printerRow.IsVisible = DeviceInfo.Platform == DevicePlatform.WinUI;
 
         // 桌面：拍照/选择照片从「当前归属」条上移到主工具栏；手机端仍用归属条内的按钮

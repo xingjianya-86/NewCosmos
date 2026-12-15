@@ -5,7 +5,7 @@
              x:DataType="OcrAssignViewModel"
              Title="识别结果分配"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
 
@@ -20,7 +20,7 @@
         <Border Grid.Row="1" IsVisible="{Binding HasChecksumWarning}"
                 BackgroundColor="#FFF7E6" Stroke="#FFD591" StrokeThickness="1"
                 StrokeShape="RoundRectangle 8" Padding="12,8" Margin="12,8,12,0">
-            <Label Text="⚠ 有记录身份证校验位不符，回填后请人工核对证件号"
+            <Label Text="有记录身份证校验位不符，回填后请人工核对证件号"
                    FontSize="12" TextColor="#D46B08"/>
         </Border>
 
@@ -40,18 +40,18 @@
                                        IsVisible="{Binding HasThumbnail}"
                                        WidthRequest="64" HeightRequest="64"
                                        Aspect="AspectFill"
-                                       BackgroundColor="{StaticResource Gray50}"/>
+                                       BackgroundColor="{StaticResource MobileBackground}"/>
                                 <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                     <Label Text="{Binding CategoryName, StringFormat='识别记录 · {0}'}"
                                            FontSize="14" FontAttributes="Bold"
-                                           TextColor="{StaticResource TextPrimary}"/>
+                                           TextColor="{StaticResource MobileTextPrimary}"/>
                                     <Label Text="{Binding PhotoLabel}"
                                            IsVisible="{Binding HasPhotoLabel}"
-                                           FontSize="12" TextColor="{StaticResource TextSecondary}"
+                                           FontSize="12" TextColor="{StaticResource MobileTextSecondary}"
                                            LineBreakMode="TailTruncation"/>
-                                    <Label Text="{Binding FailReason, StringFormat='❌ {0}'}"
+                                    <Label Text="{Binding FailReason, StringFormat='失败：{0}'}"
                                            IsVisible="{Binding IsFailed}"
-                                           FontSize="12" TextColor="{StaticResource Error}"
+                                           FontSize="12" TextColor="{StaticResource MobileDanger}"
                                            LineBreakMode="WordWrap"/>
                                 </VerticalStackLayout>
                                 <Label Grid.Column="2" IsVisible="{Binding IdCardChecksumInvalid}"
@@ -66,10 +66,10 @@
                                     <DataTemplate x:DataType="results:OcrFieldItem">
                                         <Grid ColumnDefinitions="80,*" ColumnSpacing="8">
                                             <Label Text="{Binding Label}" FontSize="12"
-                                                   TextColor="{StaticResource TextSecondary}"
+                                                   TextColor="{StaticResource MobileTextSecondary}"
                                                    VerticalOptions="Center"/>
                                             <Entry Grid.Column="1" Text="{Binding Value, Mode=TwoWay}"
-                                                   FontSize="14" BackgroundColor="#F7F5F0"
+                                                   FontSize="14" BackgroundColor="{StaticResource MobileSurfaceAlt}"
                                                    MaximumWidthRequest="520"/>
                                         </Grid>
                                     </DataTemplate>
@@ -79,21 +79,21 @@
                             <!-- 目标选择 -->
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                 <Label Text="回填到" FontSize="12"
-                                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                       TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                                 <Picker Grid.Column="1" FontSize="14"
                                         ItemsSource="{Binding TargetOptions}"
                                         ItemDisplayBinding="{Binding DisplayName}"
                                         SelectedItem="{Binding SelectedTarget, Mode=TwoWay}"
-                                        TextColor="{StaticResource TextPrimary}"
-                                        BackgroundColor="#F7F5F0"
+                                        TextColor="{StaticResource MobileTextPrimary}"
+                                        BackgroundColor="{StaticResource MobileSurfaceAlt}"
                                         Title="选择去向"/>
                             </Grid>
 
                             <!-- 原始识别文本（展开样式简化为常显小字） -->
                             <Label Text="原始识别文本" FontSize="12"
-                                   TextColor="{StaticResource TextTertiary}"/>
+                                   TextColor="{StaticResource MobileTextTertiary}"/>
                             <Label Text="{Binding RawText}" FontSize="12"
-                                   TextColor="{StaticResource TextTertiary}"
+                                   TextColor="{StaticResource MobileTextTertiary}"
                                    LineBreakMode="WordWrap"/>
                         </VerticalStackLayout>
                     </Border>
@@ -104,11 +104,11 @@
         <!-- 底部操作 -->
         <Grid Grid.Row="3" ColumnDefinitions="*,1.5*" ColumnSpacing="10" Padding="12,8,12,24">
             <Button Grid.Column="0" Text="全部不使用" HeightRequest="46" CornerRadius="12"
-                    FontSize="14" BackgroundColor="#F0EDE6" TextColor="{StaticResource TextSecondary}"
+                    FontSize="14" BackgroundColor="{StaticResource MobileSurfaceAlt}" TextColor="{StaticResource MobileTextSecondary}"
                     Command="{Binding IgnoreAllCommand}"/>
             <Button Grid.Column="1" Text="确认回填" HeightRequest="46" CornerRadius="12"
                     FontSize="15" FontAttributes="Bold"
-                    BackgroundColor="{StaticResource Primary}" TextColor="White"
+                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                     Command="{Binding ConfirmCommand}"/>
         </Grid>
 

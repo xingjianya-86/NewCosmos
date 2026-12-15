@@ -82,6 +82,7 @@ public class SplashAssetsService : BaseService, ISplashAssetsService
             ["speed"] = Math.Clamp(_appOptions.SplashSpeed, 0.35, 3),
             ["requireInteraction"] = _appOptions.SplashRequireInteraction,
             ["allowSkip"] = true,
+            ["video"] = _appOptions.SplashVideo,     // 终幕前奏「星尘闭眼」视频（app.ini SplashVideo）
 
             // 音频：sound=界面音效，voice=真声台词，二者由 SplashSound 统一控制
             ["sound"] = _appOptions.SplashSound,

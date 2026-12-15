@@ -6,7 +6,7 @@
              x:DataType="MobilePrintJobsViewModel"
              Title="打印任务"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="0">
 
@@ -29,27 +29,27 @@
         <ScrollView Grid.Row="1" Orientation="Horizontal" BackgroundColor="White" HorizontalScrollBarVisibility="Never">
             <HorizontalStackLayout Padding="12,10" Spacing="8">
                 <Border StrokeShape="RoundRectangle 16" Padding="12,7"
-                        BackgroundColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                        BackgroundColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                     <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="0"/></Border.GestureRecognizers>
                     <Label Text="全部" FontSize="14" TextColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                 </Border>
                 <Border StrokeShape="RoundRectangle 16" Padding="12,7"
-                        BackgroundColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                        BackgroundColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                     <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="1"/></Border.GestureRecognizers>
                     <Label Text="待打印" FontSize="14" TextColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                 </Border>
                 <Border StrokeShape="RoundRectangle 16" Padding="12,7"
-                        BackgroundColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                        BackgroundColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                     <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="2"/></Border.GestureRecognizers>
                     <Label Text="打印中" FontSize="14" TextColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                 </Border>
                 <Border StrokeShape="RoundRectangle 16" Padding="12,7"
-                        BackgroundColor="{Binding IsTab3Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                        BackgroundColor="{Binding IsTab3Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                     <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="3"/></Border.GestureRecognizers>
                     <Label Text="已完成" FontSize="14" TextColor="{Binding IsTab3Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                 </Border>
                 <Border StrokeShape="RoundRectangle 16" Padding="12,7"
-                        BackgroundColor="{Binding IsTab4Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                        BackgroundColor="{Binding IsTab4Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                     <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="4"/></Border.GestureRecognizers>
                     <Label Text="失败" FontSize="14" TextColor="{Binding IsTab4Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                 </Border>
@@ -59,7 +59,7 @@
         <!-- 任务列表 -->
         <CollectionView Grid.Row="2" ItemsSource="{Binding Jobs}" SelectionMode="None" Margin="12,8">
             <CollectionView.EmptyView>
-                <Label Text="暂无打印任务" TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
+                <Label Text="暂无打印任务" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="ent:PrintJob">
@@ -67,46 +67,46 @@
                         <VerticalStackLayout Spacing="6">
                             <Grid ColumnDefinitions="*,Auto">
                                 <Label Grid.Column="0" Text="{Binding DisplayTitle}" FontSize="16" FontAttributes="Bold"
-                                       TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" LineBreakMode="TailTruncation"/>
+                                       TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center" LineBreakMode="TailTruncation"/>
                                 <Border Grid.Column="1" StrokeShape="RoundRectangle 8" Padding="8,2" StrokeThickness="0"
-                                        BackgroundColor="{StaticResource Gray100}">
+                                        BackgroundColor="{StaticResource MobileBackground}">
                                     <Border.Triggers>
                                         <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="Pending">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource WarningSoft}"/>
+                                            <Setter Property="BackgroundColor" Value="{StaticResource MobileWarningSoft}"/>
                                         </DataTrigger>
                                         <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="Completed">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource SuccessSoft}"/>
+                                            <Setter Property="BackgroundColor" Value="{StaticResource MobileSuccessSoft}"/>
                                         </DataTrigger>
                                         <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="Failed">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource DangerSoft}"/>
+                                            <Setter Property="BackgroundColor" Value="{StaticResource MobileDangerSoft}"/>
                                         </DataTrigger>
                                     </Border.Triggers>
                                     <Label Text="{Binding StatusName}" FontSize="14">
                                         <Label.Triggers>
                                             <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="Pending">
-                                                <Setter Property="TextColor" Value="{StaticResource WarningDark}"/>
+                                                <Setter Property="TextColor" Value="{StaticResource MobileWarningText}"/>
                                             </DataTrigger>
                                             <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="Completed">
-                                                <Setter Property="TextColor" Value="{StaticResource SecondaryDark}"/>
+                                                <Setter Property="TextColor" Value="{StaticResource MobileTextPrimary}"/>
                                             </DataTrigger>
                                             <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="Failed">
-                                                <Setter Property="TextColor" Value="{StaticResource Error}"/>
+                                                <Setter Property="TextColor" Value="{StaticResource MobileDanger}"/>
                                             </DataTrigger>
                                         </Label.Triggers>
                                     </Label>
                                 </Border>
                             </Grid>
-                            <Label Text="{Binding JobNo, StringFormat='任务：{0}'}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
-                            <Label Text="{Binding BusinessDisplay}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
-                            <Label Text="{Binding CreatedAtDisplay, StringFormat='入队：{0}'}" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                            <Label Text="{Binding ErrorMessage}" FontSize="14" TextColor="{StaticResource Error}"
+                            <Label Text="{Binding JobNo, StringFormat='任务：{0}'}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
+                            <Label Text="{Binding BusinessDisplay}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
+                            <Label Text="{Binding CreatedAtDisplay, StringFormat='入队：{0}'}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="{Binding ErrorMessage}" FontSize="14" TextColor="{StaticResource MobileDanger}"
                                    IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}"
                                    LineBreakMode="WordWrap"/>
 
                             <HorizontalStackLayout Spacing="8" HorizontalOptions="End">
                                 <Button Text="重试" FontSize="14" Padding="12,0" HeightRequest="30" CornerRadius="8"
                                         IsVisible="False"
-                                        BackgroundColor="{StaticResource Warning}" TextColor="White"
+                                        BackgroundColor="{StaticResource MobileWarning}" TextColor="White"
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type MobilePrintJobsViewModel}}, Path=RetryCommand}"
                                         CommandParameter="{Binding .}">
                                     <Button.Triggers>
@@ -116,7 +116,7 @@
                                     </Button.Triggers>
                                 </Button>
                                 <Button Text="删除" FontSize="14" Padding="12,0" HeightRequest="30" CornerRadius="8"
-                                        BackgroundColor="{StaticResource DangerSoft}" TextColor="{StaticResource Error}"
+                                        BackgroundColor="{StaticResource MobileDangerSoft}" TextColor="{StaticResource MobileDanger}"
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type MobilePrintJobsViewModel}}, Path=DeleteCommand}"
                                         CommandParameter="{Binding .}"/>
                             </HorizontalStackLayout>
@@ -130,13 +130,13 @@
         <Border Grid.Row="3" BackgroundColor="White" StrokeThickness="0" Padding="12,8,12,14">
             <HorizontalStackLayout HorizontalOptions="Center" Spacing="12">
                 <Button Text="上一页" FontSize="14" Padding="14,0" HeightRequest="38" CornerRadius="8"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}"/>
-                <Label Text="{Binding PageStatusText}" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                <Label Text="{Binding PageStatusText}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                 <Button Text="下一页" FontSize="14" Padding="14,0" HeightRequest="38" CornerRadius="8"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}"/>
             </HorizontalStackLayout>
         </Border>

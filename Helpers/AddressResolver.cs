@@ -216,6 +216,32 @@ public class AddressResolver
     }
 
     /// <summary>
+    /// 五级区划 + 详细地址拼装（2026-12-15 经济核对快速申请「居住地址」）：
+    /// 省 + 市 + <see cref="BuildAddressFromText"/>（区县 + 乡镇 + 村社区 + 详细地址）。
+    /// 规则：① 详细地址若自带开头省/市前缀先剥掉（<see cref="StripLeadingRegion"/>），
+    /// 县/镇/村/门牌由 <see cref="BuildAddressFromText"/> 去重补全；② 相邻同名级只保留一次
+    /// （直辖市省=市，如「北京市」+「北京市」→「北京市」）；③ 空值/「-」整级跳过。
+    /// </summary>
+    public static string BuildFullResidenceAddress(
+        string? province, string? city, string? district, string? town, string? village, string? detail)
+    {
+        var provinceName = CleanLevel(province);
+        var cityName = CleanLevel(city);
+        var detailText = StripLeadingRegion(CleanLevel(detail), provinceName, cityName);
+        var lower = BuildAddressFromText(district, town, village, detailText);
+
+        var prefixParts = new List<string>();
+        foreach (var part in new[] { provinceName, cityName })
+        {
+            if (part.Length == 0) continue;
+            if (prefixParts.Count > 0 && string.Equals(prefixParts[^1], part, StringComparison.Ordinal)) continue;
+            prefixParts.Add(part);
+        }
+
+        return string.Concat(prefixParts) + lower;
+    }
+
+    /// <summary>
     /// 水印地址拼装（2026-11-15，纯字符串可单测）：县 + 镇 + 村 → 「林口县柳树镇XXX村村民委员会」。
     /// 规则（各级空值跳过、已含不重复）：
     /// ① 镇列已带村/社区（临时救助 <c>family_town</c> 存「柳树镇柞木村」形态）→ 只规范化镇列、跳过单独村列；

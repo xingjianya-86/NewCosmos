@@ -23,10 +23,10 @@
 
     <!-- 圆角（纸墨档案风：近直角，靠细线而非圆角分隔）
          Android 固定小圆角易与系统字体缩放冲突，故保留 OnPlatform 分支 -->
-    <x:Double x:Key="CornerRadiusSmall">1</x:Double>
-    <x:Double x:Key="CornerRadiusMedium">2</x:Double>
-    <x:Double x:Key="CornerRadiusLarge">2</x:Double>
-    <x:Double x:Key="CornerRadiusXLarge">3</x:Double>
+    <x:Double x:Key="CornerRadiusSmall">8</x:Double>
+    <x:Double x:Key="CornerRadiusMedium">12</x:Double>
+    <x:Double x:Key="CornerRadiusLarge">16</x:Double>
+    <x:Double x:Key="CornerRadiusXLarge">20</x:Double>
 
     <!-- ═══ 字体令牌说明（纸墨档案风） ═══
          正文 Noto Sans SC / 标题 Noto Serif SC / 数字 DM Mono。
@@ -42,13 +42,13 @@
     <RoundRectangle x:Key="ShapeMedium" CornerRadius="{StaticResource CornerRadiusMedium}"/>
     <RoundRectangle x:Key="ShapeLarge" CornerRadius="{StaticResource CornerRadiusLarge}"/>
     <RoundRectangle x:Key="ShapeXLarge" CornerRadius="{StaticResource CornerRadiusXLarge}"/>
-    <RoundRectangle x:Key="ShapeBadge" CornerRadius="1"/>
-    <RoundRectangle x:Key="ShapeFormField" CornerRadius="1"/>
+    <RoundRectangle x:Key="ShapeBadge" CornerRadius="999"/>
+    <RoundRectangle x:Key="ShapeFormField" CornerRadius="12"/>
 
     <!-- ═══ 基础标签样式（正文 = 思源黑体，全界面统一加粗 + 字号见顶部令牌） ═══ -->
     <Style TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeBody}, Android=14, Default={StaticResource FontSizeBody}}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextPrimary}, Android=#111827, Default={StaticResource TextPrimary}}"/>
         <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
@@ -57,7 +57,7 @@
     <Style x:Key="LabelDisplay" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeDisplay}, Android=26, Default={StaticResource FontSizeDisplay}}"/>
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
-        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"/>
+        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="CharacterSpacing" Value="0.5"/>
     </Style>
@@ -65,7 +65,7 @@
     <Style x:Key="LabelHeading" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeHeading}, Android=22, Default={StaticResource FontSizeHeading}}"/>
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
-        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"/>
+        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="CharacterSpacing" Value="0.3"/>
     </Style>
@@ -73,13 +73,13 @@
     <Style x:Key="LabelTitle" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeTitle}, Android=18, Default={StaticResource FontSizeTitle}}"/>
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
-        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"/>
+        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
 
     <Style x:Key="LabelSubtitle" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeSubtitle}, Android=16, Default={StaticResource FontSizeSubtitle}}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextSecondary}, Android=#374151, Default={StaticResource TextSecondary}}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
 
@@ -115,9 +115,9 @@
          改为「最小高度 + 不锁死高度」；WinUI 保持 48 以维持桌面版式。 -->
     <Style TargetType="Entry">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeBody}, Android=14, Default={StaticResource FontSizeBody}}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
-        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}"/>
-        <Setter Property="BackgroundColor" Value="{StaticResource CardBackground}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextPrimary}, Android=#111827, Default={StaticResource TextPrimary}}"/>
+        <Setter Property="PlaceholderColor" Value="{OnPlatform WinUI={StaticResource Gray500}, Android=#9CA3AF, Default={StaticResource Gray500}}"/>
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource CardBackground}, Android=#F3F4F6, Default={StaticResource CardBackground}}"/>
         <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="HeightRequest" Value="{OnPlatform WinUI=48, Default=-1}"/>
@@ -312,7 +312,7 @@
 
     <Style x:Key="WarningButton" TargetType="Button">
         <Setter Property="BackgroundColor" Value="{StaticResource Warning}"/>
-        <Setter Property="TextColor" Value="{StaticResource White}"/>
+        <Setter Property="TextColor" Value="#78350F"/>
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeBody}, Android=14, Default={StaticResource FontSizeBody}}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="CornerRadius" Value="{StaticResource CornerRadiusMedium}"/>
@@ -400,14 +400,14 @@
 
     <!-- 表格样式（纸墨档案风：墨黑表头反白 + 暖纸斑马纹） -->
     <Style x:Key="TableHeader" TargetType="Grid">
-        <Setter Property="BackgroundColor" Value="{StaticResource Ink}"/>
+        <Setter Property="BackgroundColor" Value="{StaticResource Gray100}"/>
     </Style>
     <Style x:Key="TableRow" TargetType="Grid">
-        <Setter Property="BackgroundColor" Value="{StaticResource Paper}"/>
+        <Setter Property="BackgroundColor" Value="{StaticResource White}"/>
     </Style>
 
     <Style x:Key="TableRowAlternate" TargetType="Grid">
-        <Setter Property="BackgroundColor" Value="#EDE6D9"/>
+        <Setter Property="BackgroundColor" Value="#FAFBFC"/>
     </Style>
 
     <!-- 侧边栏导航按钮样式 -->
@@ -484,7 +484,7 @@
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="CornerRadius" Value="{StaticResource CornerRadiusMedium}"/>
         <Setter Property="BackgroundColor" Value="Transparent"/>
-        <Setter Property="TextColor" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextSecondary}, Android=#374151, Default={StaticResource TextSecondary}}"/>
         <Setter Property="BorderWidth" Value="1"/>
         <Setter Property="BorderColor" Value="Transparent"/>
         <Setter Property="VisualStateManager.VisualStateGroups">
@@ -493,7 +493,7 @@
                     <VisualState x:Name="Normal">
                         <VisualState.Setters>
                             <Setter Property="BackgroundColor" Value="Transparent"/>
-                            <Setter Property="TextColor" Value="{StaticResource TextSecondary}"/>
+                            <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextSecondary}, Android=#374151, Default={StaticResource TextSecondary}}"/>
                             <Setter Property="BorderColor" Value="Transparent"/>
                         </VisualState.Setters>
                     </VisualState>
@@ -507,7 +507,7 @@
                     </VisualState>
                     <VisualState x:Name="PointerOver">
                         <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="#F1E9DA"/>
+                            <Setter Property="BackgroundColor" Value="#F5F7FB"/>
                             <Setter Property="TextColor" Value="{StaticResource Primary}"/>
                         </VisualState.Setters>
                     </VisualState>
@@ -563,7 +563,7 @@
     <!-- 表单标签样式 -->
     <Style x:Key="FormFieldLabelStyle" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=16, Android=12, Default=16}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextSecondary}, Android=#374151, Default={StaticResource TextSecondary}}"/>
         <Setter Property="VerticalOptions" Value="Center"/>
         <Setter Property="HorizontalOptions" Value="Start"/>
         <Setter Property="FontAttributes" Value="Bold"/>
@@ -598,8 +598,8 @@
     <!-- 输入控件统一排版（隐式：全局生效） -->
     <Style TargetType="Picker">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeBody}, Android=14, Default={StaticResource FontSizeBody}}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
-        <Setter Property="TitleColor" Value="{StaticResource Gray500}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextPrimary}, Android=#111827, Default={StaticResource TextPrimary}}"/>
+        <Setter Property="TitleColor" Value="{OnPlatform WinUI={StaticResource Gray500}, Android=#9CA3AF, Default={StaticResource Gray500}}"/>
         <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="MinimumHeightRequest" Value="48"/>
@@ -607,15 +607,15 @@
 
     <Style TargetType="Editor">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeBody}, Android=14, Default={StaticResource FontSizeBody}}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
-        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextPrimary}, Android=#111827, Default={StaticResource TextPrimary}}"/>
+        <Setter Property="PlaceholderColor" Value="{OnPlatform WinUI={StaticResource Gray500}, Android=#9CA3AF, Default={StaticResource Gray500}}"/>
         <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
 
     <Style TargetType="DatePicker">
         <Setter Property="FontSize" Value="{OnPlatform WinUI={StaticResource FontSizeBody}, Android=14, Default={StaticResource FontSizeBody}}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextPrimary}, Android=#111827, Default={StaticResource TextPrimary}}"/>
         <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
@@ -650,7 +650,7 @@
                     </VisualState>
                     <VisualState x:Name="PointerOver">
                         <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="#F1E9DA"/>
+                            <Setter Property="BackgroundColor" Value="#F5F7FB"/>
                             <Setter Property="Stroke" Value="{StaticResource Seal}"/>
                         </VisualState.Setters>
                     </VisualState>
@@ -668,61 +668,61 @@
     </Style>
 
     <Style x:Key="ChipSuccess" TargetType="Border" BasedOn="{StaticResource ChipBase}">
-        <Setter Property="BackgroundColor" Value="{StaticResource SuccessSoft}"/>
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource SuccessSoft}, Android=#D1FAE5, Default={StaticResource SuccessSoft}}"/>
     </Style>
     <Style x:Key="ChipWarning" TargetType="Border" BasedOn="{StaticResource ChipBase}">
-        <Setter Property="BackgroundColor" Value="{StaticResource WarningSoft}"/>
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource WarningSoft}, Android=#FEF3C7, Default={StaticResource WarningSoft}}"/>
     </Style>
     <Style x:Key="ChipDanger" TargetType="Border" BasedOn="{StaticResource ChipBase}">
-        <Setter Property="BackgroundColor" Value="{StaticResource DangerSoft}"/>
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource DangerSoft}, Android=#FEE2E2, Default={StaticResource DangerSoft}}"/>
     </Style>
     <Style x:Key="ChipInfo" TargetType="Border" BasedOn="{StaticResource ChipBase}">
-        <Setter Property="BackgroundColor" Value="{StaticResource InfoSoft}"/>
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource InfoSoft}, Android=#E8EFFF, Default={StaticResource InfoSoft}}"/>
     </Style>
     <Style x:Key="ChipNeutral" TargetType="Border" BasedOn="{StaticResource ChipBase}">
-        <Setter Property="BackgroundColor" Value="{StaticResource Gray100}"/>
+        <Setter Property="BackgroundColor" Value="{OnPlatform WinUI={StaticResource Gray100}, Android=#F3F4F6, Default={StaticResource Gray100}}"/>
     </Style>
 
     <Style x:Key="ChipSuccessText" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=14, Android=12, Default=14}"/>
-        <Setter Property="TextColor" Value="{StaticResource SecondaryDark}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource SecondaryDark}, Android=#047857, Default={StaticResource SecondaryDark}}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
     <Style x:Key="ChipWarningText" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=14, Android=12, Default=14}"/>
-        <Setter Property="TextColor" Value="{StaticResource WarningDark}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource WarningDark}, Android=#B45309, Default={StaticResource WarningDark}}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
     <Style x:Key="ChipDangerText" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=14, Android=12, Default=14}"/>
-        <Setter Property="TextColor" Value="{StaticResource Error}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource Error}, Android=#B91C1C, Default={StaticResource Error}}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
     <Style x:Key="ChipInfoText" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=14, Android=12, Default=14}"/>
-        <Setter Property="TextColor" Value="{StaticResource PrimaryDark}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource PrimaryDark}, Android=#1D4ED8, Default={StaticResource PrimaryDark}}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
     <Style x:Key="ChipNeutralText" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=14, Android=12, Default=14}"/>
-        <Setter Property="TextColor" Value="{StaticResource TextSecondary}"/>
+        <Setter Property="TextColor" Value="{OnPlatform WinUI={StaticResource TextSecondary}, Android=#374151, Default={StaticResource TextSecondary}}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
 
     <!-- 表格行（交互态悬停高亮：纸墨风用朱砂淡底 + 左侧朱砂描边感） -->
     <Style x:Key="TableRowInteractive" TargetType="Grid">
-        <Setter Property="BackgroundColor" Value="{StaticResource Paper}"/>
+        <Setter Property="BackgroundColor" Value="{StaticResource White}"/>
         <Setter Property="VisualStateManager.VisualStateGroups">
             <VisualStateGroupList>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal">
                         <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="{StaticResource Paper}"/>
+                            <Setter Property="BackgroundColor" Value="{StaticResource White}"/>
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="PointerOver">
                         <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="#EFE2D2"/>
+                            <Setter Property="BackgroundColor" Value="#F5F7FB"/>
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -733,8 +733,8 @@
     <Style x:Key="TableHeaderLabel" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=14, Android=12, Default=14}"/>
         <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
-        <Setter Property="CharacterSpacing" Value="1.2"/>
-        <Setter Property="TextColor" Value="{StaticResource Paper2}"/>
+        <Setter Property="CharacterSpacing" Value="0.5"/>
+        <Setter Property="TextColor" Value="{StaticResource TextSecondary}"/>
         <Setter Property="VerticalOptions" Value="Center"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
@@ -792,7 +792,7 @@
     <!-- 头部横幅内标题文字（宋体反白：横幅恒为深色渐变底，62 处使用处全自带 Background=） -->
     <Style x:Key="ModuleHeroTitle" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=24, Android=20, Default=24}"/>
-        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"/>
+        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="TextColor" Value="{StaticResource Paper}"/>
     </Style>
@@ -800,14 +800,14 @@
     <!-- 头部横幅内描述文字（暖纸浅字，13px 需 ≥4.5:1 故用 Paper2 而非更暗的 Muted） -->
     <Style x:Key="ModuleHeroSubtitle" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=15, Android=13, Default=15}"/>
-        <Setter Property="TextColor" Value="{StaticResource Paper2}"/>
+        <Setter Property="TextColor" Value="{StaticResource TextSecondary}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
     </Style>
 
     <!-- 统计卡数值（宋体大号反白；宿主 StatCapsule 为 #26FFFFFF 半透明白嵌深渐变） -->
     <Style x:Key="StatValueText" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=30, Android=24, Default=30}"/>
-        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"/>
+        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="TextColor" Value="{StaticResource White}"/>
     </Style>
@@ -835,7 +835,7 @@
                     </VisualState>
                     <VisualState x:Name="PointerOver">
                         <VisualState.Setters>
-                            <Setter Property="BackgroundColor" Value="#F1E9DA"/>
+                            <Setter Property="BackgroundColor" Value="#F5F7FB"/>
                             <Setter Property="Stroke" Value="{StaticResource Seal}"/>
                         </VisualState.Setters>
                     </VisualState>
@@ -847,7 +847,7 @@
     <!-- 子功能卡名称（宋体） -->
     <Style x:Key="FeatureCardTitle" TargetType="Label">
         <Setter Property="FontSize" Value="{OnPlatform WinUI=17, Android=15, Default=17}"/>
-        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"/>
+        <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"/>
         <Setter Property="FontAttributes" Value="Bold"/>
         <Setter Property="TextColor" Value="{StaticResource TextPrimary}"/>
     </Style>

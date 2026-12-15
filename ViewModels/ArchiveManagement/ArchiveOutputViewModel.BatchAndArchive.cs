@@ -1039,6 +1039,11 @@ public partial class ArchiveOutputViewModel
 
         // 从 FieldData 获取基础信息
         var fieldData = PrintNavigationData.FieldData ?? new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // 城乡最低生活保障边缘家庭：档案局固定 21 项目录（只改目录显示，其它分类沿用原逻辑）
+        if (IsLowIncomeEdgeClassification(fieldData))
+            return BuildLowIncomeFamilyDirectoryRows(fieldData, meetingDate);
+
         var applicantName = fieldData.TryGetValue(FieldKeys.APPLICANT_NAME, out var name) ? name : "未知";
         var appDateRaw = fieldData.TryGetValue(FieldKeys.APPLICATION_DATE, out var d) ? d : DateTime.Now.ToString("yyyy-MM-dd");
         var appDate = NormalizeDirectoryDate(appDateRaw);
@@ -1136,6 +1141,140 @@ public partial class ArchiveOutputViewModel
         }
 
         return rows;
+    }
+
+    /// <summary>分类是否城乡最低生活保障边缘家庭（接受分类码或已转好的分类全称）。</summary>
+    private static bool IsLowIncomeEdgeClassification(Dictionary<string, string> fieldData)
+    {
+        var fieldClassification = fieldData.TryGetValue(FieldKeys.CLASSIFICATION_RESULT, out var fc)
+            ? fc : string.Empty;
+        foreach (var code in new[] { PrintNavigationData.Classification, fieldClassification })
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                continue;
+            if (ClassificationConstants.IsCodeLowIncome(code)
+                || string.Equals(
+                    ClassificationConstants.ConvertToFullName(code), "最低生活保障边缘家庭", StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 城乡最低生活保障边缘家庭档案目录固定条目（档案局 21 项，顺序即目录顺序）。
+    /// TemplateNames 为空 = 固定常量行（与身份证同口径）；非空 = 模板对应行，份数/日期取对应模板，题名统一用本表口径。
+    /// 仅影响目录显示，不改模板库名称与导出文件名；未列入本表的模板不进本目录。
+    /// Web 端 ArchiveProductionDataService.OutputFields.cs 的 LowIncomeOfficialDirectory 须同步修改。
+    /// </summary>
+    private static readonly (string Title, string[] TemplateNames)[] LowIncomeOfficialDirectory =
+    [
+        ("城乡最低生活保障边缘家庭申请书", ["档案_最低生活保障申请书"]),
+        ("户口本", []),
+        ("身份证", []),
+        ("病例首页", []),
+        ("残疾证", []),
+        ("结婚证或离婚证、离婚协议", []),
+        ("房产证明", []),
+        ("住房情况说明", []),
+        ("黑龙江省社会救助对象认定申请授权承诺书", ["档案_授权承诺书_P1"]),
+        ("申请社会救助双向承诺书", ["通用_申请人承诺书", "通用_经办人承诺书"]),
+        ("申请社会救助待遇家庭经济状况、财产申报及声明书", ["档案_经济财产声明书"]),
+        ("申请城乡最低生活保障边缘家庭入户调查表", ["档案_入户调查表"]),
+        ("申请享受社会救助人员子女收入情况调查表", ["档案_子女收入调查表"]),
+        ("申请社会救助对象收支明细表", []),
+        ("邻里访问调查表", ["档案_邻里访问调查表"]),
+        ("居民家庭经济状况核对报告", []),
+        ("村（居）民主评议小组会议记录", []),
+        ("镇政府确认审批会议记录", []),
+        ("社会救助对象拟认定公示单", ["档案_公示文件"]),
+        ("城乡最低生活保障边缘家庭审核确认表", ["档案_最低生活保障边缘家庭审核确认表"]),
+        ("低收入人口认定告知书", ["档案_认定结果告知书"]),
+    ];
+
+    /// <summary>
+    /// 城乡最低生活保障边缘家庭目录：固定 21 行、官方题名与官方顺序、无条件显示。
+    /// 常量行：申请人 + 申请日期（“镇政府确认审批会议记录”沿用原“会议记录”：民政办 + B 线会议时间）；
+    /// 模板对应行：民政办 + 模板目录日期（未声明则申请日期），未勾选模板时仍占 1 行。
+    /// 未列入 21 项的模板（村级土地说明、遗失声明、无房产声明等）只打印、不进目录。
+    /// </summary>
+    private List<Dictionary<string, string>> BuildLowIncomeFamilyDirectoryRows(
+        Dictionary<string, string> fieldData, DateTime meetingDate)
+    {
+        var rows = new List<Dictionary<string, string>>();
+        var applicantName = fieldData.TryGetValue(FieldKeys.APPLICANT_NAME, out var name) ? name : "未知";
+        var appDateRaw = fieldData.TryGetValue(FieldKeys.APPLICATION_DATE, out var d)
+            ? d : DateTime.Now.ToString("yyyy-MM-dd");
+        var appDate = NormalizeDirectoryDate(appDateRaw);
+        var meetingDateText = NormalizeDirectoryDate(meetingDate.ToString("yyyy-MM-dd"));
+        var selectedTemplates = Templates
+            .Where(t => t.IsSelected && t.IsApplicable && !t.IsDirectoryTemplate)
+            .GroupBy(t => t.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        var currentPage = 1;
+
+        foreach (var (title, templateNames) in LowIncomeOfficialDirectory)
+        {
+            if (templateNames.Length == 0)
+            {
+                var isTownMeeting = string.Equals(title, "镇政府确认审批会议记录", StringComparison.Ordinal);
+                AddDirectoryRow(
+                    rows,
+                    isTownMeeting ? "民政办" : applicantName,
+                    title,
+                    isTownMeeting ? meetingDateText : appDate,
+                    ref currentPage,
+                    1);
+                continue;
+            }
+
+            // 同一条目可匹配多个模板（双向承诺书 = 申请人承诺书 + 经办人承诺书）：份数相加；
+            // 目录日期取首个声明了目录日期字段且有值的匹配模板，否则回退申请日期。
+            var matched = templateNames
+                .Where(selectedTemplates.ContainsKey)
+                .SelectMany(templateName => selectedTemplates[templateName])
+                .ToList();
+            var copies = 0;
+            var directoryDate = appDate;
+            var hasTemplateDate = false;
+            foreach (var template in matched)
+            {
+                copies += template.BaseCopies > 0 ? template.BaseCopies : 1;
+                if (!hasTemplateDate
+                    && !string.IsNullOrEmpty(template.DirectoryDateField)
+                    && fieldData.TryGetValue(template.DirectoryDateField, out var templateDate)
+                    && !string.IsNullOrWhiteSpace(templateDate))
+                {
+                    directoryDate = NormalizeDirectoryDate(templateDate);
+                    hasTemplateDate = true;
+                }
+            }
+
+            AddDirectoryRow(
+                rows, "民政办", title, directoryDate, ref currentPage, copies > 0 ? copies : 1);
+        }
+
+        return rows;
+    }
+
+    private static void AddDirectoryRow(
+        List<Dictionary<string, string>> rows,
+        string person,
+        string title,
+        string date,
+        ref int currentPage,
+        int copies)
+    {
+        var pageCount = copies > 0 ? copies : 1;
+        var startPage = currentPage;
+        var endPage = currentPage + pageCount - 1;
+        rows.Add(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [FieldKeys.DIRECTORY_PERSON] = person,
+            [FieldKeys.DIRECTORY_TITLE] = title,
+            [FieldKeys.DIRECTORY_DATE] = date,
+            [FieldKeys.DIRECTORY_PAGE] = $"{startPage}-{endPage}"
+        });
+        currentPage = endPage + 1;
     }
 
     /// <summary>

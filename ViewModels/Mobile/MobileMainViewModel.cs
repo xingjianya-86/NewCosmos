@@ -40,6 +40,13 @@ public partial class MobileMainViewModel : ViewModelBase
     public string AppVersion => _configService.GetAppOptions().Version;
     public string CurrentUserName => App.CurrentUserName ?? "用户";
 
+    /// <summary>当前 Tab 的简洁页头标题/副标题。</summary>
+    [ObservableProperty] private string _pageTitle = "工作台";
+    [ObservableProperty] private string _pageSubtitle = "日常业务与待办";
+
+    /// <summary>今日日期（工作台副标题用，形如 12月14日）。</summary>
+    public string TodayText => DateTime.Now.ToString("M月d日");
+
     #region Tab 状态
 
     [ObservableProperty] private bool _isWorkspaceSelected = true;
@@ -86,10 +93,12 @@ public partial class MobileMainViewModel : ViewModelBase
     public ObservableCollection<MobileTileGroup> WorkspaceGroups { get; } = new();
     public ObservableCollection<ModuleCardViewModel> VerifyFeatureCards { get; } = new();
     public ObservableCollection<ModuleCardViewModel> ArchiveCards { get; } = new();
+    public ObservableCollection<ModuleCardViewModel> ManagementCards { get; } = new();
 
     public bool HasNoWorkspaceGroups => WorkspaceGroups.Count == 0;
     public bool HasNoVerifyCards => VerifyFeatureCards.Count == 0;
     public bool HasNoArchiveCards => ArchiveCards.Count == 0;
+    public bool HasManagementCards => ManagementCards.Count > 0;
 
     #endregion
 
@@ -124,6 +133,10 @@ public partial class MobileMainViewModel : ViewModelBase
 
         // 卡片数据在构造期构建一次；权限到位后 RebuildCards 重建（权限未加载时全部隐藏，与原实现一致）
         RebuildCards();
+
+        // 简洁页头：工作台显示问候 + 日期，其余 Tab 在切换时更新
+        _pageTitle = $"你好，{CurrentUserName}";
+        _pageSubtitle = $"{TodayText} · 日常业务与待办";
     }
 
     public async Task InitializeAsync()
@@ -142,6 +155,11 @@ public partial class MobileMainViewModel : ViewModelBase
             }
 
             await LoadPermissionsAsync();
+            if (IsWorkspaceSelected)
+            {
+                PageTitle = $"你好，{CurrentUserName}";
+                PageSubtitle = $"{TodayText} · 日常业务与待办";
+            }
             _ = LoadStatsAsync();
             // 启动静默检查更新：免登录（会话恢复）直达主页时登录页的检查不会执行，此处兜底（每次进程一次）
             _ = CheckForUpdatesOnStartupAsync();
@@ -297,6 +315,7 @@ public partial class MobileMainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(HasNoWorkspaceGroups));
                 OnPropertyChanged(nameof(HasNoVerifyCards));
                 OnPropertyChanged(nameof(HasNoArchiveCards));
+                OnPropertyChanged(nameof(HasManagementCards));
             }
         }
         catch (Exception ex)
@@ -361,59 +380,58 @@ public partial class MobileMainViewModel : ViewModelBase
     {
         WorkspaceGroups.Clear();
 
-        var business = new MobileTileGroup { Title = "救助业务" };
-        AddTile(business, "📝", "低收入人口救助帮扶", "申请建档 · 草稿续办 · 档案编辑", "#2563EB", 132, true, CanAccessSocialAssistance, NavigateToSocialAssistanceAsync);
-        AddTile(business, "👴", "高龄津贴发放", "申请登记 · 停发 · 复核", "#7C3AED", 104, false, CanAccessElderlyBenefit, NavigateToElderlyBenefitsAsync);
-        AddTile(business, "🆘", "临时救助", "急难型 · 支出型救助办理", "#EA580C", 104, false, CanAccessTempRelief, NavigateToTempReliefAsync);
-        AddTile(business, "🔄", "保障对象动态管理", "户主变更 · 成员增减 · 死亡减员", "#0F766E", 120, true, CanAccessChange, NavigateToChangeManagementAsync);
-        AddTile(business, "⚰️", "死亡情况说明", "死亡申报 · 身份聚合 · 文书出具", "#475569", 104, false, CanAccessArchiveQuery, NavigateToDeathStatementAsync);
-        AddTile(business, "💰", "后补追缴", "停止人员追缴 · 手工录入", "#059669", 104, false, CanAccessRecovery, NavigateToRecoveryAsync);
-        AddGroup(business);
+        var common = new MobileTileGroup { Title = "常用业务" };
+        AddTile(common, "\ue85d", "低收入人口救助帮扶", "申请建档 · 草稿续办 · 档案编辑", "#EFF6FF", CanAccessSocialAssistance, NavigateToSocialAssistanceAsync);
+        AddTile(common, "\ue914", "高龄津贴发放", "申请登记 · 停发 · 复核", "#F5F3FF", CanAccessElderlyBenefit, NavigateToElderlyBenefitsAsync);
+        AddTile(common, "\ue548", "临时救助", "急难型 · 支出型救助", "#FFF7ED", CanAccessTempRelief, NavigateToTempReliefAsync);
+        AddTile(common, "\ue627", "保障对象动态管理", "户主变更 · 成员增减 · 死亡减员", "#ECFDF5", CanAccessChange, NavigateToChangeManagementAsync);
+        AddGroup(common);
 
         var lowIncome = new MobileTileGroup { Title = "低收入专项" };
-        AddTile(lowIncome, "🎓", "大学生管理", "在校大学生救助帮扶管理", "#0284C7", 96, false, CanAccessCollegeStudent, NavigateToCollegeStudentAsync);
-        AddTile(lowIncome, "⏳", "渐退期管理", "进行中与已到期的渐退户", "#D97706", 96, false, CanAccessSocialAssistance, NavigateToGracePeriodAsync);
-        AddTile(lowIncome, "📊", "救助月报表", "救助统计月度报表", "#4F46E5", 108, true, CanAccessSocialAssistanceReport, NavigateToSocialAssistanceMonthlyReportAsync);
+        AddTile(lowIncome, "\ue88b", "渐退期管理", "进行中与已到期的渐退户", "#FFFBEB", CanAccessSocialAssistance, NavigateToGracePeriodAsync);
+        AddTile(lowIncome, "\ue80c", "大学生管理", "在校大学生救助帮扶管理", "#E0F2FE", CanAccessCollegeStudent, NavigateToCollegeStudentAsync);
+        AddTile(lowIncome, "\ue850", "后补追缴", "停止人员追缴 · 手工录入", "#ECFDF5", CanAccessRecovery, NavigateToRecoveryAsync);
+        AddTile(lowIncome, "\ue85c", "救助月报表", "救助统计月度报表", "#EEF2FF", CanAccessSocialAssistanceReport, NavigateToSocialAssistanceMonthlyReportAsync);
         AddGroup(lowIncome);
 
-        var tools = new MobileTileGroup { Title = "管理工具" };
-        AddTile(tools, "🗄️", "数据中心", "备份恢复 · 数据导入导出", "#334155", 120, true, CanAccessDatabaseManagement, NavigateToDatabaseAsync);
-        AddTile(tools, "👥", "用户与权限管理", "账户 · 角色 · 权限配置", "#BE123C", 96, false, CanAccessUserManagement, NavigateToUserManagementAsync);
-        AddTile(tools, "🏢", "经办机构管理", "组织架构与机构树", "#0E7490", 96, false, CanAccessOrganizationManagement, NavigateToOrganizationAsync);
-        AddTile(tools, "📄", "文书模板管理", "模板上传 · 字段映射 · 维护", "#6D28D9", 96, false, CanAccessTemplateManagement, NavigateToTemplateManagementAsync);
-        AddTile(tools, "🖨️", "历史补打中心", "按人检索 · 批量补打", "#1D4ED8", 108, true, CanAccessReprint, NavigateToReprintAsync);
-        AddTile(tools, "📅", "值班管理", "按月查看值班表", "#047857", 96, false, CanAccessDuty, NavigateToDutyScheduleAsync);
-        AddGroup(tools);
-
         var other = new MobileTileGroup { Title = "其他" };
-        AddTile(other, "🏆", "彩票助手", "机选 · 智能预测", "#C2410C", 108, true, CanAccessLottery, NavigateToLotteryAsync);
+        AddTile(other, "\ue838", "彩票助手", "机选 · 智能预测", "#FFF1F2", CanAccessLottery, NavigateToLotteryAsync);
         AddGroup(other);
 
         VerifyFeatureCards.Clear();
         if (CanAccessAssetVerification)
-            AddFeatureCard("⚡", "快速经济核对", "发起单户家庭经济状况核对申请", "#FFF7ED", OpenQuickVerificationAsync);
+            AddFeatureCard("\ue8e8", "快速经济核对", "发起单户家庭经济状况核对申请", "#FFF7ED", OpenQuickVerificationAsync);
         if (CanAccessMonthlyAudit)
-            AddFeatureCard("📋", "月度审核", "核对报告上传、复核与批量处理", "#FFF7ED", OpenMonthlyAuditAsync);
+            AddFeatureCard("\ue862", "月度审核", "核对报告上传、复核与批量处理", "#FFF7ED", OpenMonthlyAuditAsync);
         if (CanAccessAssetMonthlyReport)
-            AddFeatureCard("📊", "核对月报表", "资产核查月度报表统计", "#FFF7ED", OpenAssetMonthlyReportAsync);
+            AddFeatureCard("\ue85c", "核对月报表", "资产核查月度报表统计", "#FFF7ED", OpenAssetMonthlyReportAsync);
 
         ArchiveCards.Clear();
-        AddArchiveCard("📁", "救助档案管理", "历史档案检索查阅", "#ECFDF5", CanAccessArchiveQuery, NavigateToMobileArchiveAsync);
-        AddArchiveCard("🖼️", "档案照片", "查询 · 采集 · 补全 · 打印", "#F5F3FF", CanAccessArchiveQuery, OpenPhotoBackfillAsync);
-        AddArchiveCard("🖨️", "打印任务", "查看推送打印任务状态", "#EEF2FF", true, NavigateToPrintJobsAsync);
+        AddArchiveCard("\ue2c7", "救助档案管理", "历史档案检索查阅", "#ECFDF5", CanAccessArchiveQuery, NavigateToMobileArchiveAsync);
+        AddArchiveCard("\ue413", "档案照片", "查询 · 采集 · 补全 · 打印", "#F5F3FF", CanAccessArchiveQuery, OpenPhotoBackfillAsync);
+        AddArchiveCard("\ue8ad", "打印任务", "查看推送打印任务状态", "#EEF2FF", true, NavigateToPrintJobsAsync);
+        AddArchiveCard("\ue889", "历史补打中心", "按人检索 · 批量补打", "#E0F2FE", CanAccessReprint, NavigateToReprintAsync);
+        AddArchiveCard("\ue873", "死亡情况说明", "死亡申报 · 身份聚合 · 文书出具", "#F1F0FB", CanAccessArchiveQuery, NavigateToDeathStatementAsync);
+
+        ManagementCards.Clear();
+        AddManagementCard("\ue1db", "数据中心", "备份恢复 · 数据导入导出", CanAccessDatabaseManagement, NavigateToDatabaseAsync);
+        AddManagementCard("\ue8d3", "用户与权限管理", "账户 · 角色 · 权限配置", CanAccessUserManagement, NavigateToUserManagementAsync);
+        AddManagementCard("\ue0af", "经办机构管理", "组织架构与机构树", CanAccessOrganizationManagement, NavigateToOrganizationAsync);
+        AddManagementCard("\ue02f", "文书模板管理", "模板上传 · 字段映射 · 维护", CanAccessTemplateManagement, NavigateToTemplateManagementAsync);
+        AddManagementCard("\ue916", "值班管理", "按月查看值班表", CanAccessDuty, NavigateToDutyScheduleAsync);
     }
 
-    private static void AddTile(MobileTileGroup group, string icon, string title, string subtitle, string accentColor, int minHeight, bool isWide, bool accessible, Func<Task> onTap)
+    private static void AddTile(MobileTileGroup group, string iconGlyph, string title, string subtitle, string bgColor, bool accessible, Func<Task> onTap)
     {
         if (!accessible) return;
         group.Cards.Add(new ModuleCardViewModel
         {
-            Icon = icon,
+            Icon = iconGlyph,
+            IconGlyph = iconGlyph,
             Title = title,
             Subtitle = subtitle,
-            AccentColor = accentColor,
-            MinHeight = minHeight,
-            IsWide = isWide,
+            BgColor = bgColor,
+            ShowArrow = true,
             Command = new AsyncRelayCommand(onTap)
         });
     }
@@ -424,22 +442,32 @@ public partial class MobileMainViewModel : ViewModelBase
             WorkspaceGroups.Add(group);
     }
 
-    private void AddFeatureCard(string icon, string title, string subtitle, string bgColor, Func<Task> onTap)
+    private void AddFeatureCard(string iconGlyph, string title, string subtitle, string bgColor, Func<Task> onTap)
     {
         VerifyFeatureCards.Add(new ModuleCardViewModel
         {
-            Icon = icon, Title = title, Subtitle = subtitle, BgColor = bgColor,
+            Icon = iconGlyph, IconGlyph = iconGlyph, Title = title, Subtitle = subtitle, BgColor = bgColor,
             ShowArrow = true, Command = new AsyncRelayCommand(onTap)
         });
     }
 
-    private void AddArchiveCard(string icon, string title, string subtitle, string bgColor, bool accessible, Func<Task> onTap)
+    private void AddArchiveCard(string iconGlyph, string title, string subtitle, string bgColor, bool accessible, Func<Task> onTap)
     {
         if (!accessible) return;
         ArchiveCards.Add(new ModuleCardViewModel
         {
-            Icon = icon, Title = title, Subtitle = subtitle, BgColor = bgColor,
-            Command = new AsyncRelayCommand(onTap)
+            Icon = iconGlyph, IconGlyph = iconGlyph, Title = title, Subtitle = subtitle, BgColor = bgColor,
+            ShowArrow = true, Command = new AsyncRelayCommand(onTap)
+        });
+    }
+
+    private void AddManagementCard(string iconGlyph, string title, string subtitle, bool accessible, Func<Task> onTap)
+    {
+        if (!accessible) return;
+        ManagementCards.Add(new ModuleCardViewModel
+        {
+            Icon = iconGlyph, IconGlyph = iconGlyph, Title = title, Subtitle = subtitle,
+            BgColor = "#EEF2FF", ShowArrow = true, Command = new AsyncRelayCommand(onTap)
         });
     }
 
@@ -489,24 +517,32 @@ public partial class MobileMainViewModel : ViewModelBase
     private void SelectWorkspace()
     {
         IsWorkspaceSelected = true; IsVerifySelected = false; IsArchiveSelected = false; IsProfileSelected = false;
+        PageTitle = $"你好，{CurrentUserName}";
+        PageSubtitle = $"{TodayText} · 日常业务与待办";
     }
 
     [RelayCommand]
     private void SelectVerify()
     {
         IsWorkspaceSelected = false; IsVerifySelected = true; IsArchiveSelected = false; IsProfileSelected = false;
+        PageTitle = "家庭经济状况核对";
+        PageSubtitle = "核对报告上传 · 月度审核 · 统计报表";
     }
 
     [RelayCommand]
     private void SelectArchive()
     {
         IsWorkspaceSelected = false; IsVerifySelected = false; IsArchiveSelected = true; IsProfileSelected = false;
+        PageTitle = "档案管理";
+        PageSubtitle = "档案检索 · 照片补全 · 打印补打";
     }
 
     [RelayCommand]
     private void SelectProfile()
     {
         IsWorkspaceSelected = false; IsVerifySelected = false; IsArchiveSelected = false; IsProfileSelected = true;
+        PageTitle = "我的";
+        PageSubtitle = "账号 · 管理工具 · 更新与关于";
     }
 
     #endregion

@@ -1,3 +1,5 @@
+using Microsoft.Maui.Controls.Shapes;
+
 namespace NewCosmos.Components;
 
 public partial class LoadingOverlay : ContentView
@@ -41,5 +43,28 @@ public partial class LoadingOverlay : ContentView
     public LoadingOverlay()
     {
         InitializeComponent();
+        ApplyMobileTheme();
     }
+
+    /// <summary>
+    /// 手机端：白卡 + 蓝色加载环（与移动端四栏同一视觉）；桌面端保持纸墨样式。
+    /// </summary>
+    private void ApplyMobileTheme()
+    {
+        if (Microsoft.Maui.Devices.DeviceInfo.Idiom != Microsoft.Maui.Devices.DeviceIdiom.Phone)
+            return;
+
+        var primary = Res("MobilePrimary") ?? Color.FromArgb("#2563EB");
+        CardBorder.BackgroundColor = Res("MobileCardBackground") ?? Colors.White;
+        CardBorder.Stroke = Res("MobileLine") ?? Color.FromArgb("#E5E7EB");
+        CardBorder.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(18) };
+        RingBorder.Stroke = primary;
+        Spinner.Color = primary;
+        ProgressView.ProgressColor = primary;
+        PercentLabel.TextColor = primary;
+        LoadingTextLabel.TextColor = Res("MobileTextPrimary") ?? Color.FromArgb("#111827");
+    }
+
+    private static Color? Res(string key) =>
+        Application.Current?.Resources.TryGetValue(key, out var v) == true && v is Color c ? c : null;
 }

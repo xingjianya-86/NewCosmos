@@ -8,53 +8,53 @@
     <VerticalStackLayout Spacing="14">
 
         <!-- 调查基本信息 -->
-        <Border Style="{StaticResource CardBorder}">
+        <Border Style="{StaticResource MobileCard}">
             <VerticalStackLayout Spacing="12">
-                <Label Text="📋 调查基本信息" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                <Label Text="调查基本信息" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="调查日期" Style="{StaticResource FormFieldLabelStyle}"/>
+                    <Label Text="调查日期" Style="{StaticResource MobileFormFieldLabel}"/>
                     <DatePicker Date="{Binding SurveyDate}" Format="yyyy-MM-dd" HeightRequest="44"
                                 IsEnabled="{Binding IsSurveyDateEditable}"/>
                 </VerticalStackLayout>
                 <!-- 批次顺延提示：申请/调查日 > 当月会议日 自动顺延下月批次（与文书公示、卷号同批次） -->
                 <Label Text="{Binding BatchHintText}" FontSize="13"
-                       TextColor="{StaticResource WarningDark}"
+                       TextColor="{StaticResource MobileWarningText}"
                        IsVisible="{Binding HasBatchHint}"/>
                 <Label Text="导入库建档补全：入户调查日期取纳入时间，不可修改"
                        IsVisible="{Binding IsSurveyDateLocked}"
-                       FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                       FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="调查员" Style="{StaticResource FormFieldLabelStyle}"/>
-                    <Entry Text="{Binding SurveyorName}" Placeholder="姓名" Style="{StaticResource FormFieldEntryStyle}"/>
+                    <Label Text="调查员" Style="{StaticResource MobileFormFieldLabel}"/>
+                    <Entry Text="{Binding SurveyorName}" Placeholder="姓名" Style="{StaticResource MobileFormFieldEntry}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="所属机构" Style="{StaticResource FormFieldLabelStyle}"/>
-                    <Entry Text="{Binding SurveyorOrganization}" Placeholder="民政机构名称" Style="{StaticResource FormFieldEntryStyle}"/>
+                    <Label Text="所属机构" Style="{StaticResource MobileFormFieldLabel}"/>
+                    <Entry Text="{Binding SurveyorOrganization}" Placeholder="民政机构名称" Style="{StaticResource MobileFormFieldEntry}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="受访人" Style="{StaticResource FormFieldLabelStyle}"/>
-                    <Label Text="{Binding ApplicantName}" FontSize="16" TextColor="{StaticResource TextPrimary}"/>
+                    <Label Text="受访人" Style="{StaticResource MobileFormFieldLabel}"/>
+                    <Label Text="{Binding ApplicantName}" FontSize="16" TextColor="{StaticResource MobileTextPrimary}"/>
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </Border>
 
         <!-- 申请原因 -->
-        <Border Style="{StaticResource CardBorder}">
+        <Border Style="{StaticResource MobileCard}">
             <VerticalStackLayout Spacing="12">
-                <Label Text="📝 申请原因" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                <Label Text="申请原因" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="申请理由" Style="{StaticResource FormFieldLabelStyle}"/>
+                    <Label Text="申请理由" Style="{StaticResource MobileFormFieldLabel}"/>
                     <Picker ItemsSource="{Binding ApplicationReasonOptions}"
                             SelectedItem="{Binding SelectedApplicationReasonObj}"
-                            ItemDisplayBinding="{Binding Display}" Style="{StaticResource FormFieldPickerStyle}"/>
+                            ItemDisplayBinding="{Binding Display}" Style="{StaticResource MobileFormFieldPicker}"/>
                 </VerticalStackLayout>
-                <Label Text="原因详情" Style="{StaticResource FormFieldLabelStyle}"/>
+                <Label Text="原因详情" Style="{StaticResource MobileFormFieldLabel}"/>
                 <Editor Text="{Binding ApplicationReasonDetail}"
                         Placeholder="选择申请理由后自动填充模板，可编辑修改..."
                         HeightRequest="200" MaxLength="500"/>
-                <Label HorizontalOptions="End" FontSize="14" TextColor="{StaticResource TextSecondary}">
+                <Label HorizontalOptions="End" FontSize="14" TextColor="{StaticResource MobileTextSecondary}">
                     <Label.FormattedText>
                         <FormattedString>
                             <Span Text="已输入: "/>
@@ -67,16 +67,16 @@
         </Border>
 
         <!-- 调查结论 -->
-        <Border Style="{StaticResource CardBorder}">
+        <Border Style="{StaticResource MobileCard}">
             <VerticalStackLayout Spacing="12">
-                <Label Text="✅ 调查结论" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                <Label Text="调查结论" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="结论" Style="{StaticResource FormFieldLabelStyle}"/>
+                    <Label Text="结论" Style="{StaticResource MobileFormFieldLabel}"/>
                     <Picker ItemsSource="{Binding SurveyConclusionOptions}" SelectedItem="{Binding SurveyConclusion}"
-                            Style="{StaticResource FormFieldPickerStyle}"/>
+                            Style="{StaticResource MobileFormFieldPicker}"/>
                 </VerticalStackLayout>
-                <Label Text="备注" Style="{StaticResource FormFieldLabelStyle}"/>
+                <Label Text="备注" Style="{StaticResource MobileFormFieldLabel}"/>
                 <Editor Text="{Binding SurveyNotes}" Placeholder="补充说明（选填）" HeightRequest="80"/>
             </VerticalStackLayout>
         </Border>

@@ -249,10 +249,31 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private int _familySize = 1;
 
     /// <summary>
-    /// 申请表家庭人口变化 → 下发给全部赡养人（年费乘数，2026-11-12 口径）：
-    /// 增删共同生活成员会改 FamilySize，赡养年费 = 月费×月数×本值，必须联动重算。
+    /// 计赡养费人口（与 Web 共用 nc_biz_applications.alimony_family_size）。
+    /// 0 = 未单独核定，年费乘数回退申请表 FamilySize。桌面端不提供编辑入口，仅加载/保存原值。
     /// </summary>
-    partial void OnFamilySizeChanged(int value) => ApplyCalcFamilySizeToSupporters();
+    [ObservableProperty]
+    private int _alimonyFamilySize;
+
+    /// <summary>
+    /// 实际年赡养费乘数（Step3 只读展示）：计赡养费人口优先，未核定回退申请表家庭人口。
+    /// </summary>
+    public int CalcAlimonyFamilySize => AlimonyFamilySize > 0 ? AlimonyFamilySize : (FamilySize > 0 ? FamilySize : 1);
+
+    /// <summary>
+    /// 申请表家庭人口变化 → 全部赡养人年费联动重算；计赡养费人口未单独核定时乘数随之变化。
+    /// </summary>
+    partial void OnFamilySizeChanged(int value)
+    {
+        OnPropertyChanged(nameof(CalcAlimonyFamilySize));
+        ApplyCalcFamilySizeToSupporters();
+    }
+
+    partial void OnAlimonyFamilySizeChanged(int value)
+    {
+        OnPropertyChanged(nameof(CalcAlimonyFamilySize));
+        ApplyCalcFamilySizeToSupporters();
+    }
 
     [ObservableProperty]
     private string _applicationReason = string.Empty;

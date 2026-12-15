@@ -35,7 +35,7 @@
                        TextColor="{StaticResource TextTertiary}"
                        VerticalOptions="Center"
                        LineBreakMode="TailTruncation"/>
-                <Label Grid.Column="1"
+                <Label x:Name="IconLabel" Grid.Column="1"
                        Text="{OnPlatform WinUI='&#xE787;', Android='&#x1F4C5;'}"
                        FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}"
                        FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"

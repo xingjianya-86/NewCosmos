@@ -341,6 +341,7 @@ public partial class ApplicationFormViewModel
             ApplicationReason = SelectedApplicationReasonObj?.Key ?? DefaultValuesConstants.APPLICATION_REASON_KEY,
             ApplicationReasonDetail = ApplicationReasonDetail,
             FamilySize = FamilySize,
+            AlimonyFamilySize = AlimonyFamilySize > 0 ? AlimonyFamilySize : null,
             WorkIncomeTotal = WorkIncomeTotal,
             BusinessIncomeTotal = BusinessIncomeTotal,
             PropertyIncomeTotal = PropertyIncomeTotal,

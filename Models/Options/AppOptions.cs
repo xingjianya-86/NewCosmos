@@ -49,6 +49,12 @@ public class AppOptions
     public bool SplashSound { get; set; } = true;
 
     /// <summary>
+    /// 终幕前奏「星尘闭眼」视频开关（app.ini SplashVideo，默认开）：
+    /// 关闭后五步验证走完直接进终幕 WELCOME，不播这段约 8 秒的视频过场。
+    /// </summary>
+    public bool SplashVideo { get; set; } = true;
+
+    /// <summary>
     /// 启动动画速度倍率（app.ini SplashSpeed，有效范围 0.35–3，默认 1 = 原速）。
     /// </summary>
     public double SplashSpeed { get; set; } = SplashConstants.DefaultSpeed;

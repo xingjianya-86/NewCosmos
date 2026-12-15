@@ -154,7 +154,10 @@
       '<div class="dsu-progress"><i></i></div>' +
       '<div class="dsu-bloom"></div>' +
       '<div class="dsu-streak"></div>' +
-      '<div class="dsu-flash"></div>'
+      '<div class="dsu-flash"></div>' +
+      '<div class="dsu-stardust">' +
+        '<video class="dsu-stardust-video" playsinline preload="auto"></video>' +
+      '</div>'
 
     root.innerHTML = html
 
@@ -211,6 +214,8 @@
     ui.meta = q('.dsu-meta')
     ui.meta1 = q('.dsu-meta-1')
     ui.meta2 = q('.dsu-meta-2')
+    ui.stardust = q('.dsu-stardust')
+    ui.stardustVideo = q('.dsu-stardust-video')
 
     /* 内容填充 */
     ui.brand1.textContent = C.brand1
@@ -221,6 +226,7 @@
     ui.w2.textContent = C.welcomeBox
     ui.w4.textContent = C.welcomeText || ('欢迎 ' + C.identity + ' 访问')
     ui.idline.textContent = '· ID CONFIRMED : ' + C.identityId
+    ui.dots.textContent = 'Welcome to NewCosmos'
 
     /* 第一幕黑幕内容：吉祥物 + 三行品牌 */
     ;(function blackStage() {

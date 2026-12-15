@@ -192,6 +192,10 @@ tables:
         type: INTEGER
         nullable: true
         comment: 核定家庭人数
+      - name: alimony_family_size
+        type: INTEGER
+        nullable: true
+        comment: 计赡养费人口（赡养费乘数；为空回退 family_size）
       - name: is_single_rescue
         type: BOOLEAN
         nullable: true

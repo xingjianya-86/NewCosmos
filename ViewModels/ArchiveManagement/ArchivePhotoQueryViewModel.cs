@@ -127,6 +127,12 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
     [ObservableProperty]
     private PhotoCategoryFilterOption? _selectedCategoryOption;
 
+    /// <summary>采集/选图直接使用的照片类别（固定可见，不再弹类别选择框）。</summary>
+    public ObservableCollection<PhotoCategoryFilterOption> InsertCategoryOptions { get; } = new();
+
+    [ObservableProperty]
+    private PhotoCategoryFilterOption? _selectedInsertCategoryOption;
+
     /// <summary>导出格式选项：默认 WebP（库内原图、体积小）；JPG 供民政等不支持 WebP 的外部系统。</summary>
     public ObservableCollection<ExportFormatOption> ExportFormatOptions { get; } = new();
 
@@ -234,8 +240,13 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
 
         CategoryOptions.Add(new PhotoCategoryFilterOption(string.Empty, "全部类别"));
         foreach (var (code, name) in PhotoCategoryConstants.All)
+        {
             CategoryOptions.Add(new PhotoCategoryFilterOption(code, name));
+            InsertCategoryOptions.Add(new PhotoCategoryFilterOption(code, name));
+        }
         _selectedCategoryOption = CategoryOptions[0];
+        _selectedInsertCategoryOption = InsertCategoryOptions.FirstOrDefault(o => o.Code == PhotoCategoryConstants.ID_CARD)
+            ?? InsertCategoryOptions.FirstOrDefault();
 
         BackfillDomainOptions.Add(new BackfillDomainOption(string.Empty, "全部业务域"));
         BackfillDomainOptions.Add(new BackfillDomainOption("ElderlyBenefits", "高龄津贴"));
@@ -264,6 +275,8 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
         {
             var preset = CategoryOptions.FirstOrDefault(o => o.Code == parameter.PresetCategory);
             if (preset != null) SelectedCategoryOption = preset;
+            var insertPreset = InsertCategoryOptions.FirstOrDefault(o => o.Code == parameter.PresetCategory);
+            if (insertPreset != null) SelectedInsertCategoryOption = insertPreset;
         }
 
         if (parameter.SessionQueue is { Count: > 0 })
@@ -1057,24 +1070,11 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
     }
 
     /// <summary>
-    /// 插入类别：查询条已选具体类别直接用；选的是「全部类别」则弹类别选择（与手机端采集同一套类别常量）。
-    /// 用户取消返回 null。
+    /// 插入类别：直接取工具栏「上传类别」下拉（默认身份证，一次选择后续沿用），不再弹类别选择框。
     /// </summary>
-    private async Task<string?> ResolveInsertCategoryAsync()
-    {
-        if (!string.IsNullOrEmpty(SelectedCategoryCode)) return SelectedCategoryCode;
-
-        var buttons = PhotoCategoryConstants.All.Select(a => a.Name).ToArray();
-        var choice = await _dialogService.DisplayActionSheetAsync("选择照片类别", "取消", null, buttons);
-        if (string.IsNullOrEmpty(choice) || choice == "取消") return null;
-
-        foreach (var (code, name) in PhotoCategoryConstants.All)
-        {
-            if (name == choice) return code;
-        }
-
-        return PhotoCategoryConstants.OTHER_CERT;
-    }
+    private Task<string?> ResolveInsertCategoryAsync()
+        => Task.FromResult<string?>(
+            SelectedInsertCategoryOption?.Code ?? PhotoCategoryConstants.ID_CARD);
 
     /// <summary>
     /// 组装水印上下文种子（仅「入户排查/公示核查」类别，PC 插入路径）：插入时刻 + 归属人姓名/身份证；
@@ -1169,7 +1169,19 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
 
         await LoadDataAsync();
         await RefreshPendingCountAsync();
-        await _dialogService.DisplayAlertAsync(summary.HasSuccess ? "插入完成" : "插入失败", message, "确定");
+        if (!summary.HasSuccess)
+        {
+            await _dialogService.DisplayAlertAsync("插入失败", message, "确定");
+            return;
+        }
+
+        if (summary.Failed == 0)
+        {
+            await _dialogService.ShowSnackBarAsync(message.Replace("\n\n", "；"));
+            return;
+        }
+
+        await _dialogService.DisplayAlertAsync("部分插入失败", message, "确定");
     }
 
     #endregion

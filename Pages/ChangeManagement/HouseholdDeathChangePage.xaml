@@ -22,7 +22,7 @@
                             <Label.FormattedText>
                                 <FormattedString>
                                     <Span Text="{Binding RelationshipToHead, Converter={StaticResource RelationshipDisplayConverter}}"/>
-                                    <Span Text=" · "/>
+                                    <Span Text="·"/>
                                     <Span Text="{Binding Gender}"/>
                                     <Span Text=" "/>
                                     <Span Text="{Binding Age, StringFormat='{0}岁'}"/>
@@ -46,7 +46,7 @@
                             <Label.FormattedText>
                                 <FormattedString>
                                     <Span Text="{Binding RelationshipToHead, Converter={StaticResource RelationshipDisplayConverter}}"/>
-                                    <Span Text=" · "/>
+                                    <Span Text="·"/>
                                     <Span Text="{Binding Gender}"/>
                                     <Span Text=" "/>
                                     <Span Text="{Binding Age, StringFormat='{0}岁'}"/>
@@ -63,10 +63,16 @@
             OddTemplate="{StaticResource HouseholdDeathEligibleOddRow}"/>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="*,Auto" RowSpacing="0">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
+
+        <components:PageHeaderView Grid.Row="0"
+                                   Title="户主死亡变更"
+                                   Subtitle="死亡信息登记 · 新户主指定 · 保障衔接"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回工作台"/>
 
         <!-- 内容区域（单页表单） -->
-        <ScrollView Grid.Row="0">
+        <ScrollView Grid.Row="1">
             <VerticalStackLayout Padding="20" Spacing="16">
 
                 <!-- 原户主信息（只读） -->
@@ -141,7 +147,7 @@
         </ScrollView>
 
         <!-- 底部按钮栏 -->
-        <Border Grid.Row="1" BackgroundColor="White" Padding="20,12" StrokeThickness="0">
+        <Border Grid.Row="2" BackgroundColor="White" Padding="20,12" StrokeThickness="0">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                 <Button Grid.Column="1" Text="返回" Style="{StaticResource ButtonOutline}" MinimumWidthRequest="100" Command="{Binding GoBackCommand}"/>
                 <Button Grid.Column="2" Text="{Binding SubmitButtonText}" Style="{StaticResource ButtonSuccess}" Command="{Binding SubmitCommand}" MinimumWidthRequest="200"/>
@@ -149,7 +155,7 @@
         </Border>
 
         <!-- 加载指示器 -->
-        <components:LoadingOverlay Grid.Row="0" Grid.RowSpan="2"
+        <components:LoadingOverlay Grid.Row="0" Grid.RowSpan="3"
                                    IsLoading="{Binding IsBusy}"
                                    LoadingText="正在加载..."/>
     </Grid>

@@ -61,7 +61,7 @@
                     BorderColor="#66FFFFFF" BorderWidth="1"
                     Clicked="OnSavePendingClicked"/>
             <Button Grid.Column="3" Text="拍照" HeightRequest="50" CornerRadius="12" FontSize="16" FontAttributes="Bold"
-                    BackgroundColor="{StaticResource Primary}" TextColor="White"
+                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                     Clicked="OnCaptureClicked"/>
         </Grid>
 

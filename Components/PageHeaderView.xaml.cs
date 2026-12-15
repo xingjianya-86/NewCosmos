@@ -17,6 +17,9 @@ namespace NewCosmos.Components;
 /// </summary>
 public partial class PageHeaderView : ContentView
 {
+    /// <summary>全平台统一使用简洁页头（无朱砂条/双线/北斗按钮/图标），2026-12-14 桌面端与移动端统一。</summary>
+    private static readonly bool _isSimpleHeader = true;
+
     public static readonly BindableProperty GlyphProperty =
         BindableProperty.Create(nameof(Glyph), typeof(string), typeof(PageHeaderView), string.Empty,
             propertyChanged: OnLayoutChanged);
@@ -233,6 +236,29 @@ public partial class PageHeaderView : ContentView
 
     private void ApplyLayout()
     {
+        // 简洁页头（标题 + 副标题 + 返回）：手机端与桌面端统一
+        if (_isSimpleHeader)
+        {
+            TabStrip.IsVisible = false;
+            GlyphLabel.IsVisible = false;
+            KickerLabel.IsVisible = false;
+            TerminalButton.IsVisible = false;
+            RuleStrong.IsVisible = false;
+            RuleSpacer.IsVisible = false;
+            RuleThin.IsVisible = false;
+
+            ContentGrid.Padding = new Thickness(16, 14, 16, 10);
+            StatsHost.Padding = new Thickness(16, 0, 16, 10);
+            TitleLabel.FontSize = 24;
+            SubTitleLabel.FontSize = 13;
+
+            TitleLabel.Text = Title;
+            SubTitleLabel.Text = Subtitle;
+            SubTitleLabel.IsVisible = !string.IsNullOrEmpty(Subtitle);
+            TrailingLabel.IsVisible = false;
+            return;
+        }
+
         // 图标
         var hasGlyph = !string.IsNullOrEmpty(Glyph);
         GlyphLabel.Text = Glyph;
@@ -259,6 +285,18 @@ public partial class PageHeaderView : ContentView
 
     private void ApplyTheme()
     {
+        if (_isSimpleHeader)
+        {
+            BodyGrid.BackgroundColor = Res("MobileBackground") ?? Color.FromArgb("#F5F6F8");
+            TitleLabel.TextColor = Res("MobileTextPrimary") ?? Color.FromArgb("#111827");
+            SubTitleLabel.TextColor = Res("MobileTextTertiary") ?? Color.FromArgb("#6B7280");
+            KickerLabel.TextColor = Res("MobileTextTertiary") ?? Color.FromArgb("#6B7280");
+            TrailingLabel.TextColor = Res("MobileTextTertiary") ?? Color.FromArgb("#6B7280");
+            GlyphLabel.TextColor = Res("MobilePrimary") ?? Color.FromArgb("#2563EB");
+            BackBtn.IconColor = Res("MobilePrimary") ?? Color.FromArgb("#2563EB");
+            return;
+        }
+
         var accent = AccentColor ?? Res("Seal") ?? Colors.Firebrick;
 
         // 左侧竖条 + 底部双线恒定为纸墨风签名，随强调色
@@ -298,7 +336,7 @@ public partial class PageHeaderView : ContentView
     private void ApplyBack()
     {
         BackBtn.Command = BackCommand;
-        BackBtn.Text = BackText;
+        BackBtn.Text = _isSimpleHeader ? string.Empty : BackText;
         BackBtn.IsVisible = BackCommand != null;
     }
 

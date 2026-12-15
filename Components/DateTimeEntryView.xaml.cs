@@ -73,7 +73,27 @@ public partial class DateTimeEntryView : ContentView
     public DateTimeEntryView()
     {
         InitializeComponent();
+        ApplyMobileTheme();
         RefreshVisual();
+    }
+
+    private static bool IsPhone => Microsoft.Maui.Devices.DeviceInfo.Idiom == Microsoft.Maui.Devices.DeviceIdiom.Phone;
+
+    /// <summary>手机端：白底圆角输入框 + Material 日历图标（与移动端四栏同一视觉）。</summary>
+    private void ApplyMobileTheme()
+    {
+        if (!IsPhone)
+            return;
+
+        TitleLabel.TextColor = ResolveColor("MobileTextSecondary", TitleLabel.TextColor);
+        FieldBorder.Style = null;
+        FieldBorder.BackgroundColor = ResolveColor("MobileCardBackground", Colors.White);
+        FieldBorder.Stroke = ResolveColor("MobileLine", Color.FromArgb("#E5E7EB"));
+        FieldBorder.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 };
+
+        IconLabel.Text = "\ue935";
+        IconLabel.FontFamily = "MaterialIconsRound";
+        IconLabel.TextColor = ResolveColor("MobileTextMuted", IconLabel.TextColor);
     }
 
     private static void OnVisualChanged(BindableObject bindable, object oldValue, object newValue)
@@ -90,12 +110,12 @@ public partial class DateTimeEntryView : ContentView
         if (Value is { } value)
         {
             ValueLabel.Text = ShowTime ? value.ToString("yyyy-MM-dd HH:mm") : value.ToString("yyyy-MM-dd");
-            ValueLabel.TextColor = ResolveColor("TextPrimary", ValueLabel.TextColor);
+            ValueLabel.TextColor = ResolveColor(IsPhone ? "MobileTextPrimary" : "TextPrimary", ValueLabel.TextColor);
         }
         else
         {
             ValueLabel.Text = Placeholder ?? "请选择日期与时间";
-            ValueLabel.TextColor = ResolveColor("Gray500", ValueLabel.TextColor);
+            ValueLabel.TextColor = ResolveColor(IsPhone ? "MobileTextMuted" : "Gray500", ValueLabel.TextColor);
         }
     }
 

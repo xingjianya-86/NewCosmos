@@ -26,7 +26,7 @@
                                 FontSize="14"
                                 Padding="4"/>
                         <Button Grid.Column="2"
-                                Text="✕ 删除此行"
+                                Text="删除此行"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.RemoveLinkCommand}"
                                 CommandParameter="{Binding .}"
                                 BackgroundColor="Transparent"
@@ -147,7 +147,7 @@
                                 FontSize="14"
                                 Padding="4"/>
                         <Button Grid.Column="2"
-                                Text="✕ 删除此行"
+                                Text="删除此行"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.RemoveLinkCommand}"
                                 CommandParameter="{Binding .}"
                                 BackgroundColor="Transparent"

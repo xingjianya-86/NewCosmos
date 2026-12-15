@@ -1,0 +1,388 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?xaml-comp compile="true" ?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         移动端设计令牌（现代圆角 · 冷灰底 / 白卡 / 蓝强调）
+         仅被 Pages\Mobile\* 引用；桌面端纸墨风不受影响。
+         用法：BackgroundColor="{StaticResource MobileBackground}"
+               Style="{StaticResource MobileCard}"
+         ═══════════════════════════════════════════════════════════════ -->
+
+    <Color x:Key="MobileBackground">#F5F6F8</Color>
+    <Color x:Key="MobileCardBackground">#FFFFFF</Color>
+    <Color x:Key="MobileTextPrimary">#111827</Color>
+    <Color x:Key="MobileTextSecondary">#374151</Color>
+    <Color x:Key="MobileTextTertiary">#6B7280</Color>
+    <Color x:Key="MobileTextMuted">#9CA3AF</Color>
+    <Color x:Key="MobileLine">#E5E7EB</Color>
+    <Color x:Key="MobilePrimary">#2563EB</Color>
+    <Color x:Key="MobilePrimaryDark">#1D4ED8</Color>
+    <Color x:Key="MobilePrimarySoft">#E8EFFF</Color>
+    <Color x:Key="MobileSuccess">#059669</Color>
+    <Color x:Key="MobileWarning">#D97706</Color>
+    <Color x:Key="MobileDanger">#DC2626</Color>
+    <Color x:Key="MobileSurfaceAlt">#F3F4F6</Color>
+    <Color x:Key="MobileSuccessSoft">#D1FAE5</Color>
+    <Color x:Key="MobileSuccessText">#047857</Color>
+    <Color x:Key="MobileWarningSoft">#FEF3C7</Color>
+    <Color x:Key="MobileWarningText">#B45309</Color>
+    <Color x:Key="MobileDangerSoft">#FEE2E2</Color>
+    <Color x:Key="MobileDangerText">#B91C1C</Color>
+
+    <!-- 分组标题：小号、字距拉开、冷灰 -->
+    <Style x:Key="MobileSectionTitle" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="CharacterSpacing" Value="1.6"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextTertiary}"/>
+        <Setter Property="Margin" Value="0,0,0,2"/>
+    </Style>
+
+    <!-- 标准白卡：无边框、18px 圆角 -->
+    <Style x:Key="MobileCard" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileCardBackground}"/>
+        <Setter Property="StrokeThickness" Value="0"/>
+        <Setter Property="Padding" Value="16"/>
+        <Setter Property="StrokeShape" Value="RoundRectangle 18"/>
+    </Style>
+
+    <!-- 白卡内的分组卡（表单/明细用，内边距更宽） -->
+    <Style x:Key="MobileCardLarge" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileCardBackground}"/>
+        <Setter Property="StrokeThickness" Value="0"/>
+        <Setter Property="Padding" Value="20"/>
+        <Setter Property="StrokeShape" Value="RoundRectangle 18"/>
+    </Style>
+
+    <!-- 统计卡：白底 + 深色数值（替代彩色渐变统计块） -->
+    <Style x:Key="MobileStatCard" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileCardBackground}"/>
+        <Setter Property="StrokeThickness" Value="0"/>
+        <Setter Property="Padding" Value="14"/>
+        <Setter Property="StrokeShape" Value="RoundRectangle 18"/>
+    </Style>
+
+    <Style x:Key="MobileStatValue" TargetType="Label">
+        <Setter Property="FontSize" Value="22"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextPrimary}"/>
+    </Style>
+
+    <Style x:Key="MobileStatCaption" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextTertiary}"/>
+    </Style>
+
+    <!-- 行卡：图标 + 标题 / 副标题 -->
+    <Style x:Key="MobileRowTitle" TargetType="Label">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextPrimary}"/>
+    </Style>
+
+    <Style x:Key="MobileRowSubtitle" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextTertiary}"/>
+    </Style>
+
+    <Style x:Key="MobileIcon" TargetType="Label">
+        <Setter Property="FontFamily" Value="MaterialIconsRound"/>
+        <Setter Property="FontSize" Value="22"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextSecondary}"/>
+        <Setter Property="HorizontalOptions" Value="Center"/>
+        <Setter Property="VerticalOptions" Value="Center"/>
+    </Style>
+
+    <!-- 空状态 -->
+    <Style x:Key="MobileEmptyState" TargetType="Label">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextMuted}"/>
+        <Setter Property="HorizontalOptions" Value="Center"/>
+        <Setter Property="VerticalOptions" Value="Center"/>
+        <Setter Property="HorizontalTextAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="0,28"/>
+    </Style>
+
+    <!-- 主按钮：蓝色实心、12px 圆角（自带视觉状态，勿 BasedOn 纸墨按钮，否则 Normal 态会被改回朱砂红） -->
+    <Style x:Key="MobileButtonPrimary" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobilePrimary}"/>
+        <Setter Property="TextColor" Value="White"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="HeightRequest" Value="46"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobilePrimary}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobilePrimary}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobilePrimaryDark}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileLine}"/>
+                            <Setter Property="TextColor" Value="{StaticResource MobileTextMuted}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <!-- 次按钮：白底描边、蓝色文字 -->
+    <Style x:Key="MobileButtonOutline" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileCardBackground}"/>
+        <Setter Property="TextColor" Value="{StaticResource MobilePrimary}"/>
+        <Setter Property="BorderColor" Value="{StaticResource MobileLine}"/>
+        <Setter Property="BorderWidth" Value="1"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="HeightRequest" Value="46"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileCardBackground}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileBackground}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobilePrimarySoft}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileSurfaceAlt}"/>
+                            <Setter Property="TextColor" Value="{StaticResource MobileTextMuted}"/>
+                            <Setter Property="BorderColor" Value="{StaticResource MobileLine}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <!-- 页面标题（自定义页头用） -->
+    <Style x:Key="MobilePageTitle" TargetType="Label">
+        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextPrimary}"/>
+    </Style>
+
+    <Style x:Key="MobilePageSubtitle" TargetType="Label">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextTertiary}"/>
+    </Style>
+
+    <!-- 分隔线：冷灰细线 -->
+    <Style x:Key="MobileDivider" TargetType="BoxView">
+        <Setter Property="HeightRequest" Value="1"/>
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileLine}"/>
+        <Setter Property="Margin" Value="0,8"/>
+    </Style>
+
+    <!-- 表单字段：标签 / 输入 / 选择（统一冷灰文字） -->
+    <Style x:Key="MobileFormFieldLabel" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextSecondary}"/>
+        <Setter Property="VerticalOptions" Value="Center"/>
+        <Setter Property="HorizontalOptions" Value="Start"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+    </Style>
+
+    <Style x:Key="MobileFormFieldEntry" TargetType="Entry">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextPrimary}"/>
+        <Setter Property="PlaceholderColor" Value="{StaticResource MobileTextMuted}"/>
+        <Setter Property="BackgroundColor" Value="Transparent"/>
+        <Setter Property="MinimumHeightRequest" Value="48"/>
+        <Setter Property="VerticalTextAlignment" Value="Center"/>
+        <Setter Property="VerticalOptions" Value="Center"/>
+    </Style>
+
+    <Style x:Key="MobileFormFieldPicker" TargetType="Picker">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileTextPrimary}"/>
+        <Setter Property="BackgroundColor" Value="Transparent"/>
+        <Setter Property="MinimumHeightRequest" Value="48"/>
+        <Setter Property="VerticalOptions" Value="Center"/>
+    </Style>
+
+    <!-- 状态胶囊：语义色但统一马卡龙底 -->
+    <Style x:Key="MobileChipInfo" TargetType="Border" BasedOn="{StaticResource ChipBase}">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobilePrimarySoft}"/>
+    </Style>
+    <Style x:Key="MobileChipInfoText" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextColor" Value="{StaticResource MobilePrimary}"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+    </Style>
+    <Style x:Key="MobileChipSuccess" TargetType="Border" BasedOn="{StaticResource ChipBase}">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileSuccessSoft}"/>
+    </Style>
+    <Style x:Key="MobileChipSuccessText" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileSuccessText}"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+    </Style>
+    <Style x:Key="MobileChipWarning" TargetType="Border" BasedOn="{StaticResource ChipBase}">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileWarningSoft}"/>
+    </Style>
+    <Style x:Key="MobileChipWarningText" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileWarningText}"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+    </Style>
+    <Style x:Key="MobileChipDanger" TargetType="Border" BasedOn="{StaticResource ChipBase}">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileDangerSoft}"/>
+    </Style>
+    <Style x:Key="MobileChipDangerText" TargetType="Label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextColor" Value="{StaticResource MobileDangerText}"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+    </Style>
+
+    <!-- 语义按钮（自带视觉状态；勿 BasedOn 纸墨按钮） -->
+    <Style x:Key="MobileButtonDanger" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileDanger}"/>
+        <Setter Property="TextColor" Value="White"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="HeightRequest" Value="46"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileDanger}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileDangerText}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileLine}"/>
+                            <Setter Property="TextColor" Value="{StaticResource MobileTextMuted}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+    <Style x:Key="MobileButtonSuccess" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileSuccess}"/>
+        <Setter Property="TextColor" Value="White"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="HeightRequest" Value="46"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileSuccess}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileSuccessText}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileLine}"/>
+                            <Setter Property="TextColor" Value="{StaticResource MobileTextMuted}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+    <Style x:Key="MobileButtonWarning" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileWarning}"/>
+        <Setter Property="TextColor" Value="White"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontAttributes" Value="Bold"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="HeightRequest" Value="46"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileWarning}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileWarningText}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileLine}"/>
+                            <Setter Property="TextColor" Value="{StaticResource MobileTextMuted}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <!-- 可点击表格行：白底 + 按下浅灰（替代纸墨 TableRowInteractive） -->
+    <Style x:Key="MobileTableRow" TargetType="Grid">
+        <Setter Property="BackgroundColor" Value="{StaticResource MobileCardBackground}"/>
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileCardBackground}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobileBackground}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource MobilePrimarySoft}"/>
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

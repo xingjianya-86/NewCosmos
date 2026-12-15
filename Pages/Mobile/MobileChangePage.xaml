@@ -5,7 +5,7 @@
              x:DataType="ChangeViewModel"
              Title="保障对象动态管理"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <ContentPage.Resources>
         <DataTemplate x:Key="ArchiveResultCard" x:DataType="results:ArchiveSearchResultItem">
@@ -14,24 +14,24 @@
                     <VerticalStackLayout Spacing="2">
                         <HorizontalStackLayout Spacing="8">
                             <Label Text="{Binding ApplicantName}" FontSize="16" FontAttributes="Bold"
-                                   TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
-                            <Border BackgroundColor="#E8F0FE" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,1" VerticalOptions="Center"
+                                   TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center"/>
+                            <Border BackgroundColor="#E8EFFF" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,1" VerticalOptions="Center"
                                     IsVisible="{Binding IsFromCurrentLibrary}">
-                                <Label Text="{Binding SourceDisplay}" FontSize="12" TextColor="{StaticResource PrimaryDark}"/>
+                                <Label Text="{Binding SourceDisplay}" FontSize="12" TextColor="{StaticResource MobilePrimaryDark}"/>
                             </Border>
-                            <Border BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,1" VerticalOptions="Center"
+                            <Border BackgroundColor="{StaticResource MobileWarningSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,1" VerticalOptions="Center"
                                     IsVisible="{Binding IsFromImportedLibrary}">
-                                <Label Text="{Binding SourceDisplay}" FontSize="12" TextColor="{StaticResource WarningDark}"/>
+                                <Label Text="{Binding SourceDisplay}" FontSize="12" TextColor="{StaticResource MobileWarningText}"/>
                             </Border>
                         </HorizontalStackLayout>
-                        <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
-                        <Label Text="{Binding Address}" FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="TailTruncation"/>
-                        <Label Text="{Binding MatchedPersonInfo}" FontSize="14" TextColor="{StaticResource WarningDark}"
+                        <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
+                        <Label Text="{Binding Address}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="TailTruncation"/>
+                        <Label Text="{Binding MatchedPersonInfo}" FontSize="14" TextColor="{StaticResource MobileWarningText}"
                                IsVisible="{Binding HasMatchedPersonInfo}" LineBreakMode="TailTruncation"/>
                     </VerticalStackLayout>
                     <Button Grid.Column="1" Text="选择" FontSize="14" Padding="12,0" HeightRequest="34" CornerRadius="8"
-                            BackgroundColor="Transparent" TextColor="{StaticResource Primary}"
-                            BorderColor="{StaticResource Primary}" BorderWidth="1" VerticalOptions="Center"
+                            BackgroundColor="Transparent" TextColor="{StaticResource MobilePrimary}"
+                            BorderColor="{StaticResource MobilePrimary}" BorderWidth="1" VerticalOptions="Center"
                             Command="{Binding Source={RelativeSource AncestorType={x:Type ChangeViewModel}}, Path=SelectApplicationCommand}"
                             CommandParameter="{Binding .}"/>
                 </Grid>
@@ -39,14 +39,14 @@
         </DataTemplate>
 
         <DataTemplate x:Key="ChangeHistoryCard" x:DataType="chg:ChangeRecord">
-            <Border StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" Padding="12" Margin="0,4">
+            <Border StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0" Padding="12" Margin="0,4">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <VerticalStackLayout Spacing="2">
-                        <Label Text="{Binding ChangeTypeDisplay}" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                        <Label Text="{Binding ChangeReason}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                        <Label Text="{Binding ChangeTypeDisplay}" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                        <Label Text="{Binding ChangeReason}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                     </VerticalStackLayout>
                     <Label Grid.Column="1" Text="{Binding ChangeDate, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14"
-                           TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                           TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -76,17 +76,17 @@
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding DeathChangeTasks}" Spacing="4">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="DeathLinkageTaskItem">
-                                            <Border StrokeShape="RoundRectangle 8" BackgroundColor="{StaticResource Paper3}" Padding="10,8">
+                                            <Border StrokeShape="RoundRectangle 8" BackgroundColor="{StaticResource MobileBackground}" Padding="10,8">
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                     <VerticalStackLayout Spacing="2">
                                                         <HorizontalStackLayout Spacing="6">
-                                                            <Label Text="{Binding DeceasedName, StringFormat='死者：{0}'}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource Ink}"/>
+                                                            <Label Text="{Binding DeceasedName, StringFormat='死者：{0}'}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                                                             <Label Text="{Binding TaskDomainName}" FontSize="12" TextColor="#FFE4E4" VerticalOptions="Center"/>
                                                         </HorizontalStackLayout>
-                                                        <Label Text="{Binding DeceasedIdCard}" FontSize="12" TextColor="{StaticResource TextSecondary}"/>
+                                                        <Label Text="{Binding DeceasedIdCard}" FontSize="12" TextColor="{StaticResource MobileTextSecondary}"/>
                                                     </VerticalStackLayout>
                                                     <Button Grid.Column="1" Text="去办理" FontSize="14" Padding="10,0" HeightRequest="32" CornerRadius="8"
-                                                            BackgroundColor="White" TextColor="{StaticResource Primary}" VerticalOptions="Center"
+                                                            BackgroundColor="White" TextColor="{StaticResource MobilePrimary}" VerticalOptions="Center"
                                                             Command="{Binding Source={RelativeSource AncestorType={x:Type ChangeViewModel}}, Path=HandleDeathChangeCommand}"
                                                             CommandParameter="{Binding .}"/>
                                                 </Grid>
@@ -103,14 +103,14 @@
             <VerticalStackLayout Padding="12" Spacing="12">
 
                 <!-- 选择档案 -->
-                <Border Style="{StaticResource CardBorder}">
+                <Border Style="{StaticResource MobileCard}">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="选择档案" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                        <Label Text="选择档案" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Entry Grid.Column="0" Placeholder="输入姓名或身份证号搜索档案" Text="{Binding SearchKeyword}"
                                    MinimumHeightRequest="48" FontSize="15" ReturnCommand="{Binding SearchApplicationsCommand}"/>
                             <Button Grid.Column="1" Text="搜索" FontSize="14" Padding="14,0" HeightRequest="42"
-                                    BackgroundColor="{StaticResource Primary}" TextColor="White" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White" CornerRadius="8"
                                     Command="{Binding SearchApplicationsCommand}"/>
                         </Grid>
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding SearchResults}"
@@ -120,57 +120,57 @@
                 </Border>
 
                 <!-- 当前档案信息 -->
-                <Border Style="{StaticResource CardBorder}" IsVisible="{Binding HasSelectedApplication}">
+                <Border Style="{StaticResource MobileCard}" IsVisible="{Binding HasSelectedApplication}">
                     <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="*,Auto">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label Text="{Binding ApplicantName}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding ApplicantName}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                             </VerticalStackLayout>
-                            <Border Grid.Column="1" BackgroundColor="#E8F0FE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4" VerticalOptions="Center">
-                                <Label Text="{Binding CurrentClassificationName}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource PrimaryDark}"/>
+                            <Border Grid.Column="1" BackgroundColor="#E8EFFF" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4" VerticalOptions="Center">
+                                <Label Text="{Binding CurrentClassificationName}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobilePrimaryDark}"/>
                             </Border>
                         </Grid>
-                        <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                        <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="10">
                             <VerticalStackLayout Spacing="2">
-                                <Label Text="保障金额" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="{Binding CurrentAmount, StringFormat='{0:F2} 元/月'}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="保障金额" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="{Binding CurrentAmount, StringFormat='{0:F2} 元/月'}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                <Label Text="家庭人数" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="{Binding FamilySize, StringFormat='{0} 人'}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="家庭人数" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="{Binding FamilySize, StringFormat='{0} 人'}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="1" Spacing="2">
-                                <Label Text="人均年收入" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="{Binding PerCapitaIncomeAnnual, StringFormat='{0:F2} 元'}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="人均年收入" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="{Binding PerCapitaIncomeAnnual, StringFormat='{0:F2} 元'}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
-                                <Label Text="户口类型" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="{Binding HukouType}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="户口类型" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="{Binding HukouType}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                             </VerticalStackLayout>
                         </Grid>
-                        <Border Padding="10,8" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 6">
-                            <Label Text="{Binding MemberNamesDisplay}" FontSize="14" TextColor="{StaticResource TextSecondary}"
+                        <Border Padding="10,8" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 6">
+                            <Label Text="{Binding MemberNamesDisplay}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"
                                    LineBreakMode="WordWrap" IsVisible="{Binding MemberNamesDisplay, Converter={StaticResource StringNotEmptyConverter}}"/>
                         </Border>
                         <Button Text="更换档案" FontSize="14" HeightRequest="38" CornerRadius="8"
-                                BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                                BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                                BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                                BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                                 Command="{Binding DeselectApplicationCommand}"/>
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- 未选档案引导 -->
-                <Border Style="{StaticResource CardBorder}" IsVisible="{Binding IsNoArchiveHintVisible}">
+                <Border Style="{StaticResource MobileCard}" IsVisible="{Binding IsNoArchiveHintVisible}">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="请先搜索并选择档案" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}"/>
-                        <Label Text="选择档案后，可进行经济复核、家庭成员变更、户主变更等操作" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                        <Label Text="请先搜索并选择档案" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextSecondary}"/>
+                        <Label Text="选择档案后，可进行经济复核、家庭成员变更、户主变更等操作" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- 变更类型 -->
-                <Label Text="选择变更类型" Style="{StaticResource SectionTitleLabel}" Margin="0" IsVisible="{Binding HasSelectedApplication}"/>
+                <Label Text="选择变更类型" Style="{StaticResource MobileSectionTitle}" Margin="0" IsVisible="{Binding HasSelectedApplication}"/>
 
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding HasSelectedApplication}">
                     <!-- 恢复保障（仅已停保档案显示） -->
@@ -178,15 +178,15 @@
                             IsVisible="{Binding IsApplicationStopped}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding ResumeGuaranteeCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource SuccessSoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobileSuccessSoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="🔄" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe627;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="恢复保障" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="档案已停保，恢复为在保后可继续办理变更" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="恢复保障" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="档案已停保，恢复为在保后可继续办理变更" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
@@ -195,17 +195,17 @@
                             IsVisible="{Binding IsApplicationStopped, Converter={StaticResource BoolToInverseConverter}}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateToEconomicReviewCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource InfoSoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobilePrimarySoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="📊" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe862;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="经济状况复核" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="家庭经济发生变化时，重新评估分类" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource WarningDark}"
+                                <Label Text="经济状况复核" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="家庭经济发生变化时，重新评估分类" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource MobileWarningText}"
                                        IsVisible="{Binding IsEconomicReviewDoneThisMonth}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
@@ -213,15 +213,15 @@
                             IsVisible="{Binding IsApplicationStopped, Converter={StaticResource BoolToInverseConverter}}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateToFamilyCorrectionCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource WarningSoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobileWarningSoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="✏️" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe3c9;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="家庭信息修正" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="修正成员信息并重新认定（仅限本月周期）" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="家庭信息修正" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="修正成员信息并重新认定（仅限本月周期）" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
@@ -229,15 +229,15 @@
                             IsVisible="{Binding IsApplicationStopped, Converter={StaticResource BoolToInverseConverter}}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateToEditFamilyInfoCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource PrimarySoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobilePrimarySoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="📝" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe3c9;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="编辑家庭信息" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="编辑成员详细信息（户主姓名/身份证锁定）" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="编辑家庭信息" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="编辑成员详细信息（户主姓名/身份证锁定）" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
@@ -245,17 +245,17 @@
                             IsVisible="{Binding CanChangeMember}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateToMemberChangeCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource SuccessSoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobileSuccessSoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="👥" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe7ef;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="家庭成员变更" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="增加或减少成员，重新认定保障资格" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource WarningDark}"
+                                <Label Text="家庭成员变更" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="增加或减少成员，重新认定保障资格" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource MobileWarningText}"
                                        IsVisible="{Binding IsMemberChangeDoneThisMonth}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
@@ -263,17 +263,17 @@
                             IsVisible="{Binding IsApplicationStopped, Converter={StaticResource BoolToInverseConverter}}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateToHouseholdDeathCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource DangerSoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobileDangerSoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="⚰️" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe7fd;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="户主死亡变更" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="{Binding HouseholdDeathSubtitle}" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource WarningDark}"
+                                <Label Text="户主死亡变更" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="{Binding HouseholdDeathSubtitle}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource MobileWarningText}"
                                        IsVisible="{Binding IsHeadDeathDoneThisMonth}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
@@ -281,17 +281,17 @@
                             IsVisible="{Binding CanChangeHead}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding NavigateToHeadChangeCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource WarningSoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobileWarningSoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="🔁" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe7fd;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="户主变更" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="仅变更户主，其他信息不变" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource WarningDark}"
+                                <Label Text="户主变更" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="仅变更户主，其他信息不变" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Label Text="本月已办理" FontSize="12" TextColor="{StaticResource MobileWarningText}"
                                        IsVisible="{Binding IsHeadChangeDoneThisMonth}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
 
@@ -300,21 +300,21 @@
                             IsVisible="{Binding IsApplicationStopped, Converter={StaticResource BoolToInverseConverter}}">
                         <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding RefuseVerifyStopCommand}"/></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Border BackgroundColor="{StaticResource DangerSoft}" WidthRequest="46" HeightRequest="46"
+                            <Border BackgroundColor="{StaticResource MobileDangerSoft}" WidthRequest="46" HeightRequest="46"
                                     StrokeShape="RoundRectangle 12" StrokeThickness="0">
-                                <Label Text="🚫" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                <Label Text="&#xe002;" FontFamily="MaterialIconsRound" FontSize="20" HorizontalOptions="Center" VerticalOptions="Center"/>
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="拒绝配合核验工作" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                                <Label Text="核验失败，直接停止保障" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="拒绝配合核验工作" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                <Label Text="核验失败，直接停止保障" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="2" Text="›" FontSize="20" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                         </Grid>
                     </Border>
                 </VerticalStackLayout>
 
                 <!-- 变更历史 -->
-                <Label Text="变更历史" Style="{StaticResource SectionTitleLabel}" Margin="0" IsVisible="{Binding HasChangeHistory}"/>
+                <Label Text="变更历史" Style="{StaticResource MobileSectionTitle}" Margin="0" IsVisible="{Binding HasChangeHistory}"/>
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding ChangeHistory}"
                                      BindableLayout.ItemTemplate="{StaticResource ChangeHistoryCard}" Spacing="0"
                                      IsVisible="{Binding HasChangeHistory}"/>

@@ -288,6 +288,11 @@ public class Application
     public int ConfirmedFamilySize { get; set; }
 
     /// <summary>
+    /// 计赡养费人口（赡养费乘数；独立于申请表家庭人口，为空回退 FamilySize）
+    /// </summary>
+    public int? AlimonyFamilySize { get; set; }
+
+    /// <summary>
     /// 务工收入合计（月值）
     /// </summary>
     public decimal WorkIncomeTotal { get; set; }

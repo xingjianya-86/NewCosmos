@@ -1,138 +1,141 @@
 ﻿<?xml version="1.0" encoding="UTF-8" ?>
 <?xaml-comp compile="true" ?>
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/maui/global"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
     <!-- ═══════════════════════════════════════════════════════════════
-         设计令牌 · 纸墨档案风（code.html 同源色板）
+         设计令牌 · 现代圆角（2026-12-14 桌面端统一为移动端同一套视觉）
          键名与历史版本完全一致，仅替换取值 → 全库页面自动继承，零编译改动。
-         底色 暖纸 / 文字 暖墨 / 强调 朱砂 / 状态 松绿·赭金
+         底色 冷灰 / 卡片 白 / 文字 冷墨 / 强调 蓝 / 状态 翠绿·琥珀·红
+         手机端另有 Mobile* 专用令牌（MobileStyles.xaml），互不影响。
          ═══════════════════════════════════════════════════════════════ -->
 
-    <!-- 主题色 - 朱砂印红 -->
-    <Color x:Key="Primary">#ab3227</Color>
-    <Color x:Key="PrimaryLight">#c9483c</Color>
-    <Color x:Key="PrimaryDark">#7f231b</Color>
-    <Color x:Key="PrimaryGradientStart">#ab3227</Color>
-    <Color x:Key="PrimaryGradientEnd">#7f231b</Color>
+    <!-- 主题色 - 蓝 -->
+    <Color x:Key="Primary">#2563EB</Color>
+    <Color x:Key="PrimaryLight">#3B82F6</Color>
+    <Color x:Key="PrimaryDark">#1D4ED8</Color>
+    <Color x:Key="PrimaryGradientStart">#3B82F6</Color>
+    <Color x:Key="PrimaryGradientEnd">#2563EB</Color>
 
-    <!-- 辅助色 - 松绿 -->
-    <Color x:Key="Secondary">#2e4738</Color>
-    <Color x:Key="SecondaryLight">#4a6b56</Color>
-    <Color x:Key="SecondaryDark">#22352a</Color>
+    <!-- 辅助色 - 翠绿 -->
+    <Color x:Key="Secondary">#10B981</Color>
+    <Color x:Key="SecondaryLight">#34D399</Color>
+    <Color x:Key="SecondaryDark">#047857</Color>
 
-    <!-- 强调色 - 赭金 -->
-    <Color x:Key="Accent">#96681c</Color>
-    <Color x:Key="AccentLight">#b98a3c</Color>
+    <!-- 强调色 - 琥珀 -->
+    <Color x:Key="Accent">#F59E0B</Color>
+    <Color x:Key="AccentLight">#FBBF24</Color>
 
-    <!-- 背景色（暖纸三层） -->
-    <Color x:Key="Background">#f2ece1</Color>
-    <Color x:Key="CardBackground">#f8f3e9</Color>
-    <Color x:Key="HeaderBackground">#e9e1d1</Color>
-    <Color x:Key="SurfaceVariant">#e9e1d1</Color>
-    <Color x:Key="Surface">#f8f3e9</Color>
+    <!-- 背景色（冷灰三层） -->
+    <Color x:Key="Background">#F5F6F8</Color>
+    <Color x:Key="CardBackground">#FFFFFF</Color>
+    <Color x:Key="HeaderBackground">#F3F4F6</Color>
+    <Color x:Key="SurfaceVariant">#F3F4F6</Color>
+    <Color x:Key="Surface">#FFFFFF</Color>
 
-    <!-- 文字色（暖墨） -->
-    <Color x:Key="TextPrimary">#171310</Color>
-    <Color x:Key="TextSecondary">#4c4237</Color>
-    <Color x:Key="TextTertiary">#8b7f6c</Color>
+    <!-- 文字色（冷墨） -->
+    <Color x:Key="TextPrimary">#111827</Color>
+    <Color x:Key="TextSecondary">#374151</Color>
+    <Color x:Key="TextTertiary">#6B7280</Color>
     <Color x:Key="TextWhite">#ffffff</Color>
-    <Color x:Key="TextDark">#171310</Color>
+    <Color x:Key="TextDark">#111827</Color>
 
-    <!-- 状态色（注意：Error 刻意比 Primary/Seal 更深一档 #7f231b，
-         避免与 Primary 同为朱砂系导致"编辑/删除"等并列按钮无法区分——两令牌同值时渲染完全一致） -->
-    <Color x:Key="Success">#2e4738</Color>
-    <Color x:Key="SuccessLight">#4a6b56</Color>
-    <Color x:Key="Warning">#96681c</Color>
-    <Color x:Key="WarningDark">#7a5315</Color>
-    <Color x:Key="WarningLight">#f3e6cf</Color>
-    <Color x:Key="Error">#7f231b</Color>
-    <Color x:Key="ErrorLight">#eddbd7</Color>
-    <Color x:Key="Info">#5a4a72</Color>
-    <Color x:Key="InfoLight">#e6e1ed</Color>
+    <!-- 状态色（Error 与 Primary 分属红/蓝两系，并列按钮可区分） -->
+    <Color x:Key="Success">#10B981</Color>
+    <Color x:Key="SuccessLight">#34D399</Color>
+    <Color x:Key="Warning">#F59E0B</Color>
+    <Color x:Key="WarningDark">#B45309</Color>
+    <Color x:Key="WarningLight">#FEF3C7</Color>
+    <Color x:Key="Error">#DC2626</Color>
+    <Color x:Key="ErrorLight">#FEE2E2</Color>
+    <!-- 语义别名：历史页面使用 {StaticResource Danger}（与 Error 同值，补齐缺失键避免运行时 XamlParseException） -->
+    <Color x:Key="Danger">#DC2626</Color>
+    <Color x:Key="DangerDark">#B91C1C</Color>
+    <Color x:Key="Info">#2563EB</Color>
+    <Color x:Key="InfoLight">#DBEAFE</Color>
 
-    <!-- 灰度色（暖调纸灰，非冷灰） -->
+    <!-- 灰度色（冷灰，Tailwind Gray 梯度） -->
     <Color x:Key="White">#ffffff</Color>
-    <Color x:Key="Black">#171310</Color>
-    <Color x:Key="Gray50">#faf7f1</Color>
-    <Color x:Key="Gray100">#f2ece1</Color>
-    <Color x:Key="Gray200">#e9e1d1</Color>
-    <Color x:Key="Gray300">#dfd5c2</Color>
-    <Color x:Key="Gray400">#c4b8a2</Color>
-    <Color x:Key="Gray500">#8b7f6c</Color>
-    <Color x:Key="Gray600">#6d6354</Color>
-    <Color x:Key="Gray700">#4c4237</Color>
-    <Color x:Key="Gray800">#322b24</Color>
-    <Color x:Key="Gray900">#171310</Color>
+    <Color x:Key="Black">#111827</Color>
+    <Color x:Key="Gray50">#F9FAFB</Color>
+    <Color x:Key="Gray100">#F3F4F6</Color>
+    <Color x:Key="Gray200">#E5E7EB</Color>
+    <Color x:Key="Gray300">#D1D5DB</Color>
+    <Color x:Key="Gray400">#9CA3AF</Color>
+    <Color x:Key="Gray500">#6B7280</Color>
+    <Color x:Key="Gray600">#4B5563</Color>
+    <Color x:Key="Gray700">#374151</Color>
+    <Color x:Key="Gray800">#1F2937</Color>
+    <Color x:Key="Gray900">#111827</Color>
 
     <!-- 阴影色 -->
-    <Color x:Key="ShadowLight">#10171310</Color>
-    <Color x:Key="ShadowMedium">#20171310</Color>
-    <Color x:Key="ShadowDark">#30171310</Color>
+    <Color x:Key="ShadowLight">#10000000</Color>
+    <Color x:Key="ShadowMedium">#20000000</Color>
+    <Color x:Key="ShadowDark">#30000000</Color>
 
-    <!-- 侧边栏颜色（墨黑系） -->
-    <Color x:Key="SidebarBackground">#171310</Color>
-    <Color x:Key="SidebarItemSelected">#ab3227</Color>
-    <Color x:Key="SidebarItemUnselected">#a89a85</Color>
-    <Color x:Key="SidebarItemHover">#2b241e</Color>
+    <!-- 侧边栏颜色（白底 + 浅蓝选中胶囊） -->
+    <Color x:Key="SidebarBackground">#FFFFFF</Color>
+    <Color x:Key="SidebarItemSelected">#E8EFFF</Color>
+    <Color x:Key="SidebarItemUnselected">#4B5563</Color>
+    <Color x:Key="SidebarItemHover">#F3F4F6</Color>
 
-    <!-- 统计卡片渐变颜色（收敛为朱砂 / 松绿 / 赭金 / 墨） -->
-    <Color x:Key="StatCardBlueStart">#ab3227</Color>
-    <Color x:Key="StatCardBlueEnd">#7f231b</Color>
-    <Color x:Key="StatCardGreenStart">#2e4738</Color>
-    <Color x:Key="StatCardGreenEnd">#22352a</Color>
-    <Color x:Key="StatCardOrangeStart">#96681c</Color>
-    <Color x:Key="StatCardOrangeEnd">#7a5315</Color>
-    <Color x:Key="StatCardPurpleStart">#4c4237</Color>
-    <Color x:Key="StatCardPurpleEnd">#322b24</Color>
+    <!-- 统计卡片渐变颜色（现代四色，白字可读） -->
+    <Color x:Key="StatCardBlueStart">#3B82F6</Color>
+    <Color x:Key="StatCardBlueEnd">#2563EB</Color>
+    <Color x:Key="StatCardGreenStart">#34D399</Color>
+    <Color x:Key="StatCardGreenEnd">#10B981</Color>
+    <Color x:Key="StatCardOrangeStart">#F59E0B</Color>
+    <Color x:Key="StatCardOrangeEnd">#D97706</Color>
+    <Color x:Key="StatCardPurpleStart">#8B5CF6</Color>
+    <Color x:Key="StatCardPurpleEnd">#7C3AED</Color>
 
     <!-- 功能模块颜色 -->
-    <Color x:Key="ModuleSocialAssistance">#ab3227</Color>
-    <Color x:Key="ModuleElderly">#5a4a72</Color>
-    <Color x:Key="ModuleAssetVerification">#96681c</Color>
-    <Color x:Key="ModuleArchive">#2e4738</Color>
-    <Color x:Key="ModuleDatabase">#6d6354</Color>
-    <Color x:Key="ModuleUser">#7f231b</Color>
+    <Color x:Key="ModuleSocialAssistance">#2563EB</Color>
+    <Color x:Key="ModuleElderly">#7C3AED</Color>
+    <Color x:Key="ModuleAssetVerification">#D97706</Color>
+    <Color x:Key="ModuleArchive">#059669</Color>
+    <Color x:Key="ModuleDatabase">#0284C7</Color>
+    <Color x:Key="ModuleUser">#DB2777</Color>
 
     <!-- 状态栏颜色 -->
-    <Color x:Key="StatusBarBackground">#f2ece1</Color>
-    <Color x:Key="TopBarBackground">#f8f3e9</Color>
+    <Color x:Key="StatusBarBackground">#FFFFFF</Color>
+    <Color x:Key="TopBarBackground">#FFFFFF</Color>
 
     <!-- 其他 -->
-    <Color x:Key="CardOptionBackground">#f8f3e9</Color>
+    <Color x:Key="CardOptionBackground">#FFFFFF</Color>
 
     <!-- 交互态（悬停/按下/焦点/柔和底色）——设计系统 v2 -->
-    <Color x:Key="PrimaryHover">#8f2a20</Color>
-    <Color x:Key="PrimaryPressed">#7f231b</Color>
-    <Color x:Key="PrimarySoft">#f2dcd9</Color>
-    <Color x:Key="SecondaryHover">#3a5745</Color>
-    <Color x:Key="DangerHover">#8f2a20</Color>
-    <Color x:Key="DangerSoft">#f2dcd9</Color>
-    <Color x:Key="SuccessSoft">#e3e9e4</Color>
-    <Color x:Key="WarningSoft">#f3e6cf</Color>
-    <Color x:Key="InfoSoft">#e6e1ed</Color>
-    <Color x:Key="HoverOverlay">#ebe4d7</Color>
-    <Color x:Key="FocusRing">#ab3227</Color>
-    <Color x:Key="DisabledBackground">#e9e1d1</Color>
-    <Color x:Key="DisabledText">#a89a85</Color>
+    <Color x:Key="PrimaryHover">#1D4ED8</Color>
+    <Color x:Key="PrimaryPressed">#1E40AF</Color>
+    <Color x:Key="PrimarySoft">#E8EFFF</Color>
+    <Color x:Key="SecondaryHover">#059669</Color>
+    <Color x:Key="DangerHover">#B91C1C</Color>
+    <Color x:Key="DangerSoft">#FEE2E2</Color>
+    <Color x:Key="SuccessSoft">#D1FAE5</Color>
+    <Color x:Key="WarningSoft">#FEF3C7</Color>
+    <Color x:Key="InfoSoft">#DBEAFE</Color>
+    <Color x:Key="HoverOverlay">#F3F4F6</Color>
+    <Color x:Key="FocusRing">#2563EB</Color>
+    <Color x:Key="DisabledBackground">#E5E7EB</Color>
+    <Color x:Key="DisabledText">#9CA3AF</Color>
 
-    <!-- ═══ 纸墨档案风 · 专用令牌（新增，不影响既有键） ═══ -->
-    <!-- 纸底三层 -->
-    <Color x:Key="Paper">#f2ece1</Color>
-    <Color x:Key="Paper2">#e9e1d1</Color>
-    <Color x:Key="Paper3">#dfd5c2</Color>
+    <!-- ═══ 兼容令牌（历史页面引用，取值随现代主题） ═══ -->
+    <!-- 纸底三层 → 冷灰三级 -->
+    <Color x:Key="Paper">#F5F6F8</Color>
+    <Color x:Key="Paper2">#EEF0F4</Color>
+    <Color x:Key="Paper3">#E5E7EB</Color>
     <!-- 墨色 -->
-    <Color x:Key="Ink">#171310</Color>
-    <Color x:Key="Ink2">#4c4237</Color>
-    <Color x:Key="Muted">#8b7f6c</Color>
-    <!-- 朱砂 / 松绿 / 赭金 -->
-    <Color x:Key="Seal">#ab3227</Color>
-    <Color x:Key="SealDark">#7f231b</Color>
-    <Color x:Key="Pine">#2e4738</Color>
-    <Color x:Key="Amber">#96681c</Color>
-    <!-- 发丝线（半透明墨，随背景走） -->
-    <Color x:Key="Line">#29171310</Color>
-    <Color x:Key="LineStrong">#52171310</Color>
+    <Color x:Key="Ink">#111827</Color>
+    <Color x:Key="Ink2">#374151</Color>
+    <Color x:Key="Muted">#6B7280</Color>
+    <!-- 强调（历史名保留，现为蓝/绿/琥珀） -->
+    <Color x:Key="Seal">#2563EB</Color>
+    <Color x:Key="SealDark">#1D4ED8</Color>
+    <Color x:Key="Pine">#059669</Color>
+    <Color x:Key="Amber">#D97706</Color>
+    <!-- 发丝线（不透明冷灰，避免叠加变浑） -->
+    <Color x:Key="Line">#E5E7EB</Color>
+    <Color x:Key="LineStrong">#D1D5DB</Color>
 
     <!-- ═══ 渐变色 ═══ -->
     <LinearGradientBrush x:Key="PrimaryGradient" StartPoint="0,0" EndPoint="1,1">
@@ -141,18 +144,18 @@
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="SuccessGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#2e4738" Offset="0"/>
-        <GradientStop Color="#4a6b56" Offset="1"/>
+        <GradientStop Color="#34D399" Offset="0"/>
+        <GradientStop Color="#10B981" Offset="1"/>
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="DangerGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#ab3227" Offset="0"/>
-        <GradientStop Color="#c9483c" Offset="1"/>
+        <GradientStop Color="#F87171" Offset="0"/>
+        <GradientStop Color="#DC2626" Offset="1"/>
     </LinearGradientBrush>
 
     <LinearGradientBrush x:Key="HeaderGradient" StartPoint="0,0" EndPoint="1,0">
-        <GradientStop Color="#171310" Offset="0"/>
-        <GradientStop Color="#322b24" Offset="1"/>
+        <GradientStop Color="#111827" Offset="0"/>
+        <GradientStop Color="#1F2937" Offset="1"/>
     </LinearGradientBrush>
 
     <!-- 统计卡片渐变 -->
@@ -177,15 +180,15 @@
     </LinearGradientBrush>
 
     <!-- 收入类型标签颜色 -->
-    <Color x:Key="IncomeLaborBg">#e6e1ed</Color>
-    <Color x:Key="IncomeLaborText">#4a3d63</Color>
-    <Color x:Key="IncomeBusinessBg">#e3e9e4</Color>
-    <Color x:Key="IncomeBusinessText">#2e4738</Color>
-    <Color x:Key="IncomePropertyBg">#f3e6cf</Color>
-    <Color x:Key="IncomePropertyText">#7a5315</Color>
-    <Color x:Key="IncomeTransferBg">#e6e1ed</Color>
-    <Color x:Key="IncomeTransferText">#4a3d63</Color>
-    <Color x:Key="IncomeOtherBg">#f2dcd9</Color>
-    <Color x:Key="IncomeOtherText">#7f231b</Color>
+    <Color x:Key="IncomeLaborBg">#DBEAFE</Color>
+    <Color x:Key="IncomeLaborText">#1D4ED8</Color>
+    <Color x:Key="IncomeBusinessBg">#D1FAE5</Color>
+    <Color x:Key="IncomeBusinessText">#047857</Color>
+    <Color x:Key="IncomePropertyBg">#FEF3C7</Color>
+    <Color x:Key="IncomePropertyText">#B45309</Color>
+    <Color x:Key="IncomeTransferBg">#EDE9FE</Color>
+    <Color x:Key="IncomeTransferText">#6D28D9</Color>
+    <Color x:Key="IncomeOtherBg">#FEE2E2</Color>
+    <Color x:Key="IncomeOtherText">#B91C1C</Color>
 
 </ResourceDictionary>

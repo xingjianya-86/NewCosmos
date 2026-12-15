@@ -182,7 +182,7 @@
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate x:DataType="OutputFileItem">
                                         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8" Padding="4,6" Style="{StaticResource TableRowInteractive}">
-                                            <Label Text="✓" TextColor="{StaticResource Secondary}" FontSize="18" VerticalOptions="Center"/>
+                                            <Label Text="&#xE73E;" FontFamily="Segoe Fluent Icons" TextColor="{StaticResource Secondary}" FontSize="16" VerticalOptions="Center"/>
                                             <Label Grid.Column="1" Text="{Binding FileName}" VerticalOptions="Center" FontSize="14" LineBreakMode="TailTruncation"/>
                                             <Button Grid.Column="2" Text="{OnPlatform WinUI='&#xE8BD; 预览', Android='&#x1F441;&#xFE0F; 预览'}"
                                                     FontFamily="{OnPlatform WinUI='Segoe MDL2 Assets', Android=''}"
