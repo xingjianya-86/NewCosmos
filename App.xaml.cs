@@ -586,7 +586,7 @@ public partial class App : Application
                         new Label { Text = "暂时无法连接服务器", FontSize = DeviceInfo.Platform == DevicePlatform.Android ? 18 : 20, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center },
                         new Label
                         {
-                            Text = "登录状态已保留。请检查网络（ZeroTier / 4G）后点击重试，无需重新输入密码。",
+                            Text = "登录状态已保留。请检查网络连接（Wi-Fi / 4G 或组网工具）后点击重试，无需重新输入密码。",
                             FontSize = DeviceInfo.Platform == DevicePlatform.Android ? 12 : 13,
                             TextColor = Colors.Gray,
                             HorizontalTextAlignment = TextAlignment.Center

@@ -306,11 +306,6 @@ public static class MauiProgram
         builder.Services.AddSingleton<IStandardConfigService, StandardConfigService>();
         builder.Services.AddSingleton<IDictionaryService, DictionaryService>();
         builder.Services.AddSingleton<IRegionService, RegionService>();
-#if WINDOWS
-        builder.Services.AddSingleton<INetworkAccessService, NetworkAccessService>();
-#elif ANDROID
-        builder.Services.AddSingleton<INetworkAccessService, AndroidNetworkAccessService>();
-#endif
         builder.Services.AddSingleton<IHolidayManageService, HolidayManageService>();
         builder.Services.AddSingleton<IDutyService, DutyService>();
         builder.Services.AddSingleton<AddressResolver>();
@@ -470,7 +465,6 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<OrganizationEditorViewModel>();
 
         builder.Services.AddTransient<ConfigWizardViewModel>();
-        builder.Services.AddTransient<NetworkAccessViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
         builder.Services.AddTransient<UpdateLogViewModel>();
         builder.Services.AddTransient<NewCosmos.ViewModels.Shared.LoadingProgressDialogViewModel>();
@@ -641,7 +635,6 @@ builder.Services.AddTransient<Pages.ArchiveManagement.PendingPhotosPage>();
         builder.Services.AddTransient<Pages.SocialAssistance.SelectMembersPopup>();
         
         builder.Services.AddTransient<ConfigWizardPage>();
-        builder.Services.AddTransient<Pages.Config.NetworkAccessPage>();
         builder.Services.AddTransient<Pages.Config.SettingsPage>();
         builder.Services.AddTransient<Pages.Config.UpdateLogPage>();
 

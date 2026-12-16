@@ -36,8 +36,8 @@
 		<ApplicationId>com.newcosmos.app</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>2.8.20261215</ApplicationDisplayVersion>
-		<ApplicationVersion>208261215</ApplicationVersion>
+		<ApplicationDisplayVersion>2.8.20261216</ApplicationDisplayVersion>
+		<ApplicationVersion>208261216</ApplicationVersion>
 
 		<!-- MSIX Packaging -->
 		<WindowsPackageType Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">None</WindowsPackageType>
@@ -330,12 +330,7 @@
 		</None>
 	</ItemGroup>
 
-	<!-- ZeroTier 接入向导：随包分发安装包（客户端离线安装用）— 仅 Windows -->
-	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
-		<None Include="Resources\ZeroTier\**\*">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-	</ItemGroup>
+	<!-- ZeroTier 客户端安装包与接入向导已迁移到独立项目 ZTManager（https://zt.sua17.cn），Cosmos 不再随包分发。 -->
 	<!-- Android 发布签名（凭据文件已 gitignore；缺失时跳过，回退调试签名） -->
 	<Import Project="keystore\keystore.props" Condition="Exists('$(MSBuildProjectDirectory)\keystore\keystore.props')" />
 

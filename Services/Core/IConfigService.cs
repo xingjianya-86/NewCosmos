@@ -38,7 +38,7 @@ public interface IConfigService
     SchemaOptions GetSchemaOptions();
 
     /// <summary>
-    /// 获取网络接入配置（ZeroTier）；文件缺失时返回默认值
+    /// 获取网络与连接配置（数据库地址、内网识别服务、高德 Key）；文件缺失时返回默认值
     /// </summary>
     NetworkOptions GetNetworkOptions();
 
@@ -69,11 +69,6 @@ public interface IConfigService
     /// 恢复默认输出根（删除用户覆盖文件，回退 config/document_output.yaml）
     /// </summary>
     void ResetDocumentOutputBaseDirectory();
-
-    /// <summary>
-    /// 保存网络接入配置（写回 network.ini）
-    /// </summary>
-    void SaveNetworkOptions(NetworkOptions options);
 
     /// <summary>
     /// 更新数据库连接地址（写回 database.ini 的 Host/Port，保持其余行与密码密文不动）。

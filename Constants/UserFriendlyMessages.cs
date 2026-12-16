@@ -92,8 +92,7 @@ public static class UserFriendlyMessages
         #region 外部依赖
 
         [ErrorCodes.NETWORK_ERROR] = "网络连接失败，请检查网络后重试",
-        [ErrorCodes.ZEROTIER_TOKEN_DENIED] = "ZeroTier 接入权限未授权（需要一次管理员授权，点击“接入网络”按提示继续）",
-        [ErrorCodes.OCR_SERVICE_UNREACHABLE] = "识别服务未连接（请确认内网/ZeroTier 在线或联系管理员启动识别服务），可跳过识别或手动录入",
+        [ErrorCodes.OCR_SERVICE_UNREACHABLE] = "识别服务未连接（请确认内网连接正常或联系管理员启动识别服务），可跳过识别或手动录入",
         [ErrorCodes.OCR_TIMEOUT] = "识别服务响应超时，请稍后重试",
         [ErrorCodes.OCR_IMAGE_INVALID] = "图片无法解码，请重新拍摄或换一张图片",
         [ErrorCodes.OCR_RECOGNIZE_FAILED] = "识别服务处理失败，请稍后重试",
