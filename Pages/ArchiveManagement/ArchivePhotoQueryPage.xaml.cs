@@ -32,7 +32,8 @@ public partial class ArchivePhotoQueryPage : ContentPage, IParameterizedPage<Arc
     }
 
     /// <summary>
-    /// 手机/桌面布局分叉（同一 XAML 双端共用，PageResolver 无手机兄弟页故 Android 也走本页）：
+    /// 手机/桌面布局分叉（桌面页兜底布局；Android 手机侧由 PageResolver 解析到
+    /// MobileArchivePhotoQueryPage，正常不会走到本页的 Phone 分支）：
     /// 手机隐藏查询条上的次要按钮（收进「更多」菜单）与右侧预览列（改走全屏预览层），列表占满整行；
     /// 桌面保持双列 + 全部按钮不变。
     /// </summary>
@@ -42,9 +43,10 @@ public partial class ArchivePhotoQueryPage : ContentPage, IParameterizedPage<Arc
 
         var phone = DeviceInfo.Idiom == DeviceIdiom.Phone;
 
-        // 手机：清空勾选收起（清空进「更多」）；打印机行仅在 Windows 显示（手机只入队，由 PC 执行）
+        // 手机：清空勾选收起（清空进「更多」）；打印机行仅在 Windows 显示（手机只入队，由 PC 执行）。
+        // 注意：上传类别选择器必须保留可见——曾因 phone 隐藏它导致手机端只能按默认「身份证」上传。
         btnClearSelection.IsVisible = !phone;
-        insertCategoryPicker.IsVisible = !phone;
+        insertCategoryPicker.IsVisible = true;
         printerRow.IsVisible = DeviceInfo.Platform == DevicePlatform.WinUI;
 
         // 桌面：拍照/选择照片从「当前归属」条上移到主工具栏；手机端仍用归属条内的按钮

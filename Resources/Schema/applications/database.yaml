@@ -417,6 +417,11 @@ tables:
         type: BIGINT
         nullable: true
         comment: 变更链上游申请ID
+      - name: is_working_draft
+        type: BOOLEAN
+        nullable: false
+        defaultValue: false
+        comment: 是否为复核/成员变更工作草稿（不进入在保列表/统计/月报；定稿或丢弃时复位）
       - name: data_completed_at
         type: TIMESTAMP
         nullable: true

@@ -403,7 +403,7 @@ public partial class ApplicationFormViewModel
                 : null,
             // 乐观并发令牌约定：UpdatedAt 携带"加载时的 updated_at"；
             // default 表示无令牌（UpdateAsync 将跳过并发检查）
-            UpdatedAt = _loadedUpdatedAt ?? default
+            UpdatedAt = _loadedDataUpdatedAt ?? _loadedUpdatedAt ?? default
         };
     }
 
@@ -886,7 +886,10 @@ public partial class ApplicationFormViewModel
             IsBusy = true;
             LoadingMessage = "经济状况复核中...";
 
-            _logger.LogBusiness("开始经济状况复核", ("ApplicationId", _applicationId));
+            var workingDraftId = _workingDraftId;
+            var targetApplicationId = _reviewSourceApplicationId > 0 ? _reviewSourceApplicationId : _applicationId;
+
+            _logger.LogBusiness("开始经济状况复核", ("ApplicationId", targetApplicationId));
 
             // ── 覆写前旧值：优先用向导入口固化的复核前快照 ──
             // 步骤保存/Step5 判定落库在进入本方法前已把新数据写回本档，此时再读库
@@ -895,7 +898,7 @@ public partial class ApplicationFormViewModel
             Application? oldSnapshot = _entryApplicationSnapshot;
             if (oldSnapshot == null)
             {
-                var oldSnapshotResult = await _applicationService.GetByIdAsync(_applicationId, CancellationToken);
+                var oldSnapshotResult = await _applicationService.GetByIdAsync(targetApplicationId, CancellationToken);
                 if (oldSnapshotResult.HasValue)
                 {
                     oldSnapshot = oldSnapshotResult.Value;
@@ -906,24 +909,84 @@ public partial class ApplicationFormViewModel
                 }
             }
 
-            // 经济复核模式下 Step3 经济明细可编辑，先持久化用户修改，再执行分类重新判定。
-            // 否则用户在复核模式下修改的经济数据（务工/经营/补贴等）不会被保存。
+            // 经济复核模式下 Step3 经济明细 / Step4 调查表可编辑，先持久化用户修改（复核为草稿，旧档不改），
+            // 再执行分类重新判定；否则 Step4 调查内容会被静默丢弃。
             try
             {
+                await SaveHouseholdSurveyAsync(CancellationToken);
                 await SaveEconomicDetailsAsync(CancellationToken);
             }
             catch (Exception ex)
             {
-                _logger.Error($"经济复核-保存经济明细失败: {ex.Message}");
+                _logger.Error($"经济复核-保存经济明细/调查表失败: {ex.Message}");
                 await _serviceProvider.GetRequiredService<IDialogService>()
-                    .DisplayAlertAsync("提示", $"经济明细保存失败：{ex.Message}", "确定");
-                return Result.Failure(ErrorCodes.DB_QUERY_ERROR, $"经济明细保存失败：{ex.Message}");
+                    .DisplayAlertAsync("提示", $"经济明细/调查表保存失败：{ex.Message}", "确定");
+                return Result.Failure(ErrorCodes.DB_QUERY_ERROR, $"经济明细/调查表保存失败：{ex.Message}");
+            }
+
+            // 复核工作新档与旧档业务字段差异判定：有差异必须停旧建新（原地定稿草稿）。
+            var draftDiffers = false;
+            if (workingDraftId > 0 && oldSnapshot != null)
+            {
+                var draftRowResult = await _applicationService.GetByIdAsync(workingDraftId, CancellationToken);
+                if (draftRowResult.HasValue)
+                {
+                    var draftRow = draftRowResult.Value;
+                    draftDiffers =
+                        draftRow.ClassificationResult != oldSnapshot.ClassificationResult
+                        || draftRow.IsEligible != oldSnapshot.IsEligible
+                        || draftRow.TotalGuaranteeAmount != oldSnapshot.TotalGuaranteeAmount
+                        || draftRow.HouseholdMonthlyGuaranteeAmount != oldSnapshot.HouseholdMonthlyGuaranteeAmount
+                        || draftRow.ClassifiedSubsidyAmount != oldSnapshot.ClassifiedSubsidyAmount
+                        || draftRow.FamilySize != oldSnapshot.FamilySize
+                        || draftRow.TotalAnnualIncome != oldSnapshot.TotalAnnualIncome
+                        || draftRow.TotalFamilyIncome != oldSnapshot.TotalFamilyIncome
+                        || draftRow.PerCapitaAnnualIncome != oldSnapshot.PerCapitaAnnualIncome
+                        || draftRow.PerCapitaIncome != oldSnapshot.PerCapitaIncome
+                        || draftRow.RigidExpenditure != oldSnapshot.RigidExpenditure
+                        || draftRow.WorkIncomeTotal != oldSnapshot.WorkIncomeTotal
+                        || draftRow.BusinessIncomeTotal != oldSnapshot.BusinessIncomeTotal
+                        || draftRow.PropertyIncomeTotal != oldSnapshot.PropertyIncomeTotal
+                        || draftRow.TransferIncomeTotal != oldSnapshot.TransferIncomeTotal
+                        || draftRow.OtherIncomeTotal != oldSnapshot.OtherIncomeTotal
+                        || draftRow.AlimonyIncome != oldSnapshot.AlimonyIncome
+                        || draftRow.LandIncomeTotal != oldSnapshot.LandIncomeTotal
+                        || draftRow.SubsidyTotal != oldSnapshot.SubsidyTotal;
+
+                    // 复核模式 Step4 调查表也可编辑：调查表相对旧档有差异同样视为业务数据差异。
+                    var oldSurvey = await _householdSurveyService.GetByApplicationIdAsync(targetApplicationId, CancellationToken);
+                    var draftSurvey = await _householdSurveyService.GetByApplicationIdAsync(workingDraftId, CancellationToken);
+                    if (oldSurvey.IsSuccess && draftSurvey.IsSuccess)
+                    {
+                        var os = oldSurvey.Value;
+                        var ds = draftSurvey.Value;
+                        if ((os is null) != (ds is null))
+                        {
+                            draftDiffers = true;
+                        }
+                        else if (os is not null && ds is not null
+                            && (os.SurveyDate != ds.SurveyDate
+                                || !string.Equals(os.SurveyorName, ds.SurveyorName, StringComparison.Ordinal)
+                                || !string.Equals(os.SurveyorOrganization, ds.SurveyorOrganization, StringComparison.Ordinal)
+                                || !string.Equals(os.RespondentName, ds.RespondentName, StringComparison.Ordinal)
+                                || !string.Equals(os.RespondentRelation, ds.RespondentRelation, StringComparison.Ordinal)
+                                || !string.Equals(os.ApplicationReason, ds.ApplicationReason, StringComparison.Ordinal)
+                                || !string.Equals(os.ApplicationReasonDetail, ds.ApplicationReasonDetail, StringComparison.Ordinal)
+                                || !string.Equals(os.SurveyConclusion, ds.SurveyConclusion, StringComparison.Ordinal)
+                                || !string.Equals(os.SurveyNotes, ds.SurveyNotes, StringComparison.Ordinal)))
+                        {
+                            draftDiffers = true;
+                        }
+                    }
+                }
             }
 
             var changeService = _changeService;
             var context = new EconomicReviewContext
             {
-                ApplicationId = _applicationId,
+                ApplicationId = targetApplicationId,
+                WorkingDraftId = workingDraftId,
+                ForceRebuild = draftDiffers,
                 NewTotalFamilyIncome = TotalFamilyIncome,
                 NewPerCapitaIncome = PerCapitaIncome,
                 NewTotalAnnualIncome = TotalAnnualIncome,
@@ -975,7 +1038,7 @@ public partial class ApplicationFormViewModel
 
             // 复核完成后返回变更页，出口三选一：整套档案 / 仅出文书（渐退减发）/ 保持整档
             _logger.LogBusiness("经济状况复核完成",
-                ("ApplicationId", _applicationId),
+                ("ApplicationId", targetApplicationId),
                 ("OldClassification", result.Value.OldClassification),
                 ("NewClassification", result.Value.NewClassification),
                 ("OldAmount", result.Value.OldGuaranteeAmount),
@@ -1011,7 +1074,7 @@ public partial class ApplicationFormViewModel
                     // 归档也作用于旧档，新档全程未被处理（与成员变更/户主变更传 NewApplicationId 对齐）。
                     // 第二个参数 = 变更前旧档ID（停保告知书判定用）。
                     await NavigateToPageAsync<Pages.ArchiveManagement.ArchiveProductionPage, ApplicationReviewArchiveParameter>(
-                        new ApplicationReviewArchiveParameter(result.Value.NewApplicationId, _applicationId, "经济复核"));
+                        new ApplicationReviewArchiveParameter(result.Value.NewApplicationId, targetApplicationId, "经济复核"));
                 }
                 catch (Exception navEx)
                 {
@@ -1026,7 +1089,7 @@ public partial class ApplicationFormViewModel
                 // 参数先于 Push 注入，替代原"Push 后 InitializeFromApplicationReviewAsync"时序
                 // 档案ID 同上用停旧建新后的新档（Rebuilt=true 必成立），第二参数为旧档ID
                 await NavigateToPageAsync<Pages.ArchiveManagement.ArchiveProductionPage, ApplicationReviewArchiveParameter>(
-                    new ApplicationReviewArchiveParameter(result.Value.NewApplicationId, _applicationId, "经济复核"));
+                    new ApplicationReviewArchiveParameter(result.Value.NewApplicationId, targetApplicationId, "经济复核"));
             }
             catch (Exception navEx)
             {
@@ -1157,8 +1220,17 @@ public partial class ApplicationFormViewModel
     /// </summary>
     private async Task<Result> ExecuteMemberChangeSaveAsync()
     {
-        // 变更原因必填（复用表单"原因详情"，写入变更记录/增减员调整表输出）
-        if (string.IsNullOrWhiteSpace(ApplicationReasonDetail))
+        // 变更原因必填：家庭成员变更模式取独立「本次变更原因」；自动接管沿用原因详情/默认值
+        if (IsMemberChangeMode)
+        {
+            if (string.IsNullOrWhiteSpace(MemberChangeReason))
+            {
+                await _serviceProvider.GetRequiredService<IDialogService>()
+                    .DisplayAlertAsync("提示", "请填写本次变更原因", "确定");
+                return Result.Failure(ErrorCodes.VALIDATION_FAILED, "变更原因不能为空");
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(ApplicationReasonDetail))
         {
             await _serviceProvider.GetRequiredService<IDialogService>()
                 .DisplayAlertAsync("提示", "请填写变更原因（入户调查步骤的\"原因详情\"）", "确定");
@@ -1205,6 +1277,23 @@ public partial class ApplicationFormViewModel
                 var newCategory = MemberCategoryHelper.Normalize(m.MemberCategory, m.IsApplicant, m.RelationshipToHead);
                 if (!string.Equals(newCategory, oldCategory, StringComparison.OrdinalIgnoreCase))
                     categoryChangeEntries.Add((m, oldCategory, newCategory));
+            }
+
+            // 补充设计：减员原因登记为「人员死亡」的成员不允许再以新身份加回本户
+            // （否则会出现“已死亡但仍在新名册”的脏数据，且身份变更明细不再触发死亡记录联动）。
+            var deathCategoryChange = categoryChangeEntries.FirstOrDefault(c =>
+                _removedMemberEntries.Any(e =>
+                    !string.IsNullOrWhiteSpace(e.Member.IdCard)
+                    && string.Equals(e.Member.IdCard.Trim(), (c.Member.IdCard ?? string.Empty).Trim(),
+                        StringComparison.OrdinalIgnoreCase)
+                    && MemberChangeReasonConstants.IsDeath(e.Reason.ReasonCode)));
+            if (deathCategoryChange.Member is not null)
+            {
+                await _serviceProvider.GetRequiredService<IDialogService>()
+                    .DisplayAlertAsync("提示",
+                        $"成员 {deathCategoryChange.Member.Name} 的减员原因为人员死亡，不能以新身份重新加入家庭成员",
+                        "确定");
+                return Result.Failure(ErrorCodes.VALIDATION_FAILED, "死亡减员成员不能以新身份重新加入");
             }
 
             // 新增行必须填全姓名/身份证号：否则会被保存静默跳过，增员登记与人数都会丢
@@ -1311,6 +1400,17 @@ public partial class ApplicationFormViewModel
             {
                 foreach (var c in categoryChangeEntries)
                 {
+                    // 补充设计：保留用户在删除原身份时登记的逐人原因；自动接管（无人工登记）才回退 AUTO。
+                    var registered = _removedMemberEntries
+                        .Where(e => !string.IsNullOrWhiteSpace(e.Member.IdCard)
+                            && string.Equals(e.Member.IdCard.Trim(), (c.Member.IdCard ?? string.Empty).Trim(),
+                                StringComparison.OrdinalIgnoreCase))
+                        .Select(e => e.Reason)
+                        .FirstOrDefault(r => !string.Equals(r.ReasonCode, "AUTO", StringComparison.OrdinalIgnoreCase));
+                    var reasonCode = registered?.ReasonCode ?? "AUTO";
+                    var reasonName = registered?.ReasonName ?? "家庭成员变更";
+                    var reasonDate = registered?.EventDate ?? DateTime.Today;
+
                     var transition = $"身份类型变更：{MemberCategoryHelper.ToDisplay(c.OldCategory)}"
                         + $"→{MemberCategoryHelper.ToDisplay(c.NewCategory)}";
                     changeEntries.Add(new MemberChangeEntry
@@ -1321,9 +1421,9 @@ public partial class ApplicationFormViewModel
                         IdCard = c.Member.IdCard ?? string.Empty,
                         RelationshipToHead = c.Member.RelationshipToHead ?? string.Empty,
                         MemberCategory = c.OldCategory,
-                        ReasonCode = "AUTO",
-                        ReasonName = "家庭成员变更",
-                        EventDate = DateTime.Today,
+                        ReasonCode = reasonCode,
+                        ReasonName = reasonName,
+                        EventDate = reasonDate,
                         Remark = transition + "（旧身份）"
                     });
                     changeEntries.Add(new MemberChangeEntry
@@ -1334,9 +1434,9 @@ public partial class ApplicationFormViewModel
                         IdCard = c.Member.IdCard ?? string.Empty,
                         RelationshipToHead = c.Member.RelationshipToHead ?? string.Empty,
                         MemberCategory = c.NewCategory,
-                        ReasonCode = "AUTO",
-                        ReasonName = "家庭成员变更",
-                        EventDate = DateTime.Today,
+                        ReasonCode = reasonCode,
+                        ReasonName = reasonName,
+                        EventDate = reasonDate,
                         Remark = transition + "（新身份）"
                     });
                 }
@@ -1345,46 +1445,136 @@ public partial class ApplicationFormViewModel
             ChangeResult? changeValue = null;
             var changeResult = await _applicationService.ExecuteInTransactionForResultAsync(async transactionCt =>
             {
-                // 1) 成员增删/赡养人/经济明细落库（同一环境事务，失败整体回滚）
-                await MergeSupportMembersIntoSupportersAsync();
-                var memberIdCardToNewId = await SaveFamilyMembersAsync(transactionCt);
-                await SaveSupportersAsync(memberIdCardToNewId, transactionCt);
-                await SaveEconomicDetailsAsync(transactionCt);
+                // 补充设计：乐观并发——入口加载后旧档被他人/其他入口改动则拒绝，防并发重复停旧建新。
+                if (_loadedUpdatedAt is { } expectedUpdatedAt)
+                {
+                    var latestResult = await _applicationService.GetByIdAsync(_applicationId, transactionCt);
+                    if (latestResult.HasValue
+                        && latestResult.Value.UpdatedAt != default
+                        && latestResult.Value.UpdatedAt != expectedUpdatedAt)
+                    {
+                        ErrorMessage = "档案已被他人修改，请刷新后重新办理";
+                        return Result.Failure(ErrorCodes.VALIDATION_FAILED, ErrorMessage);
+                    }
+                }
 
-                // 2) 重新判定分类 + 停旧建新 + 变更记录（含逐人明细/死亡减员联动）
+                // 工作草稿模式：成员/赡养人/经济明细只写独立 Draft 草稿，旧档关联表全程不改；
+                // 定稿由 Core 原地转正草稿并停旧档。
+                var sourceApplicationId = _applicationId;
+                var draftLookup = await _changeService.FindWorkingDraftAsync(
+                    sourceApplicationId, ChainTypeConstants.MEMBER_CHANGE, transactionCt);
+                if (draftLookup.IsFailure)
+                {
+                    ErrorMessage = draftLookup.Message ?? "查询成员变更工作新档失败";
+                    return Result.Failure(draftLookup.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR, ErrorMessage);
+                }
+                long draftId;
+                if (draftLookup.Value is > 0)
+                {
+                    draftId = draftLookup.Value.Value;
+                }
+                else
+                {
+                    var draftCreated = await _changeService.CreateWorkingDraftAsync(
+                        sourceApplicationId, ChainTypeConstants.MEMBER_CHANGE,
+                        string.IsNullOrEmpty(App.CurrentUserName) ? "System" : App.CurrentUserName,
+                        transactionCt);
+                    if (draftCreated.IsFailure)
+                    {
+                        ErrorMessage = draftCreated.Message ?? "创建成员变更工作新档失败";
+                        return Result.Failure(draftCreated.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR, ErrorMessage);
+                    }
+                    draftId = draftCreated.Value;
+                }
+
+                // 旧档成员 ID → 草稿成员 ID（按身份证）：UI 成员/赡养人/经济明细改指草稿行，
+                // 避免旧 ID 在草稿保存时匹配不到草稿行而被误删或丢数据。
+                var sourceMembersForMap = await _familyMemberService.GetByApplicationIdAsync(sourceApplicationId, transactionCt);
+                var draftMembersForMap = await _familyMemberService.GetByApplicationIdAsync(draftId, transactionCt);
+                if (sourceMembersForMap.IsFailure || draftMembersForMap.IsFailure)
+                {
+                    ErrorMessage = "读取成员名册失败";
+                    return Result.Failure(ErrorCodes.DB_QUERY_ERROR, ErrorMessage);
+                }
+                var draftIdByCard = (draftMembersForMap.Value ?? new List<FamilyMember>())
+                    .Where(m => !string.IsNullOrWhiteSpace(m.IdCard))
+                    .GroupBy(m => m.IdCard.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+                var oldMemberIdToDraftId = new Dictionary<long, long>();
+                foreach (var oldMember in sourceMembersForMap.Value ?? new List<FamilyMember>())
+                {
+                    var card = (oldMember.IdCard ?? string.Empty).Trim();
+                    if (card.Length > 0 && draftIdByCard.TryGetValue(card, out var mappedDraftId))
+                        oldMemberIdToDraftId[oldMember.Id] = mappedDraftId;
+                }
+                long RemapMemberId(long oldId)
+                    => oldId > 0 && oldMemberIdToDraftId.TryGetValue(oldId, out var mapped) ? mapped : oldId;
+                foreach (var member in FamilyMembers)
+                    if (member.Id > 0) member.Id = RemapMemberId(member.Id);
+                foreach (var supporter in Supporters)
+                    if (supporter.Id > 0) supporter.Id = RemapMemberId(supporter.Id);
+                foreach (var item in LaborIncomes) item.MemberId = RemapMemberId(item.MemberId);
+                foreach (var item in BusinessIncomes) item.MemberId = RemapMemberId(item.MemberId);
+                foreach (var item in PropertyIncomes) item.MemberId = RemapMemberId(item.MemberId);
+                foreach (var item in TransferIncomes) item.MemberId = RemapMemberId(item.MemberId);
+                foreach (var item in RigidExpenditures) item.MemberId = RemapMemberId(item.MemberId);
+                foreach (var item in FamilyProperties) item.MemberId = RemapMemberId(item.MemberId);
+                foreach (var item in Vehicles) item.MemberId = RemapMemberId(item.MemberId);
+                foreach (var item in Machineries) item.MemberId = RemapMemberId(item.MemberId);
+
+                // 1) 成员增删/赡养人/经济明细落库（只写工作草稿，同一环境事务，失败整体回滚）
+                _applicationId = draftId;
+                try
+                {
+                    await MergeSupportMembersIntoSupportersAsync();
+                    var memberIdCardToNewId = await SaveFamilyMembersAsync(transactionCt);
+                    await SaveSupportersAsync(memberIdCardToNewId, transactionCt);
+                    await SaveEconomicDetailsAsync(transactionCt);
+                }
+                finally
+                {
+                    _applicationId = sourceApplicationId;
+                }
+
+                // 2) 重新判定分类 + 原地定稿草稿并停旧档 + 变更记录（含逐人明细/死亡减员联动）
+                // 旧值口径统一为“接管时库内当前旧档状态”（PC/Web 一致），不使用页面初次加载的旧快照。
+                var oldCurrentResult = await _applicationService.GetByIdAsync(sourceApplicationId, transactionCt);
+                if (!oldCurrentResult.HasValue)
+                {
+                    ErrorMessage = "读取旧档案当前状态失败";
+                    return Result.Failure(ErrorCodes.APPLICATION_NOT_FOUND, ErrorMessage);
+                }
+                var oldCurrent = oldCurrentResult.Value;
                 var context = new MemberChangeContext
                 {
-                    ApplicationId = _applicationId,
+                    ApplicationId = sourceApplicationId,
+                    WorkingDraftId = draftId,
                     ChangeType = changeType,
                     ChangeSummary = changeSummary,
-                    ChangeReason = ApplicationReasonDetail,
-                    OldFamilySize = _loadedFamilySize,
-                    OldClassification = _loadedClassification,
-                    OldIsEligible = _entryApplicationSnapshot?.IsEligible,
-                    OldGuaranteeAmount = _loadedTotalGuaranteeAmount,
-                    // 保障金变更登记口径旧值（户月保障金，不含分类施保/照料费）：Step5 覆写前捕获
-                    OldHouseholdMonthlyGuaranteeAmount = _loadedHouseholdMonthlyGuaranteeAmount,
-                    OldClassifiedSubsidyAmount = _loadedClassifiedSubsidyAmount,
-                    OldCaregiverSubsidyAmount = _loadedCaregiverSubsidyAmount,
-                    // 复核前真旧值（入口快照）：本事务 SaveEconomicDetailsAsync 已先写回新收入，
-                    // 读库拿到的是覆写后值（Before 快照 / old_per_capita_income 失真）；null 回退读库
-                    OldTotalFamilyIncome = _entryApplicationSnapshot?.TotalFamilyIncome,
-                    OldPerCapitaIncome = _entryApplicationSnapshot?.PerCapitaIncome,
-                    OldRigidExpenditure = _entryApplicationSnapshot?.RigidExpenditure,
-                    // 年值/年人均与收入分项：停旧建新后回写旧档历史快照（RestoreSourceArchiveAsync）
-                    OldTotalAnnualIncome = _entryApplicationSnapshot?.TotalAnnualIncome,
-                    OldPerCapitaAnnualIncome = _entryApplicationSnapshot?.PerCapitaAnnualIncome,
-                    OldComponents = _entryApplicationSnapshot == null ? null : new IncomeComponentValues
+                    ChangeReason = IsMemberChangeMode ? MemberChangeReason.Trim() : ApplicationReasonDetail,
+                    OldFamilySize = oldCurrent.FamilySize,
+                    OldClassification = oldCurrent.ClassificationResult,
+                    OldIsEligible = oldCurrent.IsEligible,
+                    OldGuaranteeAmount = oldCurrent.TotalGuaranteeAmount,
+                    OldHouseholdMonthlyGuaranteeAmount = oldCurrent.HouseholdMonthlyGuaranteeAmount,
+                    OldClassifiedSubsidyAmount = oldCurrent.ClassifiedSubsidyAmount,
+                    OldCaregiverSubsidyAmount = oldCurrent.CaregiverSubsidyAmount,
+                    OldTotalFamilyIncome = oldCurrent.TotalFamilyIncome,
+                    OldPerCapitaIncome = oldCurrent.PerCapitaIncome,
+                    OldRigidExpenditure = oldCurrent.RigidExpenditure,
+                    OldTotalAnnualIncome = oldCurrent.TotalAnnualIncome,
+                    OldPerCapitaAnnualIncome = oldCurrent.PerCapitaAnnualIncome,
+                    OldComponents = new IncomeComponentValues
                     {
-                        WorkIncomeTotal = _entryApplicationSnapshot.WorkIncomeTotal,
-                        BusinessIncomeTotal = _entryApplicationSnapshot.BusinessIncomeTotal,
-                        PropertyIncomeTotal = _entryApplicationSnapshot.PropertyIncomeTotal,
-                        TransferIncomeTotal = _entryApplicationSnapshot.TransferIncomeTotal,
-                        OtherIncomeTotal = _entryApplicationSnapshot.OtherIncomeTotal,
-                        RigidExpenditure = _entryApplicationSnapshot.RigidExpenditure,
-                        AlimonyIncome = _entryApplicationSnapshot.AlimonyIncome,
-                        LandIncomeTotal = _entryApplicationSnapshot.LandIncomeTotal,
-                        SubsidyTotal = _entryApplicationSnapshot.SubsidyTotal
+                        WorkIncomeTotal = oldCurrent.WorkIncomeTotal,
+                        BusinessIncomeTotal = oldCurrent.BusinessIncomeTotal,
+                        PropertyIncomeTotal = oldCurrent.PropertyIncomeTotal,
+                        TransferIncomeTotal = oldCurrent.TransferIncomeTotal,
+                        OtherIncomeTotal = oldCurrent.OtherIncomeTotal,
+                        RigidExpenditure = oldCurrent.RigidExpenditure,
+                        AlimonyIncome = oldCurrent.AlimonyIncome,
+                        LandIncomeTotal = oldCurrent.LandIncomeTotal,
+                        SubsidyTotal = oldCurrent.SubsidyTotal
                     },
                     NewTotalFamilyIncome = TotalFamilyIncome,
                     NewPerCapitaIncome = PerCapitaIncome,

@@ -63,6 +63,10 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private static readonly SemaphoreSlim _documentBuildGate = new(1, 1);
 
     private long _applicationId;
+    /// <summary>复核模式：旧档 ID（入口、最终提交目标）；_applicationId 此时指向独立工作草稿 ID。</summary>
+    private long _reviewSourceApplicationId;
+    /// <summary>复核模式工作草稿 ID（&gt;0 表示当前读写均落在草稿）。</summary>
+    private long _workingDraftId;
     private bool _isLoadingDefaults;
 
 
@@ -71,6 +75,12 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     /// 保存时随实体传给 UpdateAsync（WHERE updated_at 守卫），null 表示尚未加载（跳过检查）。
     /// </summary>
     private DateTime? _loadedUpdatedAt;
+
+    /// <summary>
+    /// 数据载体行的 updated_at（复核工作草稿模式下为草稿行，其余同 _loadedUpdatedAt）。
+    /// 保存时作为乐观并发令牌传给 UpdateAsync；_loadedUpdatedAt 在复核模式下保留旧档版本用于新旧对比。
+    /// </summary>
+    private DateTime? _loadedDataUpdatedAt;
 
     /// <summary>
     /// 加载时数据库中的 current_step。
@@ -281,6 +291,10 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ApplicationReasonDetailLength))]
     private string _applicationReasonDetail = string.Empty;
+
+    /// <summary>家庭成员变更模式独立「本次变更原因」：不覆盖原调查表原因详情。</summary>
+    [ObservableProperty]
+    private string _memberChangeReason = string.Empty;
 
     /// <summary>申请理由详情字数（Step4 字数统计绑定使用）</summary>
     public int ApplicationReasonDetailLength => ApplicationReasonDetail?.Length ?? 0;
@@ -715,7 +729,11 @@ public partial class ApplicationFormViewModel : FormViewModelBase
             // 改期推进了 updated_at → 重载乐观并发令牌，防本表单下次保存报并发冲突
             var reload = await _applicationService.GetByIdAsync(_applicationId, CancellationToken);
             if (reload.HasValue)
-                _loadedUpdatedAt = reload.Value.UpdatedAt == default ? null : reload.Value.UpdatedAt;
+            {
+                _loadedDataUpdatedAt = reload.Value.UpdatedAt == default ? null : reload.Value.UpdatedAt;
+                if (_workingDraftId == 0)
+                    _loadedUpdatedAt = reload.Value.UpdatedAt == default ? null : reload.Value.UpdatedAt;
+            }
 
             _applicationDateBase = newDay;
             OnPropertyChanged(nameof(ApplicationDateText));
@@ -799,7 +817,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private bool _isSurveyDateLocked;
 
     /// <summary>入户调查日期是否可编辑（补全模式锁定）</summary>
-    public bool IsSurveyDateEditable => !IsSurveyDateLocked;
+    public bool IsSurveyDateEditable => !IsSurveyDateLocked && IsSurveyEditable;
 
     [ObservableProperty]
     private string _surveyorName = string.Empty;
@@ -1213,6 +1231,8 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         OnPropertyChanged(nameof(IsFamilyCorrectionMode));
         OnPropertyChanged(nameof(IsEditFamilyInfoMode));
         OnPropertyChanged(nameof(IsMemberChangeMode));
+        OnPropertyChanged(nameof(IsSurveyEditable));
+        OnPropertyChanged(nameof(IsSurveyDateEditable));
         OnPropertyChanged(nameof(IsViewMode));
         OnPropertyChanged(nameof(IsEditable));
         OnPropertyChanged(nameof(IsSavable));
@@ -1319,6 +1339,12 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     /// 经济状况是否可编辑（草稿状态或补全/复核/家庭修正/编辑家庭信息/成员变更模式可编辑，其他状态锁定）
     /// </summary>
     public bool IsEconomyEditable => (ApplicationStatus == ApplicationStatusCodes.DRAFT || IsCompletionMode || IsReviewMode || IsFamilyCorrectionMode || IsEditFamilyInfoMode || IsMemberChangeMode || IsRemoteAssistance) && !IsSingleRescueApplication && !IsViewMode;
+
+    /// <summary>
+    /// Step4 调查字段是否可编辑：家庭成员变更模式整步只读（仅独立「本次变更原因」可填），
+    /// 避免界面可编辑但提交事务不落调查表导致数据丢失。
+    /// </summary>
+    public bool IsSurveyEditable => !IsMemberChangeMode && !IsViewMode;
 
     #endregion
 

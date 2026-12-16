@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
              xmlns:vm="clr-namespace:NewCosmos.ViewModels.ArchiveManagement"
-             x:Class="NewCosmos.Pages.Mobile.MobileArchivePhotoPage"
+             x:Class="NewCosmos.Pages.Mobile.MobileArchivePhotoQueryPage"
              x:Name="PageRoot"
              x:DataType="vm:ArchivePhotoQueryViewModel"
              Title="档案照片"
@@ -40,26 +40,35 @@
                         <Button Grid.Column="2" Text="导出 ▾" Style="{StaticResource MobileButtonSuccess}"
                                 HeightRequest="44" Command="{Binding ExportMenuCommand}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-                        <Picker Grid.Column="0" ItemsSource="{Binding CategoryOptions}"
-                                ItemDisplayBinding="{Binding Name}"
-                                SelectedItem="{Binding SelectedCategoryOption}"
-                                MinimumHeightRequest="42" FontSize="14"/>
-                        <Picker Grid.Column="1" ItemsSource="{Binding InsertCategoryOptions}"
-                                ItemDisplayBinding="{Binding Name}"
-                                SelectedItem="{Binding SelectedInsertCategoryOption}"
-                                MinimumHeightRequest="42" FontSize="14"/>
-                        <Button Grid.Column="2" Text="更多 ▾" Style="{StaticResource MobileButtonOutline}"
-                                HeightRequest="42" Padding="12,0" Command="{Binding MoreOptionsCommand}"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                            <Label Text="筛选类别" FontSize="11"
+                                   TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Picker ItemsSource="{Binding CategoryOptions}"
+                                    ItemDisplayBinding="{Binding Name}"
+                                    SelectedItem="{Binding SelectedCategoryOption}"
+                                    MinimumHeightRequest="42" FontSize="14"/>
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="更多 ▾" Style="{StaticResource MobileButtonOutline}"
+                                HeightRequest="42" Padding="12,0" VerticalOptions="End"
+                                Command="{Binding MoreOptionsCommand}"/>
                     </Grid>
-                    <Label Text="左：筛选类别 · 右：上传类别（拍照/选图直接按此类别保存）"
-                           FontSize="11" TextColor="{StaticResource MobileTextTertiary}"/>
                 </VerticalStackLayout>
             </Border>
 
             <!-- 主操作 + 当前归属 -->
             <Border Grid.Row="1" Style="{StaticResource MobileCard}" Padding="12" Margin="0">
                 <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Label Grid.Column="0" Text="上传类别" FontSize="13" FontAttributes="Bold"
+                               TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center"/>
+                        <Picker Grid.Column="1" ItemsSource="{Binding InsertCategoryOptions}"
+                                ItemDisplayBinding="{Binding Name}"
+                                SelectedItem="{Binding SelectedInsertCategoryOption}"
+                                MinimumHeightRequest="42" FontSize="14"/>
+                    </Grid>
+                    <Label Text="拍照 / 选图将直接按上方「上传类别」保存"
+                           FontSize="11" TextColor="{StaticResource MobileTextTertiary}"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Grid.Column="0" Text="拍照" Style="{StaticResource MobileButtonPrimary}"
                                 HeightRequest="46" Command="{Binding TakePhotoCommand}"/>

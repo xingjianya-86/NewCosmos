@@ -6,14 +6,15 @@ namespace NewCosmos.Pages.Mobile;
 
 /// <summary>
 /// 手机端「档案照片」页（Android 专用布局）：单列、两列按钮、底部固定操作栏。
-/// PageResolver 在 Android 优先解析本页；桌面仍用 ArchivePhotoQueryPage。
+/// 类名必须为 Mobile + 桌面页名（MobileArchivePhotoQueryPage），PageResolver 才能在 Android 解析到本页；
+/// 桌面仍用 ArchivePhotoQueryPage。
 /// 命令与业务逻辑全部复用 <see cref="ArchivePhotoQueryViewModel"/>，本页只负责排版。
 /// </summary>
-public partial class MobileArchivePhotoPage : ContentPage, IParameterizedPage<ArchivePhotoQueryParameter>
+public partial class MobileArchivePhotoQueryPage : ContentPage, IParameterizedPage<ArchivePhotoQueryParameter>
 {
     private readonly ArchivePhotoQueryViewModel _viewModel;
 
-    public MobileArchivePhotoPage(ArchivePhotoQueryViewModel viewModel)
+    public MobileArchivePhotoQueryPage(ArchivePhotoQueryViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;

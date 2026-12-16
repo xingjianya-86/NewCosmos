@@ -620,8 +620,8 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         // 档案照片查询/导出（桌面端）：按身份证/备注检索 → 预览 → 导出到输出根
         builder.Services.AddTransient<ViewModels.ArchiveManagement.ArchivePhotoQueryViewModel>();
         builder.Services.AddTransient<Pages.ArchiveManagement.ArchivePhotoQueryPage>();
-        // 手机端专用布局：PageResolver 在 Android 自动优先 MobileArchivePhotoPage。
-        builder.Services.AddTransient<Pages.Mobile.MobileArchivePhotoPage>();
+        // 手机端专用布局：PageResolver 在 Android 自动优先 Mobile + 桌面页名（MobileArchivePhotoQueryPage）。
+        builder.Services.AddTransient<Pages.Mobile.MobileArchivePhotoQueryPage>();
 builder.Services.AddTransient<ViewModels.ArchiveManagement.PendingPhotosViewModel>();
 builder.Services.AddTransient<Pages.ArchiveManagement.PendingPhotosPage>();
         builder.Services.AddTransient<Pages.ArchiveManagement.ProofUnitTemplateManagePage>();

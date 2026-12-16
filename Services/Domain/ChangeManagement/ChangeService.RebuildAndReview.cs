@@ -867,7 +867,7 @@ public partial class ChangeService
     private async Task<Result<(long NewApplicationId, Dictionary<long, long> MemberIdMap)>> StopAndRebuildAsync(
         long sourceApplicationId, string sourceType, string chainType, string changeReason, string? operatorName,
         Action<ApplicationEntity>? applyOverrides = null, PreChangeArchiveSnapshot? sourceRestore = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool stopSource = true)
     {
         // 1. 生成新申请编号
         var appNoResult = await _applicationService.GetNextApplicationNoAsync(ct);
@@ -1142,6 +1142,12 @@ public partial class ChangeService
 
         // 9. 停止旧档案 + 在效渐退期随新档案续存（TransferAsync：同一行改挂新档，值全不动；
         //    源档无在效记录时为 no-op——复核不得修改/终止渐退期，档案换了家庭还在渐退）
+        //    stopSource=false：仅创建独立工作副本（复核/成员变更中间态），旧档案保持原状、不转渐退。
+        if (!stopSource)
+        {
+            return Result.Success((newApplicationId, memberIdMap));
+        }
+
         // 状态写入统一走 ApplicationStatusService：状态机校验（Draft/Refused→Stopped 拒绝，
         // 避免直写产生"从未进入保障却已停保"的脏状态）+ stop_reason/stop_date 落库 + 审计留痕
         var stopResult = await _statusService.StopAsync(
@@ -1264,6 +1270,68 @@ public partial class ChangeService
             LandIncomeTotal = oldComponents?.LandIncomeTotal,
             SubsidyTotal = oldComponents?.SubsidyTotal
         };
+
+    /// <summary>
+    /// 为复核/变更流程创建工作副本（独立 Draft 新档，复制主表+成员+经济明细+调查+照料人），
+    /// 不停止旧档案、不改动旧档任何数据；已存在时由调用方先查后复用。
+    /// </summary>
+    public async Task<Result<long>> CreateWorkingDraftAsync(
+        long sourceApplicationId, string chainType, string operatorName, CancellationToken ct = default)
+    {
+        var clone = await StopAndRebuildAsync(
+            sourceApplicationId,
+            DictionaryConstants.ChangeType.FUND_CHANGE,
+            chainType,
+            "变更工作副本",
+            operatorName,
+            applyOverrides: null,
+            sourceRestore: null,
+            ct: ct,
+            stopSource: false);
+        if (clone.IsFailure)
+        {
+            return Result.Failure<long>(
+                clone.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                clone.Message ?? "创建变更工作副本失败");
+        }
+
+        var markResult = await _db.ExecuteNonQueryAsync(
+            "UPDATE nc_biz_applications SET is_working_draft = TRUE WHERE id = $1",
+            ct, clone.Value.NewApplicationId);
+        if (markResult.IsFailure)
+        {
+            return Result.Failure<long>(
+                markResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                markResult.Message ?? "标记工作草稿失败");
+        }
+
+        LogInfo($"已创建变更工作副本: SourceId={sourceApplicationId}, DraftId={clone.Value.NewApplicationId}, ChainType={chainType}");
+        return Result.Success(clone.Value.NewApplicationId);
+    }
+
+    /// <summary>查找旧档已有的工作草稿（同一旧档同一链类型只保留一个未删除 Draft），无则返回 null。</summary>
+    public async Task<Result<long?>> FindWorkingDraftAsync(
+        long sourceApplicationId, string chainType, CancellationToken ct = default)
+    {
+        var result = await _db.QuerySingleAsync<long?>(
+            @"SELECT id FROM nc_biz_applications
+              WHERE original_application_id = $1
+                AND chain_type = $2
+                AND status = 'Draft'
+                AND deleted_at IS NULL
+              ORDER BY id DESC LIMIT 1",
+            ct,
+            sourceApplicationId,
+            chainType);
+        if (result.IsFailure)
+        {
+            return Result.Failure<long?>(
+                result.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                result.Message ?? "查询变更工作副本失败");
+        }
+
+        return Result.Success(result.Value);
+    }
 
     /// <summary>
     /// 执行经济复核
@@ -1405,7 +1473,8 @@ public partial class ChangeService
             //    不能用 ChangeResult.NewGuaranteeAmount（户月口径，会恒不相等）。
             var newTotalGuaranteeAmount = newGuaranteeAmount + newClassifiedAmount + newCaregiverAmount;
             var triggeredStop = ClassificationConstants.IsCodeStop(newClassification);
-            var needRebuild = oldGuaranteeAmount != newTotalGuaranteeAmount
+            var needRebuild = context.ForceRebuild
+                           || oldGuaranteeAmount != newTotalGuaranteeAmount
                            || newClassification != oldClassification
                            || triggeredStop;
 
@@ -1445,7 +1514,62 @@ public partial class ChangeService
                 ?? ((context.OldGuaranteeAmount ?? oldGuaranteeAmount) - oldClassifiedForSettle - oldCaregiverForSettle);
 
             long newApplicationId;
-            if (needRebuild)
+            if (needRebuild && context.WorkingDraftId > 0)
+            {
+                // 复核工作新档原地定稿：草稿已承载复核后的成员/经济/分类，旧档全程未改动，
+                // 只需把最终认定值覆盖进草稿、停止旧档、迁移渐退期（不新建第二份档案）。
+                newApplicationId = context.WorkingDraftId;
+                var draftUpdateResult = await _db.ExecuteNonQueryAsync(@"UPDATE nc_biz_applications SET
+                        total_family_income = $1, per_capita_income = $2, rigid_expenditure = $3,
+                        family_size = $4, classification_result = $5, is_eligible = $6,
+                        household_monthly_guarantee_amount = $7, total_guarantee_amount = $8,
+                        classified_subsidy_type = $9, classified_subsidy_amount = $10,
+                        total_annual_income = $11, per_capita_annual_income = $12,
+                        caregiver_subsidy_amount = $13,
+                        is_working_draft = FALSE,
+                        updated_at = NOW(), updated_by = $14
+                    WHERE id = $15 AND deleted_at IS NULL;",
+                    ct,
+                    application.TotalFamilyIncome, application.PerCapitaIncome, application.RigidExpenditure,
+                    application.FamilySize, newClassification, classificationResult.Value.IsEligible,
+                    newGuaranteeAmount, newTotalGuaranteeAmount,
+                    newClassifiedType, newClassifiedAmount,
+                    application.TotalAnnualIncome, application.PerCapitaAnnualIncome,
+                    newCaregiverAmount, context.OperatorName ?? "System", newApplicationId);
+                if (draftUpdateResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return Result.Failure<ChangeResult>(
+                        draftUpdateResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                        draftUpdateResult.Message ?? "定稿复核工作新档失败");
+                }
+
+                var stopOldResult = await _statusService.StopAsync(
+                    context.ApplicationId,
+                    $"经济复核后 由 {ClassificationConstants.ConvertToMajorCategoryName(oldClassification ?? "")}转入{ClassificationConstants.ConvertToMajorCategoryName(newClassification ?? "")}",
+                    DateTime.Today, context.OperatorName ?? "System",
+                    allowSubmittedOverride: true, ct: ct);
+                if (stopOldResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return Result.Failure<ChangeResult>(
+                        stopOldResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                        stopOldResult.Message ?? "停止旧档案失败");
+                }
+
+                var transferResult = await _gracePeriodService.TransferAsync(
+                    context.ApplicationId, newApplicationId, ct);
+                if (transferResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return Result.Failure<ChangeResult>(
+                        transferResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                        transferResult.Message ?? "转移渐退期到新档案失败");
+                }
+
+                LogInfo($"复核工作新档原地定稿: OldId={context.ApplicationId}, NewId={newApplicationId}");
+            }
+            else if (needRebuild)
             {
                 var rebuildResult = await StopAndRebuildAsync(
                     context.ApplicationId,
@@ -1491,6 +1615,16 @@ public partial class ChangeService
                 // 金额/分类/停保均未变：不生成新档案。原档保持有效（不置 Stopped、不清渐退期，
                 // 上方渐退重建对原档的 Activate/Clear 结果自然保留）；
                 // 收入列已在表单阶段写回原档，分类/金额新旧同值无需回写。
+                // 复核工作草稿与旧档完全无差异 → 丢弃草稿，旧档保持原状。
+                if (context.WorkingDraftId > 0)
+                {
+                    await _db.ExecuteNonQueryAsync(
+                        @"UPDATE nc_biz_applications
+                          SET deleted_at = NOW(), is_working_draft = FALSE, updated_at = NOW()
+                          WHERE id = $1 AND status = 'Draft' AND deleted_at IS NULL",
+                        ct, context.WorkingDraftId);
+                }
+
                 newApplicationId = context.ApplicationId;
                 LogInfo($"经济复核无金额/分类/停保变化，跳过停旧建新: ApplicationId={context.ApplicationId}");
             }
@@ -1504,7 +1638,7 @@ public partial class ChangeService
                     oldClassification, newClassification,
                     oldHouseholdMonthly, newGuaranteeAmount,
                     oldClassifiedForSettle, newClassifiedAmount,
-                    ChangeReasonTypeConstants.EconomicReview, context.OperatorName, ct);
+                    ChangeReasonTypeConstants.EconomicReview, context.OperatorName ?? "System", ct);
                 if (settleResult.IsFailure)
                 {
                     await tx.RollbackAsync(ct);
@@ -1520,7 +1654,7 @@ public partial class ChangeService
                 ChangeType = DictionaryConstants.ChangeType.FUND_CHANGE,
                 ChangeReason = context.ReviewReason ?? "经济复核后",
                 ChangeDate = DateTime.Today,
-                OperatorName = context.OperatorName
+                OperatorName = context.OperatorName ?? "System"
             };
 
             // Before 快照用改写前捕获的局部变量
@@ -1631,7 +1765,7 @@ public partial class ChangeService
                     context.ApplicationId, oldClassification, newClassification,
                     oldGuaranteeAmount, newTotalGuaranteeAmount, triggeredGracePeriod,
                     context.ReviewReason ?? "经济复核后", ChangeReasonTypeConstants.EconomicReview,
-                    context.OperatorName, newApplicationId, ct);
+                    context.OperatorName ?? "System", newApplicationId, ct);
                 if (stopWrite.IsFailure)
                 {
                     await tx.RollbackAsync(ct);
@@ -1703,6 +1837,17 @@ public partial class ChangeService
             }
 
             var application = appResult.Value;
+            // 乐观并发校验：入口加载后旧档被他人/其他入口改动过则拒绝，防并发重复停旧建新。
+            if (context.ExpectedUpdatedAt is { } expectedUpdatedAt
+                && expectedUpdatedAt != default
+                && application.UpdatedAt != default
+                && application.UpdatedAt != expectedUpdatedAt)
+            {
+                await tx.RollbackAsync(ct);
+                return Result.Failure<ChangeResult>(
+                    ErrorCodes.VALIDATION_FAILED, "档案已被他人修改，请刷新后重新办理");
+            }
+
             // 真旧值由调用方在 Step5 分类判定落库之前捕获（表单加载时刻）。
             // 直接读 application 会被判定按钮覆写，导致停旧建新判定恒判"无变化"。
             var oldClassification = context.OldClassification ?? application.ClassificationResult ?? string.Empty;
@@ -1730,8 +1875,10 @@ public partial class ChangeService
             var oldFamilySize = context.OldFamilySize > 0 ? context.OldFamilySize : application.FamilySize;
 
             // 2. 家庭成员（表单已保存增删结果；查询失败不能按"空成员"继续，否则漏算成员型补贴）
+            //    工作草稿模式：成员/赡养人/经济变更只落在草稿，旧档关联表保持原样，重新认定读草稿。
+            var dataApplicationId = context.WorkingDraftId > 0 ? context.WorkingDraftId : context.ApplicationId;
             var membersSql = "SELECT " + WideTableColumns.FamilyMembersColumns + " FROM nc_biz_family_members WHERE application_id = $1 AND deleted_at IS null";
-            var membersResult = await _db.QueryAsync<FamilyMember>(membersSql, ct, context.ApplicationId);
+            var membersResult = await _db.QueryAsync<FamilyMember>(membersSql, ct, dataApplicationId);
             if (membersResult.IsFailure)
             {
                 await tx.RollbackAsync(ct);
@@ -1749,7 +1896,7 @@ public partial class ChangeService
             application.FamilySize = context.NewFamilySize;
 
             // 4. 重新执行分类判定（需传真实赡养抚养扶养义务人，特困判定依赖"无义务人"条件）
-            var supportersResult = await _supporterService.GetByApplicationIdAsync(context.ApplicationId, ct);
+            var supportersResult = await _supporterService.GetByApplicationIdAsync(dataApplicationId, ct);
             if (supportersResult.IsFailure)
             {
                 await tx.RollbackAsync(ct);
@@ -1770,7 +1917,7 @@ public partial class ChangeService
             var newClassifiedAmount = classificationResult.Value.ClassifiedSubsidy.TotalAmount;
             var newClassifiedType = classificationResult.Value.ClassifiedSubsidy.Types;
             var newCaregiverAmount = await ResolveCaregiverSubsidyAsync(
-                newClassification, application.SupportMode, context.ApplicationId, ct);
+                newClassification, application.SupportMode, dataApplicationId, ct);
 
             // 5. 渐退期状态重建（同复核：复核不得修改渐退期——在效记录原样保留，无记录且命中才新建）
             var reconcileResult = await ReconcileGracePeriodAsync(
@@ -1815,6 +1962,60 @@ public partial class ChangeService
                 ?? ((context.OldGuaranteeAmount ?? oldGuaranteeAmount) - oldClassifiedForSettle - oldCaregiverForSettle);
 
             var rebuiltReason = $"家庭成员变更后 由 {ClassificationConstants.ConvertToMajorCategoryName(oldClassification ?? "")}转入{ClassificationConstants.ConvertToMajorCategoryName(newClassification ?? "")}";
+            long newApplicationId;
+            if (context.WorkingDraftId > 0)
+            {
+                // 工作草稿原地定稿：成员/赡养人/经济明细已在草稿上落库并通过重新认定，
+                // 旧档关联数据全程未改；只需把最终认定值写回草稿、停止旧档、迁移渐退期。
+                newApplicationId = context.WorkingDraftId;
+                var draftUpdateResult = await _db.ExecuteNonQueryAsync(@"UPDATE nc_biz_applications SET
+                        total_family_income = $1, per_capita_income = $2, rigid_expenditure = $3,
+                        family_size = $4, classification_result = $5, is_eligible = $6,
+                        household_monthly_guarantee_amount = $7, total_guarantee_amount = $8,
+                        classified_subsidy_type = $9, classified_subsidy_amount = $10,
+                        total_annual_income = $11, per_capita_annual_income = $12,
+                        caregiver_subsidy_amount = $13,
+                        is_working_draft = FALSE,
+                        updated_at = NOW(), updated_by = $14
+                    WHERE id = $15 AND deleted_at IS NULL;",
+                    ct,
+                    application.TotalFamilyIncome, application.PerCapitaIncome, application.RigidExpenditure,
+                    application.FamilySize, newClassification, classificationResult.Value.IsEligible,
+                    newGuaranteeAmount, newGuaranteeAmount + newClassifiedAmount + newCaregiverAmount,
+                    newClassifiedType, newClassifiedAmount,
+                    application.TotalAnnualIncome, application.PerCapitaAnnualIncome,
+                    newCaregiverAmount, context.OperatorName ?? "System", newApplicationId);
+                if (draftUpdateResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return Result.Failure<ChangeResult>(
+                        draftUpdateResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                        draftUpdateResult.Message ?? "定稿成员变更工作新档失败");
+                }
+
+                var stopOldResult = await _statusService.StopAsync(
+                    context.ApplicationId, rebuiltReason, DateTime.Today,
+                    context.OperatorName ?? "System", allowSubmittedOverride: true, ct: ct);
+                if (stopOldResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return Result.Failure<ChangeResult>(
+                        stopOldResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                        stopOldResult.Message ?? "停止旧档案失败");
+                }
+
+                var transferResult = await _gracePeriodService.TransferAsync(
+                    context.ApplicationId, newApplicationId, ct);
+                if (transferResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return Result.Failure<ChangeResult>(
+                        transferResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                        transferResult.Message ?? "转移渐退期到新档案失败");
+                }
+            }
+            else
+            {
             var rebuildResult = await StopAndRebuildAsync(
                 context.ApplicationId,
                 changeType,
@@ -1852,7 +2053,8 @@ public partial class ChangeService
                 return Result.Failure<ChangeResult>(rebuildResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
                     rebuildResult.Message ?? "家庭成员变更停旧建新失败");
             }
-            var newApplicationId = rebuildResult.Value.NewApplicationId;
+            newApplicationId = rebuildResult.Value.NewApplicationId;
+            }
 
             // 7.5 保障金变更登记 + 分类施保变动登记（低保同码 + 户月差 ≥ 阈值；分类施保不套阈值）
             //     旧值必须用表单加载时刻捕获的 context.Old*（本档经济数据已被 SaveEconomicDetailsAsync 覆写）
@@ -1862,7 +2064,7 @@ public partial class ChangeService
                     oldClassification, newClassification,
                     oldHouseholdMonthly, newGuaranteeAmount,
                     oldClassifiedForSettle, newClassifiedAmount,
-                    ChangeReasonTypeConstants.MemberChange, context.OperatorName, ct);
+                    ChangeReasonTypeConstants.MemberChange, context.OperatorName ?? "System", ct);
                 if (settleResult.IsFailure)
                 {
                     await tx.RollbackAsync(ct);
@@ -1880,7 +2082,7 @@ public partial class ChangeService
                 ChangeReason = reasonText,
                 ChangeReasonType = ChangeReasonTypeConstants.MemberChange,
                 ChangeDate = DateTime.Today,
-                OperatorName = context.OperatorName
+                OperatorName = context.OperatorName ?? "System"
             };
 
             var beforeJson = JsonSerializer.Serialize(new
@@ -2082,7 +2284,7 @@ public partial class ChangeService
                     context.ApplicationId, oldClassification, newClassification,
                     oldGuaranteeAmount, newGuaranteeAmount, triggeredGracePeriod,
                     reasonText, ChangeReasonTypeConstants.MemberChange,
-                    context.OperatorName, newApplicationId, ct);
+                    context.OperatorName ?? "System", newApplicationId, ct);
                 if (stopWrite.IsFailure)
                 {
                     await tx.RollbackAsync(ct);

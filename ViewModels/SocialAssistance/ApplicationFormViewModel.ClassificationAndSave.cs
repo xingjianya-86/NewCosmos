@@ -347,8 +347,14 @@ public partial class ApplicationFormViewModel
                 // 通知特困分类属性变更
                 OnPropertyChanged(nameof(IsDestituteClassification));
 
-                // 立即保存分类结果到数据库
-                await SaveClassificationResultAsync();
+                // 立即保存分类结果到数据库。
+                // 补充设计：成员变更 / 经济复核模式只做内存试算不落库——旧档在最终提交事务前保持原貌，
+                // 避免用户判定后放弃/刷新留下“分类金额已变但无停旧建新/无变更记录”的脏档案；
+                // 提交时由 Core 在事务内重新认定并一次落库。
+                if (!IsMemberChangeMode && !IsReviewMode)
+                {
+                    await SaveClassificationResultAsync();
+                }
 
                 _logger.LogBusiness("分类判定完成",
                     ("Classification", ClassificationResult),
@@ -617,7 +623,11 @@ public partial class ApplicationFormViewModel
                 // 本次更新改变了 updated_at，刷新并发令牌，避免后续保存误报冲突
                 var refreshed = await _applicationService.GetByIdAsync(_applicationId, CancellationToken);
                 if (refreshed.HasValue && refreshed.Value.UpdatedAt != default)
-                    _loadedUpdatedAt = refreshed.Value.UpdatedAt;
+                {
+                    _loadedDataUpdatedAt = refreshed.Value.UpdatedAt;
+                    if (_workingDraftId == 0)
+                        _loadedUpdatedAt = refreshed.Value.UpdatedAt;
+                }
 
                 _logger.LogBusiness("分类结果已保存到数据库",
                     ("ApplicationId", _applicationId),
@@ -774,8 +784,11 @@ public partial class ApplicationFormViewModel
         // 重新执行分类判定
         await DetermineClassificationAsync();
 
-        // 保存到数据库
-        await SaveClassificationResultAsync();
+        // 保存到数据库（成员变更 / 经济复核模式只试算不落旧档）
+        if (!IsMemberChangeMode && !IsReviewMode)
+        {
+            await SaveClassificationResultAsync();
+        }
     }
 
     /// <summary>
@@ -1098,7 +1111,11 @@ public partial class ApplicationFormViewModel
         var refreshedResult = await _applicationService.GetByIdAsync(_applicationId, ct);
         refreshedResult.ThrowIfFailure("读取保存结果");
         if (refreshedResult.Value != null && refreshedResult.Value.UpdatedAt != default)
-            _loadedUpdatedAt = refreshedResult.Value.UpdatedAt;
+        {
+            _loadedDataUpdatedAt = refreshedResult.Value.UpdatedAt;
+            if (_workingDraftId == 0)
+                _loadedUpdatedAt = refreshedResult.Value.UpdatedAt;
+        }
     }
 
     /// <summary>

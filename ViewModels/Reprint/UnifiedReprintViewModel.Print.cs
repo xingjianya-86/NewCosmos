@@ -907,7 +907,15 @@ public partial class UnifiedReprintViewModel
                     ("Selected", Output.Templates.Count(t => t.IsSelected && t.IsApplicable)),
                     ("Mode", IsBatchTemplateMode ? "指定模板" : "整份档案"));
                 if (batchTemplate != null)
-                    await Output.PrintTemplateForBatchAsync(batchTemplate);
+                {
+                    // 指定模板批量：BatchTemplates 是域级库，BaseCopies 只按模板级 copies 解析；
+                    // Output.InitializeAsync 已按本户分类重建模板行（copiesByClassification 已生效），
+                    // 必须优先用本户模板项打印，避免按分类配置份数的模板（如邻里访问调查表）退回 1 份。
+                    var recordTemplate = Output.Templates.FirstOrDefault(
+                        t => t.TemplateId > 0 && t.TemplateId == batchTemplate.TemplateId)
+                        ?? batchTemplate;
+                    await Output.PrintTemplateForBatchAsync(recordTemplate);
+                }
                 else
                 {
                     // 所选模板均不适用于本户：跳过，绝不回退为「全部适用模板」误打
