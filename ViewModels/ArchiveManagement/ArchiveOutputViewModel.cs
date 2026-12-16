@@ -17,6 +17,8 @@ using NewCosmos.Services.Platform;
 using NewCosmos.Services.Utilities;
 using NewCosmos.ViewModels.Base;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -91,6 +93,8 @@ public partial class ArchiveOutputViewModel : ViewModelBase
         _assetVerificationService = assetVerificationService;
         _changeDocApplicability = changeDocApplicability;
         _queuePrintRunner = queuePrintRunner;
+        // 模板勾选摘要实时刷新：Templates 集合与模板行属性变化都要汇总到界面
+        Templates.CollectionChanged += OnTemplatesCollectionChanged;
     }
 
     #region 基础实现
@@ -176,17 +180,84 @@ public partial class ArchiveOutputViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isDuplex = true;
 
-    /// <summary>批量双面开关：切换时同步到所有可打印模板，模板行仍可单独调整。</summary>
-    [ObservableProperty]
-    private bool _allTemplatesDuplex = true;
-
-    partial void OnAllTemplatesDuplexChanged(bool value)
+    /// <summary>批量双面开关：全部可打印模板均双面时为开；切换时同步到所有可打印模板，模板行仍可单独调整。</summary>
+    public bool AllTemplatesDuplex
     {
-        foreach (var template in Templates)
+        get => Templates.Where(t => t.IsApplicable && !t.IsVerificationReport).All(t => t.IsDuplex);
+        set
         {
-            if (template.IsApplicable && !template.IsVerificationReport)
-                template.IsDuplex = value;
+            foreach (var template in Templates)
+            {
+                if (template.IsApplicable && !template.IsVerificationReport)
+                    template.IsDuplex = value;
+            }
+            OnPropertyChanged();
         }
+    }
+
+    /// <summary>
+    /// 模板勾选摘要（按人补打/批量清单实时显示）：已选数 / 可用数 + 含「份数倍数」的合计份数。
+    /// 订阅 Templates 集合与每个模板行的 IsSelected/IsApplicable/BaseCopies 变化，勾选即时刷新。
+    /// </summary>
+    public string TemplateSelectionSummary
+    {
+        get
+        {
+            var applicable = Templates.Where(t => t.IsApplicable).ToList();
+            if (applicable.Count == 0) return "暂无可用模板";
+            var selected = applicable.Where(t => t.IsSelected).ToList();
+            var baseCopies = selected.Sum(t => Math.Max(t.BaseCopies, 1));
+            var totalCopies = baseCopies * Math.Max(Copies, 1);
+            return $"已选 {selected.Count} / {applicable.Count} 个模板，合计 {totalCopies} 份";
+        }
+    }
+
+    /// <summary>已订阅属性变化的模板行（ObservableCollection.Clear 的 Reset 事件不带旧项，靠此清单退订防残留）。</summary>
+    private readonly List<TemplateSelectItem> _trackedTemplateItems = new();
+
+    private void OnTemplatesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var item in _trackedTemplateItems)
+                item.PropertyChanged -= OnTemplateItemPropertyChanged;
+            _trackedTemplateItems.Clear();
+            foreach (var item in Templates)
+                TrackTemplateItem(item);
+        }
+        else
+        {
+            if (e.OldItems != null)
+            {
+                foreach (TemplateSelectItem item in e.OldItems)
+                {
+                    item.PropertyChanged -= OnTemplateItemPropertyChanged;
+                    _trackedTemplateItems.Remove(item);
+                }
+            }
+            if (e.NewItems != null)
+            {
+                foreach (TemplateSelectItem item in e.NewItems)
+                    TrackTemplateItem(item);
+            }
+        }
+        OnPropertyChanged(nameof(TemplateSelectionSummary));
+        OnPropertyChanged(nameof(AllTemplatesDuplex));
+    }
+
+    private void TrackTemplateItem(TemplateSelectItem item)
+    {
+        if (_trackedTemplateItems.Contains(item)) return;
+        item.PropertyChanged += OnTemplateItemPropertyChanged;
+        _trackedTemplateItems.Add(item);
+    }
+
+    private void OnTemplateItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TemplateSelectItem.IsSelected) or nameof(TemplateSelectItem.IsApplicable) or nameof(TemplateSelectItem.BaseCopies))
+            OnPropertyChanged(nameof(TemplateSelectionSummary));
+        if (e.PropertyName == nameof(TemplateSelectItem.IsDuplex))
+            OnPropertyChanged(nameof(AllTemplatesDuplex));
     }
 
     /// <summary>打印照片（默认关：档案打印默认无照片输出）。</summary>
@@ -218,6 +289,7 @@ public partial class ArchiveOutputViewModel : ViewModelBase
         }
         OnPropertyChanged(nameof(CanDecreaseCopies));
         OnPropertyChanged(nameof(CanIncreaseCopies));
+        OnPropertyChanged(nameof(TemplateSelectionSummary));
     }
 
     [RelayCommand]
@@ -704,6 +776,13 @@ public partial class ArchiveOutputViewModel : ViewModelBase
     }
 
     // 原 HasFamilyLand（土地判定）已随土地二选一门檻迁入 Helpers/TemplateApplicability.cs 单点（方案B）。
+
+    /// <summary>确保打印机列表已加载（批量补打进入 ArchiveSet 批量时没有单条记录触发 InitializeAsync，主动补载）。</summary>
+    public void EnsurePrintersLoaded()
+    {
+        if (PrinterNames.Count == 0)
+            LoadPrinterList();
+    }
 
     private void LoadPrinterList()
     {
