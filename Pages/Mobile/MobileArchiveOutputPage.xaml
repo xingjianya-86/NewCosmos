@@ -113,7 +113,7 @@
                     <Label Text="同时打印已上传照片" Style="{StaticResource MobileSectionTitle}" Margin="0" VerticalOptions="Center"/>
                     <Switch Grid.Column="1" IsToggled="{Binding IsPrintPhotosOn}" OnColor="{StaticResource MobilePrimary}"/>
                 </Grid>
-                <Label Text="该申请人暂无照片，可到「档案 → 照片补传」采集后再打印"
+                <Label Text="该申请人暂无照片，可到「档案 → 档案照片」拍照或选择照片上传后再打印"
                        FontSize="14" TextColor="{StaticResource MobileTextTertiary}"
                        IsVisible="{Binding HasNoPhotoForPrint}"/>
                 <CollectionView ItemsSource="{Binding PhotoPrintItems}"

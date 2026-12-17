@@ -190,9 +190,9 @@ public partial class MainViewModel : ViewModelBase
                 (Card("后补追缴", "停止人员追缴 · 手工录入",
                     "覆盖低保、刚性支出、临时救助与高龄停止人员的追缴办理与台账",
                     "\uE8D1", "#FFF7ED", "#D97706", "进入模块", NavigateCommand, "Recovery"), CanAccessRecovery),
-                // 档案照片：统一查询/采集/补全/打印入口（入口跟随档案查看权，与死亡情况说明同口径）
-                (Card("档案照片", "查询 · 采集 · 补全 · 打印",
-                    "按人检索照片与补全人员，支持拍照/相册/扫描识别、连续采集、推送打印与导出",
+                // 档案照片：统一查询/采集/打印入口（入口跟随档案查看权，与死亡情况说明同口径）
+                (Card("档案照片", "查询 · 采集 · 打印",
+                    "按人检索照片，支持拍照/相册/扫描识别、待归属、推送打印与导出",
                     "", "#ECFDF5", "#059669", "进入模块", NavigateCommand, "PhotoBackfill"), CanAccessArchiveQuery)
             }),
             (ModuleCategoryConstants.TOOLS, new()
@@ -1111,7 +1111,7 @@ public partial class MainViewModel : ViewModelBase
                 case "PhotoBackfill":
                     if (!CanAccessArchiveQuery) { await ShowNoPermissionAlertAsync(); return; }
                     await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, Models.Requests.ArchivePhotoQueryParameter>(
-                        new Models.Requests.ArchivePhotoQueryParameter(OpenBackfill: false, AutoSearch: false));
+                        new Models.Requests.ArchivePhotoQueryParameter(AutoSearch: false));
                     break;
 
                 case "Database":

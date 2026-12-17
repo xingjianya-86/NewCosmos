@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
              xmlns:vm="clr-namespace:NewCosmos.ViewModels.ArchiveManagement"
              x:Class="NewCosmos.Pages.Mobile.MobileArchivePhotoQueryPage"
              x:Name="PageRoot"
@@ -18,12 +17,11 @@
 
         <components:PageHeaderView Grid.Row="0"
                                    Title="档案照片"
-                                   Subtitle="查询 / 采集 / 补传 / 打印"
+                                   Subtitle="查询 / 采集 / 打印"
                                    BackCommand="{Binding GoBackCommand}"
                                    BackText="返回"/>
 
-        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Padding="12,6,12,6"
-              IsVisible="{Binding IsBackfillMode, Converter={StaticResource BoolToInverseConverter}}">
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Padding="12,6,12,6">
 
             <!-- 搜索 + 类别 -->
             <Border Grid.Row="0" Style="{StaticResource MobileCard}" Padding="12" Margin="0">
@@ -75,13 +73,9 @@
                         <Button Grid.Column="1" Text="选择照片" Style="{StaticResource MobileButtonOutline}"
                                 HeightRequest="46" Command="{Binding PickPhotoCommand}"/>
                     </Grid>
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Button Grid.Column="0" Text="照片补传" Style="{StaticResource MobileButtonOutline}"
-                                HeightRequest="42" Command="{Binding ToggleBackfillModeCommand}"/>
-                        <Button Grid.Column="1" Text="{Binding PendingPhotosText}"
-                                Style="{StaticResource MobileButtonOutline}" HeightRequest="42"
-                                Command="{Binding OpenPendingPhotosCommand}"/>
-                    </Grid>
+                    <Button Text="{Binding PendingPhotosText}"
+                            Style="{StaticResource MobileButtonOutline}" HeightRequest="42"
+                            Command="{Binding OpenPendingPhotosCommand}"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Grid.Column="0" Text="全选本页" Style="{StaticResource MobileButtonOutline}"
                                 HeightRequest="42" Command="{Binding SelectAllCommand}"/>
@@ -89,19 +83,8 @@
                                 HeightRequest="42" Command="{Binding PushPrintSelectedCommand}"/>
                     </Grid>
                     <Border StrokeShape="RoundRectangle 8" BackgroundColor="{StaticResource MobileBackground}" Padding="10,6">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="Center">
-                                <Label Text="{Binding OwnerText}" FontSize="13" FontAttributes="Bold"
-                                       TextColor="{StaticResource MobileTextPrimary}" LineBreakMode="TailTruncation"/>
-                                <Label Text="{Binding SessionText}" FontSize="12"
-                                       TextColor="{StaticResource MobileTextSecondary}"
-                                       IsVisible="{Binding HasSession}" LineBreakMode="TailTruncation"/>
-                            </VerticalStackLayout>
-                            <Button Grid.Column="1" Text="下一位" Style="{StaticResource MobileButtonOutline}"
-                                    HeightRequest="36" Padding="12,0"
-                                    Command="{Binding NextPersonCommand}"
-                                    IsVisible="{Binding HasSession}"/>
-                        </Grid>
+                        <Label Text="{Binding OwnerText}" FontSize="13" FontAttributes="Bold"
+                               TextColor="{StaticResource MobileTextPrimary}" LineBreakMode="TailTruncation"/>
                     </Border>
                 </VerticalStackLayout>
             </Border>
@@ -152,81 +135,6 @@
                 <Button Grid.Column="2" Text="下一页" Style="{StaticResource MobileButtonOutline}"
                         HeightRequest="40" Command="{Binding NextPageCommand}"
                         IsEnabled="{Binding CanGoNext}"/>
-            </Grid>
-        </Grid>
-
-        <!-- 补传模式 -->
-        <Grid Grid.Row="1"
-              RowDefinitions="Auto,Auto,*,Auto"
-              RowSpacing="8"
-              Padding="12,6,12,6"
-              IsVisible="{Binding IsBackfillMode}">
-
-            <Border Grid.Row="0" Style="{StaticResource MobileCard}" Padding="12" Margin="0">
-                <VerticalStackLayout Spacing="8">
-                    <Entry Text="{Binding BackfillKeyword}" Placeholder="姓名 / 身份证号"
-                           MinimumHeightRequest="46" ReturnCommand="{Binding SearchBackfillCommand}"/>
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Picker Grid.Column="0" ItemsSource="{Binding BackfillDomainOptions}"
-                                ItemDisplayBinding="{Binding Name}"
-                                SelectedItem="{Binding SelectedBackfillDomain}"
-                                MinimumHeightRequest="44" FontSize="14"/>
-                        <Button Grid.Column="1" Text="查询" Style="{StaticResource MobileButtonPrimary}"
-                                HeightRequest="44" Command="{Binding SearchBackfillCommand}"/>
-                        <Button Grid.Column="2" Text="返回照片" Style="{StaticResource MobileButtonOutline}"
-                                HeightRequest="44" Command="{Binding ToggleBackfillModeCommand}"/>
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
-
-            <Label Grid.Row="1" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"
-                   LineBreakMode="WordWrap" MaxLines="2" Margin="4,0"
-                   Text="检索档案人员；点击某行查看照片，勾选后可连续补传或打印已有照片。"/>
-
-            <Border Grid.Row="2" Style="{StaticResource MobileCard}" Padding="8" Margin="0">
-                <CollectionView ItemsSource="{Binding BackfillCandidates}" SelectionMode="None">
-                    <CollectionView.EmptyView>
-                        <VerticalStackLayout Padding="16" Spacing="6" VerticalOptions="Center">
-                            <Label Text="输入姓名或身份证号后点「查询」" FontSize="15"
-                                   HorizontalOptions="Center" TextColor="{StaticResource MobileTextSecondary}"/>
-                        </VerticalStackLayout>
-                    </CollectionView.EmptyView>
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate x:DataType="ent:PhotoBackfillCandidate">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="6,8">
-                                <Grid.GestureRecognizers>
-                                    <TapGestureRecognizer
-                                        Command="{Binding Source={x:Reference PageRoot}, Path=BindingContext.OpenCandidatePhotosCommand}"
-                                        CommandParameter="{Binding .}"/>
-                                </Grid.GestureRecognizers>
-                                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                          VerticalOptions="Center"/>
-                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                    <Label Text="{Binding PersonName}" FontSize="15" FontAttributes="Bold"
-                                           TextColor="{StaticResource MobileTextPrimary}"/>
-                                    <Label Text="{Binding IdCardMasked}" FontSize="13"
-                                           TextColor="{StaticResource MobileTextSecondary}"/>
-                                </VerticalStackLayout>
-                                <Label Grid.Column="2" Text="{Binding PhotoStateText}" FontSize="13"
-                                       TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
-                            </Grid>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-            </Border>
-
-            <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
-                <Button Grid.Row="0" Grid.Column="0" Text="{Binding BackfillSelectAllText}"
-                        Style="{StaticResource MobileButtonOutline}" HeightRequest="44"
-                        Command="{Binding ToggleBackfillSelectAllCommand}"/>
-                <Button Grid.Row="0" Grid.Column="1" Text="清空" Style="{StaticResource MobileButtonOutline}"
-                        HeightRequest="44" Command="{Binding ClearBackfillSelectionCommand}"/>
-                <Button Grid.Row="1" Grid.Column="0" Text="{Binding BackfillButtonText}"
-                        Style="{StaticResource MobileButtonPrimary}" HeightRequest="44"
-                        Command="{Binding BackfillSelectedCommand}"/>
-                <Button Grid.Row="1" Grid.Column="1" Text="{Binding BackfillPrintButtonText}"
-                        Style="{StaticResource MobileButtonPrimary}" HeightRequest="44"
-                        Command="{Binding PrintBackfillSelectedCommand}"/>
             </Grid>
         </Grid>
 

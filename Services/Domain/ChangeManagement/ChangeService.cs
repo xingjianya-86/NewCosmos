@@ -559,6 +559,11 @@ public interface IChangeService
     Task<Result<HouseholdDeathStopRecord?>> GetLatestHouseholdDeathStopRecordAsync(long applicationId, CancellationToken ct = default);
 
     /// <summary>
+    /// 查询最近一条触发停保的变更记录原因（change_reason；停发原因为空时回退明细用），无记录返回 null。
+    /// </summary>
+    Task<Result<string?>> GetLatestTriggeredStopReasonAsync(long applicationId, CancellationToken ct = default);
+
+    /// <summary>
     /// 查询最近一条触发停保的 CategoryStop 变更记录（档案告知书字段装配用；无则 Value 为 null）
     /// </summary>
     Task<Result<TriggeredStopChangeRecord?>> GetLatestTriggeredStopRecordAsync(long applicationId, IReadOnlyCollection<string> newClassifications, CancellationToken ct = default);
@@ -682,6 +687,9 @@ public class HouseholdDeathStopRecord
 {
     /// <summary>死亡日期（= change_record.change_date，办理时写入的业务日期）</summary>
     public DateTime DeathDate { get; set; }
+
+    /// <summary>死亡原因（nc_biz_death_records.death_reason；特困取消备案表停发原因补全为「户主死亡（…）」用）</summary>
+    public string DeathReason { get; set; } = string.Empty;
 }
 
 /// <summary>

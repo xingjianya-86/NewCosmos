@@ -7,7 +7,10 @@ namespace NewCosmos.Services.Core;
 /// </summary>
 public interface ISplashGate
 {
-    /// <summary>本次启动是否播放启动动画（app.ini SplashEnabled）</summary>
+    /// <summary>
+    /// 本次启动是否播放启动动画：Windows 由 app.ini SplashEnabled 控制；
+    /// 安卓端（手机端）恒为 false（不播启动动画，直接走过渡页进登录页/主页）。
+    /// </summary>
     bool IsEnabled { get; }
 
     /// <summary>闸门打开时完成；未启用启动画面时立即完成</summary>

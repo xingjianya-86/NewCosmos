@@ -55,6 +55,3 @@ public partial class PhotoBackfillCandidate : ObservableObject
         _ => code
     };
 }
-
-/// <summary>补传会话中的一位人员（跳转照片页时携带，支持"下一位"连续采集）。</summary>
-public sealed record PhotoBackfillPerson(string IdCard, long? ApplicationId, string Name);

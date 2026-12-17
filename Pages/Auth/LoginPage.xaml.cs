@@ -161,6 +161,15 @@ public partial class LoginPage : ContentPage
                 FallBackToClassic("用户切换到经典登录");
                 break;
 
+            case "login-fallback":
+                // login.js 自身兜底（9s 自举超时 / run() 链异常）：已认证成功直接进主页，否则回落经典页
+                _logger.Warn("[LoginPage] 序列登录脚本回落: " + payload);
+                if (_viewModel.LastSignInSucceeded)
+                    _ = NavigateAfterAuthAsync();
+                else
+                    FallBackToClassic("脚本回落: " + payload);
+                break;
+
             case "error":
                 _logger.Warn("[LoginPage] 序列登录脚本异常: " + payload);
                 if (_viewModel.LastSignInSucceeded)

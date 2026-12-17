@@ -147,6 +147,10 @@ public class DynamicManagementRecordService : BaseService, IDynamicManagementRec
     {
         try
         {
+            // 字典缓存惰性预热：Web 服务端启动不预热字典，冷缓存下 GetValue 会回退英文 key
+            // （Son/Daughter/Healthy/Employed 等）；与共享 ArchiveFieldBuilder 同口径先保鲜。
+            await _dictCacheService.EnsureFreshAsync(ct);
+
             // 1. 档案主表
             var appResult = await _applicationService.GetByIdAsync(applicationId, ct);
             if (appResult.IsFailure)

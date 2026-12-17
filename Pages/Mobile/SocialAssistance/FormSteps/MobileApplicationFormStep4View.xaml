@@ -7,6 +7,14 @@
     <!-- Step4（手机版）：入户调查 — 单列堆叠 -->
     <VerticalStackLayout Spacing="14">
 
+        <!-- 家庭成员变更模式：独立「本次变更原因」（写入变更记录，不改动调查表；与 PC 同口径） -->
+        <Border IsVisible="{Binding IsMemberChangeMode}" Style="{StaticResource MobileCard}">
+            <VerticalStackLayout Spacing="8">
+                <Label Text="本次变更原因（必填，写入变更记录，不改动调查表）" Style="{StaticResource MobileFormFieldLabel}"/>
+                <Editor Text="{Binding MemberChangeReason}" HeightRequest="80" Placeholder="请填写本次家庭成员变更的原因"/>
+            </VerticalStackLayout>
+        </Border>
+
         <!-- 调查基本信息 -->
         <Border Style="{StaticResource MobileCard}">
             <VerticalStackLayout Spacing="12">
@@ -26,11 +34,13 @@
                        FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                 <VerticalStackLayout Spacing="4">
                     <Label Text="调查员" Style="{StaticResource MobileFormFieldLabel}"/>
-                    <Entry Text="{Binding SurveyorName}" Placeholder="姓名" Style="{StaticResource MobileFormFieldEntry}"/>
+                    <Entry Text="{Binding SurveyorName}" Placeholder="姓名" Style="{StaticResource MobileFormFieldEntry}"
+                           IsEnabled="{Binding IsSurveyEditable}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="4">
                     <Label Text="所属机构" Style="{StaticResource MobileFormFieldLabel}"/>
-                    <Entry Text="{Binding SurveyorOrganization}" Placeholder="民政机构名称" Style="{StaticResource MobileFormFieldEntry}"/>
+                    <Entry Text="{Binding SurveyorOrganization}" Placeholder="民政机构名称" Style="{StaticResource MobileFormFieldEntry}"
+                           IsEnabled="{Binding IsSurveyEditable}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="4">
                     <Label Text="受访人" Style="{StaticResource MobileFormFieldLabel}"/>
@@ -48,12 +58,19 @@
                     <Label Text="申请理由" Style="{StaticResource MobileFormFieldLabel}"/>
                     <Picker ItemsSource="{Binding ApplicationReasonOptions}"
                             SelectedItem="{Binding SelectedApplicationReasonObj}"
-                            ItemDisplayBinding="{Binding Display}" Style="{StaticResource MobileFormFieldPicker}"/>
+                            ItemDisplayBinding="{Binding Display}" Style="{StaticResource MobileFormFieldPicker}"
+                            IsEnabled="{Binding IsSurveyEditable}"/>
                 </VerticalStackLayout>
-                <Label Text="原因详情" Style="{StaticResource MobileFormFieldLabel}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="原因详情" Style="{StaticResource MobileFormFieldLabel}" VerticalOptions="Center"/>
+                    <Button Grid.Column="1" Text="重新生成" Style="{StaticResource MobileButtonOutline}"
+                            HeightRequest="30" Padding="10,0" FontSize="12"
+                            Command="{Binding RegenerateApplicationReasonDetailCommand}"
+                            IsEnabled="{Binding IsSurveyEditable}"/>
+                </Grid>
                 <Editor Text="{Binding ApplicationReasonDetail}"
                         Placeholder="选择申请理由后自动填充模板，可编辑修改..."
-                        HeightRequest="200" MaxLength="500"/>
+                        HeightRequest="200" MaxLength="500" IsEnabled="{Binding IsSurveyEditable}"/>
                 <Label HorizontalOptions="End" FontSize="14" TextColor="{StaticResource MobileTextSecondary}">
                     <Label.FormattedText>
                         <FormattedString>
@@ -74,10 +91,10 @@
                 <VerticalStackLayout Spacing="4">
                     <Label Text="结论" Style="{StaticResource MobileFormFieldLabel}"/>
                     <Picker ItemsSource="{Binding SurveyConclusionOptions}" SelectedItem="{Binding SurveyConclusion}"
-                            Style="{StaticResource MobileFormFieldPicker}"/>
+                            Style="{StaticResource MobileFormFieldPicker}" IsEnabled="{Binding IsSurveyEditable}"/>
                 </VerticalStackLayout>
                 <Label Text="备注" Style="{StaticResource MobileFormFieldLabel}"/>
-                <Editor Text="{Binding SurveyNotes}" Placeholder="补充说明（选填）" HeightRequest="80"/>
+                <Editor Text="{Binding SurveyNotes}" Placeholder="补充说明（选填）" HeightRequest="80" IsEnabled="{Binding IsSurveyEditable}"/>
             </VerticalStackLayout>
         </Border>
 

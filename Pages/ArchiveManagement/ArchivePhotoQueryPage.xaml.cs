@@ -8,14 +8,14 @@ using Windows.Storage;
 namespace NewCosmos.Pages.ArchiveManagement;
 
 /// <summary>
-/// 档案照片查询（桌面端）：检索人员证件照、缩略图列表、勾选多张、预览、导出/另存为。
+/// 档案照片（桌面端）：上半部分与手机端同构（查询 / 扫描识别 / 导出 / 上传类别 / 拍照 / 选择照片 /
+/// 待归属 / 全选 / 推送打印 / 打印机选择），下半部分为照片清单 + 右侧预览栏双栏布局。
 /// 支持从业务列表（高龄/工作流/月度审核等）带身份证号进入并自动检索。
-/// Windows 端另支持把图片文件直接拖进窗口插入（归属人校验与「插入照片」同一链路）。
+/// Windows 端另支持把图片文件直接拖进窗口插入（归属人校验与「选择照片」同一链路）。
 /// </summary>
 public partial class ArchivePhotoQueryPage : ContentPage, IParameterizedPage<ArchivePhotoQueryParameter>
 {
     private readonly ArchivePhotoQueryViewModel _viewModel;
-    private bool _layoutApplied;
 
     public ArchivePhotoQueryPage(ArchivePhotoQueryViewModel viewModel)
     {
@@ -27,48 +27,7 @@ public partial class ArchivePhotoQueryPage : ContentPage, IParameterizedPage<Arc
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        ApplyResponsiveLayout();
         await _viewModel.OnAppearingAsync();
-    }
-
-    /// <summary>
-    /// 手机/桌面布局分叉（桌面页兜底布局；Android 手机侧由 PageResolver 解析到
-    /// MobileArchivePhotoQueryPage，正常不会走到本页的 Phone 分支）：
-    /// 手机隐藏查询条上的次要按钮（收进「更多」菜单）与右侧预览列（改走全屏预览层），列表占满整行；
-    /// 桌面保持双列 + 全部按钮不变。
-    /// </summary>
-    private void ApplyResponsiveLayout()
-    {
-        if (_layoutApplied) return;
-
-        var phone = DeviceInfo.Idiom == DeviceIdiom.Phone;
-
-        // 手机：清空勾选收起（清空进「更多」）；打印机行仅在 Windows 显示（手机只入队，由 PC 执行）。
-        // 注意：上传类别选择器必须保留可见——曾因 phone 隐藏它导致手机端只能按默认「身份证」上传。
-        btnClearSelection.IsVisible = !phone;
-        insertCategoryPicker.IsVisible = true;
-        printerRow.IsVisible = DeviceInfo.Platform == DevicePlatform.WinUI;
-
-        // 桌面：拍照/选择照片从「当前归属」条上移到主工具栏；手机端仍用归属条内的按钮
-        btnTakePhotoTop.IsVisible = !phone;
-        btnPickPhotoTop.IsVisible = !phone;
-        btnCaptureShot.IsVisible = phone;
-        btnCapturePick.IsVisible = phone;
-
-        // 手机：单列列表 + 隐藏预览列（预览改由选中行触发的全屏层承载）
-        previewBorder.IsVisible = !phone;
-        listPreviewGrid.ColumnDefinitions.Clear();
-        if (phone)
-        {
-            listPreviewGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        }
-        else
-        {
-            listPreviewGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(6.5, GridUnitType.Star)));
-            listPreviewGrid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(3.5, GridUnitType.Star)));
-        }
-
-        _layoutApplied = true;
     }
 
     Task IParameterizedPage<ArchivePhotoQueryParameter>.SetParameterAsync(ArchivePhotoQueryParameter parameter)

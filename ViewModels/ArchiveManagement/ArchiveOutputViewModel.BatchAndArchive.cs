@@ -243,7 +243,7 @@ public partial class ArchiveOutputViewModel
         // 目录模板：使用目录专属字段和行数据
         if (template.IsDirectoryTemplate)
         {
-            var tl = _timelineService.GetTimelineForApplicationDate(await ResolveApplicationDateForTimelineAsync(), TimelineType.BusinessProcess);
+            var tl = await ResolveArchiveTimelineAsync();
             fields = await BuildDirectoryFieldsAsync(fields);
             tableRows = BuildDirectoryRows(tl.MeetingDate);
         }
@@ -429,7 +429,7 @@ public partial class ArchiveOutputViewModel
             // 目录模板：使用目录专属字段和行数据（按文档类型分派，原按 TemplateName 子串）
             if (file.DocType == TemplateDocTypes.Directory)
             {
-                var tl = _timelineService.GetTimelineForApplicationDate(await ResolveApplicationDateForTimelineAsync(), TimelineType.BusinessProcess);
+                var tl = await ResolveArchiveTimelineAsync();
                 fields = await BuildDirectoryFieldsAsync(fields);
                 tableRows = BuildDirectoryRows(tl.MeetingDate);
             }
@@ -1345,23 +1345,32 @@ public partial class ArchiveOutputViewModel
 
     /// <summary>
     /// B线结算日的次月1日，格式 yyyy-M-d（用于档案卷号）。
-    /// 窗口按该申请的「申请日期」锚定（申请晚于会议日顺延下一周期），
+    /// 窗口按该申请的业务锚点 + 档案文书时间轴（见 <see cref="ResolveArchiveTimelineAsync"/>），
     /// 保证卷号与公示/审核确认日同一批次，且补打时卷号稳定、不随当天漂移。
     /// </summary>
     private async Task<string> CalculateBLineVolumeDateAsync()
     {
-        var applicationDate = await ResolveApplicationDateForTimelineAsync();
-        var tl = _timelineService.GetTimelineForApplicationDate(applicationDate, TimelineType.BusinessProcess);
+        var tl = await ResolveArchiveTimelineAsync();
         return new DateTime(tl.CycleEndDate.Year, tl.CycleEndDate.Month, 1).AddMonths(1).ToString("yyyy-M-d");
     }
 
     /// <summary>
-    /// 目录/卷号窗口锚定日期：申请类档案取该申请的**业务锚点**（申请日期=调查日期新口径 2026-10-16，
-    /// 调查日周期差 {0,+1} 生效，否则回退 <see cref="ArchiveAnchorHelper.ResolveApplicationDate(NewCosmos.Models.Entities.Application)"/>
+    /// 档案文书/目录 B 线窗口（PC 桌面、手机推送、重新打印/预览共用同一入口）：
+    /// 锚点取该申请的**业务锚点**（申请日期=调查日期新口径 2026-10-16，调查日周期差 {0,+1} 生效，
+    /// 否则回退 <see cref="ArchiveAnchorHelper.ResolveApplicationDate(NewCosmos.Models.Entities.Application)"/>
     /// 稳定口径：申请编号内嵌日期→创建→首次审批→补全完成→更新→今天）；其它域回退当天。
-    /// 卷号/目录窗口必须与文书公示同批次，故与档案产出同走业务锚点。
+    /// 时间轴走 <see cref="IBusinessTimelineService.GetArchiveTimeline"/>：
+    /// 普通申请按会议日顺延；停旧建新复核归档（original_application_id &gt; 0，如成员变更/经济复核/户主死亡）
+    /// 按所在 B 线周期当月工单，不按会议日顺延（与 Web ArchiveFieldBuilder 同口径）。
     /// </summary>
-    private async Task<DateTime> ResolveApplicationDateForTimelineAsync()
+    private async Task<TimelineResult> ResolveArchiveTimelineAsync()
+    {
+        var (anchorDate, reviewArchive) = await ResolveTimelineAnchorAsync();
+        return _timelineService.GetArchiveTimeline(anchorDate, reviewArchive);
+    }
+
+    /// <summary>业务锚点解析：返回（锚点日期, 是否停旧建新复核归档）；非申请域回退当天。</summary>
+    private async Task<(DateTime AnchorDate, bool ReviewArchive)> ResolveTimelineAnchorAsync()
     {
         if (PrintNavigationData.BusinessType is "FamilyApplication" or "EconomicReview"
             && PrintNavigationData.BusinessId is > 0)
@@ -1375,6 +1384,7 @@ public partial class ArchiveOutputViewModel
                 var app = result.IsSuccess ? result.Value : null;
                 if (app != null)
                 {
+                    var reviewArchive = app.OriginalApplicationId > 0;
                     var applicationDate = ArchiveAnchorHelper.ResolveApplicationDate(app);
 
                     // 读取入户调查日期（业务锚点判定用；读取失败按受理锚点计算，不阻断卷号）
@@ -1395,11 +1405,11 @@ public partial class ArchiveOutputViewModel
                     {
                         var appCycle = _timelineService.GetTimelineForDate(applicationDate, TimelineType.BusinessProcess);
                         var svCycle = _timelineService.GetTimelineForDate(surveyDate.Value.Date, TimelineType.BusinessProcess);
-                        return ArchiveAnchorHelper.ResolveBusinessAnchorDate(
+                        return (ArchiveAnchorHelper.ResolveBusinessAnchorDate(
                             applicationDate, surveyDate,
-                            (appCycle.Year, appCycle.Month), (svCycle.Year, svCycle.Month));
+                            (appCycle.Year, appCycle.Month), (svCycle.Year, svCycle.Month)), reviewArchive);
                     }
-                    return applicationDate;
+                    return (applicationDate, reviewArchive);
                 }
             }
             catch (Exception ex)
@@ -1407,6 +1417,6 @@ public partial class ArchiveOutputViewModel
                 _logger.Warn($"目录卷号锚定日期解析失败，回退当天: {ex.Message}");
             }
         }
-        return DateTime.Today;
+        return (DateTime.Today, false);
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Android.Webkit;
 using NewCosmos.Services.Core;
 
@@ -54,11 +55,102 @@ public sealed class SplashWebViewClient : WebViewClient
                     new Dictionary<string, string>(), new MemoryStream(Array.Empty<byte>()));
             }
 
-            var headers = new Dictionary<string, string> { ["Cache-Control"] = "no-store" };
-            return new WebResourceResponse(GetMimeType(path), null, 200, "OK", headers, new MemoryStream(bytes));
+            var mime = GetMimeType(path);
+
+            // 视频（media/stardust.mp4）在 Android WebView 走媒体加载器：需正确的 video/mp4
+            // 与 Range/206 应答；否则 <video> 触发 error，星尘闭眼过场播不出来。
+            var range = ParseRange(request?.RequestHeaders, bytes.Length);
+            if (range is { } part)
+            {
+                var length = part.End - part.Start + 1;
+                var partialHeaders = new Dictionary<string, string>
+                {
+                    ["Cache-Control"] = "no-store",
+                    ["Accept-Ranges"] = "bytes",
+                    ["Content-Range"] = $"bytes {part.Start}-{part.End}/{bytes.Length}",
+                    ["Content-Length"] = length.ToString(CultureInfo.InvariantCulture)
+                };
+                return new WebResourceResponse(mime, null, 206, "Partial Content", partialHeaders,
+                    new MemoryStream(bytes, part.Start, length, writable: false));
+            }
+
+            var headers = new Dictionary<string, string>
+            {
+                ["Cache-Control"] = "no-store",
+                ["Accept-Ranges"] = "bytes",
+                ["Content-Length"] = bytes.Length.ToString(CultureInfo.InvariantCulture)
+            };
+            return new WebResourceResponse(mime, null, 200, "OK", headers, new MemoryStream(bytes));
         }
 
         return _inner?.ShouldInterceptRequest(view, request);
+    }
+
+    /// <summary>
+    /// 解析单段 Range 请求头（bytes=start-end / bytes=start- / bytes=-suffix）。
+    /// 多段、格式非法或起点越界返回 null → 按整段 200 返回（浏览器可接受）。
+    /// </summary>
+    private static (int Start, int End)? ParseRange(IDictionary<string, string>? requestHeaders, int total)
+    {
+        if (requestHeaders == null || total <= 0)
+            return null;
+
+        string? range = null;
+        foreach (var header in requestHeaders)
+        {
+            if (string.Equals(header.Key, "Range", StringComparison.OrdinalIgnoreCase))
+            {
+                range = header.Value;
+                break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(range) || !range.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var spec = range.Substring("bytes=".Length).Trim();
+        if (spec.Length == 0 || spec.Contains(','))
+            return null;
+
+        var dash = spec.IndexOf('-');
+        if (dash < 0)
+            return null;
+
+        var startText = spec[..dash].Trim();
+        var endText = spec[(dash + 1)..].Trim();
+
+        int start;
+        int end;
+        if (startText.Length == 0)
+        {
+            // bytes=-N：最后 N 字节
+            if (!int.TryParse(endText, NumberStyles.None, CultureInfo.InvariantCulture, out var suffix) || suffix <= 0)
+                return null;
+            start = Math.Max(0, total - suffix);
+            end = total - 1;
+        }
+        else
+        {
+            if (!int.TryParse(startText, NumberStyles.None, CultureInfo.InvariantCulture, out start)
+                || start < 0 || start >= total)
+                return null;
+
+            if (endText.Length == 0)
+            {
+                end = total - 1;
+            }
+            else if (!int.TryParse(endText, NumberStyles.None, CultureInfo.InvariantCulture, out end)
+                     || end < start)
+            {
+                return null;
+            }
+            else
+            {
+                end = Math.Min(end, total - 1);
+            }
+        }
+
+        return (start, end);
     }
 
     private static string GetMimeType(string path)
@@ -70,6 +162,7 @@ public sealed class SplashWebViewClient : WebViewClient
             ".css" => "text/css",
             ".js" => "application/javascript",
             ".mp3" => "audio/mpeg",
+            ".mp4" => "video/mp4",
             ".png" => "image/png",
             ".webp" => "image/webp",
             ".svg" => "image/svg+xml",

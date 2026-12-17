@@ -1212,31 +1212,12 @@ public partial class ApplicationFormViewModel
     {
         // 入户调查无数据时仅跳过调查表本身；照料人必须无条件保存
         // （此前早退连带跳过照料人，特困申请只填照料人时会静默丢失）
-        if (SurveyDate.HasValue || !string.IsNullOrWhiteSpace(SurveyorName))
+        var surveyResult = await SaveHouseholdSurveyForApplicationAsync(_applicationId, ct);
+        if (surveyResult.IsFailure)
         {
-            var surveyService = _householdSurveyService;
-            var survey = new HouseholdSurvey
-            {
-                ApplicationId = _applicationId,
-                // 补全模式：入户调查日期强制取纳入时间（锁定值），防止绕过 UI 改动
-                SurveyDate = _lockedSurveyDate ?? SurveyDate ?? DateTime.Today,
-                SurveyorName = SurveyorName,
-                SurveyorOrganization = SurveyorOrganization,
-                RespondentName = RespondentName,
-                RespondentRelation = RespondentRelation,
-                ApplicationReason = SelectedApplicationReasonObj?.Key ?? "",
-                ApplicationReasonDetail = ApplicationReasonDetail,
-                SurveyConclusion = SurveyConclusion,
-                SurveyNotes = SurveyNotes
-            };
-            var surveyResult = await surveyService.SaveAsync(_applicationId, survey, ct);
-            if (!surveyResult.IsSuccess)
-            {
-                _logger.Error($"入户调查保存失败: {surveyResult.Message}");
-                throw new BusinessException(
-                    string.IsNullOrEmpty(surveyResult.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : surveyResult.ErrorCode,
-                    $"入户调查保存失败: {surveyResult.Message}");
-            }
+            throw new BusinessException(
+                string.IsNullOrEmpty(surveyResult.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : surveyResult.ErrorCode,
+                surveyResult.Message ?? "入户调查保存失败");
         }
 
         // 保存照料人
@@ -1247,6 +1228,41 @@ public partial class ApplicationFormViewModel
         caregiverResult.ThrowIfFailure("照料人保存");
 
         _logger.LogBusiness("入户调查+照料人保存完成");
+    }
+
+    /// <summary>
+    /// 按指定申请ID保存入户调查（成员变更保存工作草稿时复用；不写照料人）。
+    /// 入户调查无数据（无日期且无调查员）时跳过返回成功。
+    /// </summary>
+    private async Task<Result> SaveHouseholdSurveyForApplicationAsync(long applicationId, CancellationToken ct)
+    {
+        if (!SurveyDate.HasValue && string.IsNullOrWhiteSpace(SurveyorName))
+            return Result.Success();
+
+        var survey = new HouseholdSurvey
+        {
+            ApplicationId = applicationId,
+            // 补全模式：入户调查日期强制取纳入时间（锁定值），防止绕过 UI 改动
+            SurveyDate = _lockedSurveyDate ?? SurveyDate ?? DateTime.Today,
+            SurveyorName = SurveyorName,
+            SurveyorOrganization = SurveyorOrganization,
+            RespondentName = RespondentName,
+            RespondentRelation = RespondentRelation,
+            ApplicationReason = SelectedApplicationReasonObj?.Key ?? "",
+            ApplicationReasonDetail = ApplicationReasonDetail,
+            SurveyConclusion = SurveyConclusion,
+            SurveyNotes = SurveyNotes
+        };
+        var surveyResult = await _householdSurveyService.SaveAsync(applicationId, survey, ct);
+        if (surveyResult.IsFailure)
+        {
+            _logger.Error($"入户调查保存失败: {surveyResult.Message}");
+            return Result.Failure(
+                string.IsNullOrEmpty(surveyResult.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : surveyResult.ErrorCode,
+                $"入户调查保存失败: {surveyResult.Message}");
+        }
+
+        return Result.Success();
     }
 
     /// <summary>

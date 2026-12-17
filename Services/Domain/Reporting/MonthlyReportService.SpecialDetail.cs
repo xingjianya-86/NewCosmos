@@ -424,8 +424,9 @@ public partial class MonthlyReportService
                    a.classification_result, a.district, a.town, a.community
             FROM nc_biz_death_records d
             LEFT JOIN nc_biz_applications a ON d.application_id = a.id
+            {ReportTownJoinSql}
             WHERE d.death_date >= $1 AND d.death_date < $2
-              AND ($3 = '' OR a.town = $3)
+              AND ($3 = '' OR {ReportTownNameSql} = $3)
               {categorySql}
         )
         UNION ALL
@@ -435,15 +436,16 @@ public partial class MonthlyReportService
                    a.address, s.deceased_name, s.deceased_id_card,
                    s.death_date, ''::text AS new_head_name,
                    a.classification_result, a.district,
-                   COALESCE(a.town, rt.town_name) AS town, a.community
+                   COALESCE({ReportTownNameSql}, rt.town_name) AS town, a.community
             FROM nc_biz_death_declarations s
             LEFT JOIN nc_biz_applications a ON a.id = s.application_id AND a.deleted_at IS NULL
+            {ReportTownJoinSql}
             LEFT JOIN nc_regions_towns rt ON rt.id = s.town_id
             WHERE s.death_date >= $1 AND s.death_date < $2
               AND s.deleted_at IS NULL AND s.status <> 'Revoked'
               AND NOT EXISTS (SELECT 1 FROM nc_biz_death_records d2
                               WHERE d2.member_id_card = s.deceased_id_card)
-              AND ($3 = '' OR COALESCE(a.town, rt.town_name) = $3)
+              AND ($3 = '' OR COALESCE({ReportTownNameSql}, rt.town_name) = $3)
               {categorySql}
         )
         ORDER BY death_date ASC";
@@ -508,8 +510,9 @@ public partial class MonthlyReportService
                        a.classification_result AS old_classification,
                        a.applicant_id_card AS head_id_card
                 FROM nc_biz_applications a
+                {ReportTownJoinSql}
                 WHERE a.status = $6 AND a.stop_date >= $1 AND a.stop_date < $2
-                  AND a.deleted_at IS NULL AND ($3 = '' OR a.town = $3)
+                  AND a.deleted_at IS NULL AND ($3 = '' OR {ReportTownNameSql} = $3)
                   -- 停旧建新接续（同大类继续享受）不算退出对象
                   {StoppedArchiveFilter.NotRebuildContinuationSql("a")}
                   -- 真·首拒（从未审批享受、链上无在保前分类）不是退出对象（app110 实测错例）
@@ -520,10 +523,12 @@ public partial class MonthlyReportService
                        a.applicant_id_card AS head_id_card
                 FROM nc_biz_change_records c
                 JOIN nc_biz_applications a ON c.application_id = a.id AND a.deleted_at IS NULL
+                {ReportTownJoinSql}
                 WHERE c.triggered_grace_period = TRUE AND c.change_date >= $1 AND c.change_date < $2
                   AND c.deleted_at IS NULL
                   -- 排除户主死亡/分类施保减除（死亡已有停保事件行，避免误标经济复核降档）
                   AND c.change_type NOT IN ($7, $8)
+                  AND ($3 = '' OR {ReportTownNameSql} = $3)
                 UNION ALL
                 SELECT g.application_id, g.end_date AS event_date, '渐退期满' AS event_type,
                        '渐退期满重新核算' AS exit_reason,
@@ -542,9 +547,11 @@ public partial class MonthlyReportService
                        a.applicant_id_card AS head_id_card
                 FROM nc_biz_grace_periods g
                 LEFT JOIN nc_biz_applications a ON g.application_id = a.id
+                {ReportTownJoinSql}
                 WHERE g.end_date >= $4 AND g.end_date < $5 AND g.deleted_at IS NULL
                   -- 仅统计已生效档案：Draft 新档（户主死亡停旧建新待认定）渐退期满不构成退出事件
                   AND a.status IN ($9, $10)
+                  AND ($3 = '' OR {ReportTownNameSql} = $3)
             ) x
             ORDER BY x.event_date, x.application_id;
 ";
@@ -1448,6 +1455,10 @@ public partial class MonthlyReportService
         public string? District { get; set; }
         public string? Town { get; set; }
         public string? Community { get; set; }
+        /// <summary>月报归属乡镇（户籍地优先，缺失回退居住地 a.town；SQL 别名 report_town）</summary>
+        public string? ReportTown { get; set; }
+        /// <summary>月报归属村/社区（户籍村优先，缺失回退居住 community；SQL 别名 report_community）</summary>
+        public string? ReportCommunity { get; set; }
         public string? HukouType { get; set; }
         public string? ApplicationReason { get; set; }
         public string? ApplicationReasonDetail { get; set; }

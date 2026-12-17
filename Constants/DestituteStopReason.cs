@@ -1,10 +1,12 @@
+using System.Globalization;
+
 namespace NewCosmos.Constants;
 
 /// <summary>
-/// 特困供养人员取消（停止）情况表：停发原因 key 归一 + ☑/□ 勾选文本。
-/// 「取消备案表」的停发原因选项与勾选文本口径（去世/户籍迁出/低保、低保边缘、特困资格取消/
-/// 不符合每月认证要求/其他）与普惠高龄取消备案表完全一致，故**单点复用** <see cref="ElderlyBenefitConstants.BuildStopReasonCheckText"/>，
-/// 此处不重复实现选项与勾选逻辑，仅补充特困退出「全场景」→ 原因 key 的归一映射（各停发入口按场景取 key）。
+/// 特困供养人员取消（停止）情况表：停发原因/时间文本口径。
+/// 2026-12-17 起特困取消备案表改输出详细文本（停发时间整句 / 停发原因自由文本），不再输出 ☑/□ 五行选择；
+/// 下方旧 key 归一与勾选文本工具保留供兼容调用，特困取消备案表已不再使用。
+/// 原勾选口径（与普惠高龄取消备案表一致）单点复用 <see cref="ElderlyBenefitConstants.BuildStopReasonCheckText"/>。
 /// </summary>
 public static class DestituteStopReason
 {
@@ -47,5 +49,68 @@ public static class DestituteStopReason
             return QualificationLost;
         if (t.Contains("认证")) return CertificationFail;
         return Other;
+    }
+
+    /// <summary>
+    /// 特困供养方式短名（集中 / 分散）：优先停发档案的 destitute_support_type（Centralized/Scattered 或中文），
+    /// 为空时按分类码后缀兜底；均无法判断返回空串（句子省略供养方式）。
+    /// </summary>
+    public static string ResolveSupportModeName(string? destituteSupportType, string? classificationResult)
+    {
+        var type = (destituteSupportType ?? string.Empty).Trim();
+        if (type.Contains("集中", StringComparison.Ordinal)
+            || string.Equals(type, "Centralized", StringComparison.OrdinalIgnoreCase))
+            return "集中";
+        if (type.Contains("分散", StringComparison.Ordinal)
+            || string.Equals(type, "Scattered", StringComparison.OrdinalIgnoreCase))
+            return "分散";
+
+        var code = classificationResult ?? string.Empty;
+        if (code.Contains("Centralized", StringComparison.OrdinalIgnoreCase)) return "集中";
+        if (code.Contains("Scattered", StringComparison.OrdinalIgnoreCase)) return "分散";
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// 停发时间全文句：于2027年1月1日停止其特困分散供养待遇。
+    /// 无停发日期返回空串；供养方式取不到时省略（于{日期}停止其特困供养待遇。）；不额外加空格。
+    /// </summary>
+    public static string BuildStopTimeSentence(
+        DateTime? stopDate, string? destituteSupportType, string? classificationResult)
+    {
+        if (!stopDate.HasValue)
+            return string.Empty;
+
+        var date = stopDate.Value.ToString("yyyy年M月d日", CultureInfo.InvariantCulture);
+        var mode = ResolveSupportModeName(destituteSupportType, classificationResult);
+        return string.IsNullOrEmpty(mode)
+            ? $"于{date}停止其特困供养待遇。"
+            : $"于{date}停止其特困{mode}供养待遇。";
+    }
+
+    /// <summary>
+    /// 停发原因详细文本（单段自由文本，取代原 ☑/□ 五行勾选）：
+    /// 以 app.StopReason 停保原因为准；原因为「户主死亡」且取到死亡原因时补全为「户主死亡（因病自然死亡）」；
+    /// 原因为空时按死亡原因回填「户主死亡（…）」，都为空回退「其他」。
+    /// </summary>
+    public static string BuildReasonText(string? stopReason, string? deathReason = null, string? stopReasonFallback = null)
+    {
+        var reason = (stopReason ?? string.Empty).Trim();
+        var death = (deathReason ?? string.Empty).Trim();
+        var fallback = (stopReasonFallback ?? string.Empty).Trim();
+        if (reason.Length == 0)
+        {
+            if (death.Length > 0) return $"户主死亡（{death}）";
+            return fallback.Length > 0 ? fallback : "其他";
+        }
+
+        if (death.Length > 0
+            && string.Equals(reason, ChangeReasonTypeConstants.HeadDeceased, StringComparison.Ordinal)
+            && !reason.Contains(death, StringComparison.Ordinal))
+        {
+            return $"{reason}（{death}）";
+        }
+
+        return reason;
     }
 }

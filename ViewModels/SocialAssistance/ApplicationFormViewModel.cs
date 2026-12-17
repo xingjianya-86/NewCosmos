@@ -260,15 +260,38 @@ public partial class ApplicationFormViewModel : FormViewModelBase
 
     /// <summary>
     /// 计赡养费人口（与 Web 共用 nc_biz_applications.alimony_family_size）。
-    /// 0 = 未单独核定，年费乘数回退申请表 FamilySize。桌面端不提供编辑入口，仅加载/保存原值。
+    /// 0 = 未单独核定，年费乘数回退申请表 FamilySize；Step3 卡片「家庭人口」可人工核定（正整数落库）。
     /// </summary>
     [ObservableProperty]
     private int _alimonyFamilySize;
 
     /// <summary>
-    /// 实际年赡养费乘数（Step3 只读展示）：计赡养费人口优先，未核定回退申请表家庭人口。
+    /// 实际年赡养费乘数：计赡养费人口优先，未核定回退申请表家庭人口。
     /// </summary>
     public int CalcAlimonyFamilySize => AlimonyFamilySize > 0 ? AlimonyFamilySize : (FamilySize > 0 ? FamilySize : 1);
+
+    /// <summary>
+    /// Step3「家庭人口」输入框绑定文本（全表统一乘数）：显示有效值 CalcAlimonyFamilySize；
+    /// 输入正整数写入 AlimonyFamilySize（保存落库并联动全部赡养人年费），空/非法输入还原显示。
+    /// </summary>
+    public string AlimonyFamilySizeInput
+    {
+        get => CalcAlimonyFamilySize.ToString();
+        set
+        {
+            var text = value?.Trim();
+            if (int.TryParse(text, out var size) && size > 0)
+            {
+                if (AlimonyFamilySize != size)
+                {
+                    AlimonyFamilySize = size;
+                    return;
+                }
+            }
+            // 空值/非法值/未变化：还原显示为当前有效值（绝不写入非法数）
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// 申请表家庭人口变化 → 全部赡养人年费联动重算；计赡养费人口未单独核定时乘数随之变化。
@@ -276,12 +299,14 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     partial void OnFamilySizeChanged(int value)
     {
         OnPropertyChanged(nameof(CalcAlimonyFamilySize));
+        OnPropertyChanged(nameof(AlimonyFamilySizeInput));
         ApplyCalcFamilySizeToSupporters();
     }
 
     partial void OnAlimonyFamilySizeChanged(int value)
     {
         OnPropertyChanged(nameof(CalcAlimonyFamilySize));
+        OnPropertyChanged(nameof(AlimonyFamilySizeInput));
         ApplyCalcFamilySizeToSupporters();
     }
 
@@ -338,6 +363,21 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         {
             ApplicationReasonDetail = GenerateApplicationReasonDetail(value.Display);
         }
+    }
+
+    /// <summary>
+    /// Step4「按当前表单重新生成」原因详情：先按当前成员/赡养人/经济数据同步重算收入，
+    /// 再按 FamilySituationTextBuilder 生成（成员变更模式/普通编辑均可用；未选申请理由则忽略）。
+    /// </summary>
+    [RelayCommand]
+    private void RegenerateApplicationReasonDetail()
+    {
+        var reason = SelectedApplicationReasonObj?.Display;
+        if (string.IsNullOrWhiteSpace(reason))
+            return;
+
+        RecalculateIncome();
+        ApplicationReasonDetail = GenerateApplicationReasonDetail(reason);
     }
 
     /// <summary>
@@ -1341,10 +1381,9 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     public bool IsEconomyEditable => (ApplicationStatus == ApplicationStatusCodes.DRAFT || IsCompletionMode || IsReviewMode || IsFamilyCorrectionMode || IsEditFamilyInfoMode || IsMemberChangeMode || IsRemoteAssistance) && !IsSingleRescueApplication && !IsViewMode;
 
     /// <summary>
-    /// Step4 调查字段是否可编辑：家庭成员变更模式整步只读（仅独立「本次变更原因」可填），
-    /// 避免界面可编辑但提交事务不落调查表导致数据丢失。
+    /// Step4 调查字段是否可编辑：成员变更模式同样放开（保存时写工作草稿、旧档不动），仅查看模式只读。
     /// </summary>
-    public bool IsSurveyEditable => !IsMemberChangeMode && !IsViewMode;
+    public bool IsSurveyEditable => !IsViewMode;
 
     #endregion
 

@@ -1250,14 +1250,29 @@ public partial class ApplicationFormViewModel
                 if (surveyResult.Value != null)
                 {
                     var survey = surveyResult.Value;
-                    SurveyDate = survey.SurveyDate;
-                    SurveyorName = survey.SurveyorName;
-                    SurveyorOrganization = survey.SurveyorOrganization;
-                    RespondentName = survey.RespondentName;
-                    RespondentRelation = survey.RespondentRelation;
-                    SurveyConclusion = survey.SurveyConclusion;
-                    SurveyNotes = survey.SurveyNotes;
+                    // 成员变更模式：历史档案调查行常有空值（调查员/所属机构/日期为空），
+                    // 不得用空值覆盖初始化默认值（当前用户/所属机构/默认调查日），否则 Step4 空白卡住下一步。
+                    var hasValidSurveyDate = survey.SurveyDate != default && survey.SurveyDate.Year >= 1900;
+                    SurveyDate = hasValidSurveyDate
+                        ? survey.SurveyDate
+                        : (IsMemberChangeMode ? ResolveDefaultSurveyDate() : survey.SurveyDate);
+                    SurveyorName = KeepSurveyFallbackWhenBlank(SurveyorName, survey.SurveyorName);
+                    SurveyorOrganization = KeepSurveyFallbackWhenBlank(SurveyorOrganization, survey.SurveyorOrganization);
+                    RespondentName = KeepSurveyFallbackWhenBlank(ApplicantName ?? string.Empty, survey.RespondentName);
+                    RespondentRelation = KeepSurveyFallbackWhenBlank(RespondentRelation, survey.RespondentRelation);
+                    SurveyConclusion = string.IsNullOrWhiteSpace(survey.SurveyConclusion) ? "属实" : survey.SurveyConclusion;
+                    SurveyNotes = survey.SurveyNotes ?? string.Empty;
                     _logger.LogBusiness("入户调查加载完成");
+                }
+
+                // 成员变更模式：无调查行/调查行字段缺失时补齐默认值（调查日须在 _loadedSurveyDate 快照前补齐，
+                // 未改动调查日时才能命中 ValidateSurveyDateAgainstPublicity 的"存量原值"豁免；
+                // 保存时随工作草稿写入入户调查表与新档主表）。
+                if (IsMemberChangeMode)
+                {
+                    if (!SurveyDate.HasValue) SurveyDate = ResolveDefaultSurveyDate();
+                    if (string.IsNullOrWhiteSpace(SurveyorName)) SurveyorName = App.CurrentUserFullName ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(RespondentName)) RespondentName = ApplicantName ?? string.Empty;
                 }
 
                 // 数据补全模式（导入库建档）：入户调查日期统一取纳入时间（建档时间 created_at，即纳入月份首日）
@@ -1420,6 +1435,26 @@ public partial class ApplicationFormViewModel
 
         // 恢复收入明细中各成员的 SelectedIncomeMember 引用（从 MemberName 反查匹配）
         RestoreIncomeMemberSelection();
+
+        // 家庭成员变更模式：历史档案原因详情为空时，按已加载完的成员/赡养人/经济数据补生成一份，
+        // 避免 Step4 校验「请填写申请原因详情」卡住下一步；已有内容不覆盖，用户可点「按当前表单重新生成」。
+        if (IsMemberChangeMode
+            && string.IsNullOrWhiteSpace(ApplicationReasonDetail)
+            && SelectedApplicationReasonObj != null)
+        {
+            ApplicationReasonDetail = GenerateApplicationReasonDetail(SelectedApplicationReasonObj.Display);
+        }
+    }
+
+    /// <summary>
+    /// 入户调查字段加载：成员变更模式下 DB 空串保留已有默认值（当前用户/所属机构/申请人），非空才覆盖；
+    /// 其他模式按原值读取（空白仍显示空白）。
+    /// </summary>
+    private string KeepSurveyFallbackWhenBlank(string? fallback, string? dbValue)
+    {
+        if (!IsMemberChangeMode)
+            return dbValue ?? string.Empty;
+        return string.IsNullOrWhiteSpace(dbValue) ? fallback ?? string.Empty : dbValue;
     }
 
 

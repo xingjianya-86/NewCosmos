@@ -14,7 +14,9 @@ public sealed class SplashGate : ISplashGate
 
     public SplashGate(AppOptions options, ILoggerService logger)
     {
-        IsEnabled = options.SplashEnabled;
+        // 安卓端（手机端）不播启动动画：App 直接走"正在启动…"过渡页进主页/登录页，
+        // 不创建 SplashPage；登录页的序列登录动画不受影响。Windows 端仍由 SplashEnabled 控制。
+        IsEnabled = options.SplashEnabled && DeviceInfo.Platform != DevicePlatform.Android;
 
         if (!IsEnabled)
         {

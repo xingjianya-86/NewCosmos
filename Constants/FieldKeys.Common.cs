@@ -394,8 +394,8 @@ public static partial class FieldKeys
     // 特困供养人员取消（停止）情况表（退出/停发专用；姓名/性别/年龄/身份证/住址复用 APPLICANT_*/FAMILY_ADDRESS、
     // 保障类型复用 DESTITUTE_SUPPORT_TYPE，此处仅新增退出专属 4 键）
     public const string DESTITUTE_CANCEL_ANNUAL_AMOUNT = "DESTITUTE_CANCEL_ANNUAL_AMOUNT"; // 年保障金额 = 特困供养标准(月)×12，一次舍入（§9 口径）
-    public const string DESTITUTE_CANCEL_STOP_REASON = "DESTITUTE_CANCEL_STOP_REASON";     // 取消（停止）原因（☑/□ 勾选文本）
-    public const string DESTITUTE_CANCEL_STOP_TIME = "DESTITUTE_CANCEL_STOP_TIME";         // 取消（停止）时间
+    public const string DESTITUTE_CANCEL_STOP_REASON = "DESTITUTE_CANCEL_STOP_REASON";     // 取消（停止）原因：详细文本（app.StopReason，户主死亡补死亡原因；禁 ☑/□ 勾选）
+    public const string DESTITUTE_CANCEL_STOP_TIME = "DESTITUTE_CANCEL_STOP_TIME";         // 取消（停止）时间：整句「于{yyyy年M月d日}停止其特困{分散|集中}供养待遇。」
     public const string DESTITUTE_CANCEL_APPROVAL_DATE = "DESTITUTE_CANCEL_APPROVAL_DATE"; // 业务审批时间（村委会/乡镇两处共用同键）= 停发办理日 StopDate（非纳入时间）
 
     // 能力鉴定（六项考核指标）

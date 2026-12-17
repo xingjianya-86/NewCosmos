@@ -1522,7 +1522,30 @@ public partial class ApplicationFormViewModel
                 foreach (var item in Vehicles) item.MemberId = RemapMemberId(item.MemberId);
                 foreach (var item in Machineries) item.MemberId = RemapMemberId(item.MemberId);
 
-                // 1) 成员增删/赡养人/经济明细落库（只写工作草稿，同一环境事务，失败整体回滚）
+                // 1) Step3/Step4 表单字段落到工作草稿（旧档全程不动，定稿后由新档继承）：
+                //    · 主表 application_reason / application_reason_detail / alimony_family_size
+                //      （计赡养费人口必须先落草稿：下方 ExecuteMemberChangeAsync 重新认定时会从草稿读年费乘数）
+                //    · 入户调查表（调查员/机构/日期/申请理由/原因详情/结论/备注）
+                var draftFieldsResult = await _applicationService.UpdateDraftFormFieldsAsync(
+                    draftId,
+                    SelectedApplicationReasonObj?.Key ?? DefaultValuesConstants.APPLICATION_REASON_KEY,
+                    ApplicationReasonDetail,
+                    AlimonyFamilySize > 0 ? AlimonyFamilySize : null,
+                    transactionCt);
+                if (draftFieldsResult.IsFailure)
+                {
+                    ErrorMessage = draftFieldsResult.Message ?? "保存成员变更表单字段失败";
+                    return Result.Failure(draftFieldsResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR, ErrorMessage);
+                }
+
+                var draftSurveyResult = await SaveHouseholdSurveyForApplicationAsync(draftId, transactionCt);
+                if (draftSurveyResult.IsFailure)
+                {
+                    ErrorMessage = draftSurveyResult.Message ?? "保存成员变更入户调查失败";
+                    return Result.Failure(draftSurveyResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR, ErrorMessage);
+                }
+
+                // 2) 成员增删/赡养人/经济明细落库（只写工作草稿，同一环境事务，失败整体回滚）
                 _applicationId = draftId;
                 try
                 {

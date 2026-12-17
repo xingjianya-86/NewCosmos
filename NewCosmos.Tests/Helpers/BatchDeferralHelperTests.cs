@@ -193,6 +193,11 @@ public class BatchDeferralHelperTests
             return ForApplicationDate(applicationDate);
         }
 
+        public TimelineResult GetArchiveTimeline(DateTime anchorDate, bool reviewArchive)
+            => reviewArchive
+                ? GetTimelineForDate(anchorDate, TimelineType.BusinessProcess)
+                : GetTimelineForApplicationDate(anchorDate, TimelineType.BusinessProcess);
+
         public Task<TimelineResult> CalculateTimelineAsync(int year, int month, TimelineType type) => throw new NotSupportedException();
         public Task<TimelineResult> GetCurrentTimelineAsync(TimelineType type) => throw new NotSupportedException();
         public Task<TimelineResult> CalculateTempReliefAsync(int year, int month) => throw new NotSupportedException();

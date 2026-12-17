@@ -320,8 +320,7 @@ public partial class ArchiveOutputViewModel
 
         if (template.IsDirectoryTemplate)
         {
-            var timeline = _timelineService.GetTimelineForApplicationDate(
-                await ResolveApplicationDateForTimelineAsync(), TimelineType.BusinessProcess);
+            var timeline = await ResolveArchiveTimelineAsync();
             fields = await BuildDirectoryFieldsAsync(fields);
             rows = BuildDirectoryRows(timeline.MeetingDate);
         }

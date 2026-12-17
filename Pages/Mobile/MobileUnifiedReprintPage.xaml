@@ -167,11 +167,8 @@
                     <VerticalStackLayout Spacing="10">
                         <Label Text="输出分类" Style="{StaticResource MobileSectionTitle}" Margin="0" IsVisible="{Binding SupportsDocMode}" />
                         <Picker ItemsSource="{Binding OutputCategoryOptions}" SelectedIndex="{Binding OutputCategoryIndex}" IsVisible="{Binding SupportsDocMode}" HeightRequest="40" />
-                        <Label Text="预览 / 单打模板" Style="{StaticResource MobileSectionTitle}" Margin="0" />
-                        <Picker ItemsSource="{Binding Output.Templates}" SelectedItem="{Binding Output.SelectedPreviewTemplate}"
-                                ItemDisplayBinding="{Binding Name, x:DataType=TemplateSelectItem}" HeightRequest="40" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Label Text="模板清单（勾选后批量执行）" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center" />
+                            <Label Text="模板清单（勾选后批量执行，点模板名预览）" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center" />
                             <Button Grid.Column="1" Text="全选 / 取消" FontSize="13" Padding="10,0" HeightRequest="32" CornerRadius="8"
                                     BackgroundColor="{StaticResource MobileBackground}" TextColor="{StaticResource MobileTextSecondary}"
                                     Command="{Binding Output.ToggleSelectAllCommand}" />
@@ -179,23 +176,32 @@
                         <CollectionView ItemsSource="{Binding Output.Templates}" SelectionMode="None" MaximumHeightRequest="220">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="TemplateSelectItem">
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="0,5">
-                                        <Switch IsToggled="{Binding IsSelected}" OnColor="{StaticResource MobilePrimary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center" />
-                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                            <Label Text="{Binding Name}" FontSize="14" TextColor="{StaticResource MobileTextPrimary}" LineBreakMode="TailTruncation" />
-                                            <HorizontalStackLayout Spacing="8" VerticalOptions="Center"
-                                                                   IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}">
-                                                <Label Text="{Binding BaseCopies, StringFormat='{0} 份'}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center" />
-                                                <Label Text="双面" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center" />
-                                                <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource MobilePrimary}" VerticalOptions="Center" />
-                                            </HorizontalStackLayout>
-                                            <Label Text="核查报告需在电脑端生成（不支持推送）" FontSize="12" TextColor="{StaticResource MobileWarningText}"
+                                    <!-- 高亮行 = 当前「预览」指向的模板（点模板名切换）；勾选/双面仍各自独立 -->
+                                    <Border Padding="4,4" Margin="0,1" StrokeThickness="0" StrokeShape="RoundRectangle 6"
+                                            BackgroundColor="{Binding IsPreviewTarget, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#E8F0FE|#FFFFFF'}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="0,2">
+                                            <Switch IsToggled="{Binding IsSelected, Mode=TwoWay}" OnColor="{StaticResource MobilePrimary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center" />
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding Name}" FontSize="14" TextColor="{StaticResource MobileTextPrimary}" LineBreakMode="TailTruncation">
+                                                    <Label.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding BindingContext.SelectPreviewTemplateCommand, Source={x:Reference Root}}"
+                                                                              CommandParameter="{Binding .}" />
+                                                    </Label.GestureRecognizers>
+                                                </Label>
+                                                <HorizontalStackLayout Spacing="8" VerticalOptions="Center"
+                                                                       IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}">
+                                                    <Label Text="{Binding BaseCopies, StringFormat='{0} 份'}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center" />
+                                                    <Label Text="双面" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center" />
+                                                    <Switch IsToggled="{Binding IsDuplex, Mode=TwoWay}" OnColor="{StaticResource MobilePrimary}" VerticalOptions="Center" />
+                                                </HorizontalStackLayout>
+                                                <Label Text="核查报告需在电脑端生成（不支持推送）" FontSize="12" TextColor="{StaticResource MobileWarningText}"
+                                                       IsVisible="{Binding IsVerificationReport}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="2" Text="{Binding ReportStatus}" FontSize="12" VerticalOptions="Center"
+                                                   TextColor="{Binding ReportStatus, Converter={StaticResource ReportStatusColorConverter}}"
                                                    IsVisible="{Binding IsVerificationReport}" />
-                                        </VerticalStackLayout>
-                                        <Label Grid.Column="2" Text="{Binding ReportStatus}" FontSize="12" VerticalOptions="Center"
-                                               TextColor="{Binding ReportStatus, Converter={StaticResource ReportStatusColorConverter}}"
-                                               IsVisible="{Binding IsVerificationReport}" />
-                                    </Grid>
+                                        </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
                             <CollectionView.EmptyView>
@@ -228,7 +234,8 @@
                 <Border Style="{StaticResource MobileCard}" Padding="12" IsVisible="{Binding ShowDocsPanel}" BackgroundColor="White">
                     <VerticalStackLayout Spacing="10">
                         <Label Text="打印设置" Style="{StaticResource MobileSectionTitle}" Margin="0" />
-                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                        <!-- 单/双面只在模板清单行内逐模板设置，这里不再放「全部双面」；打/存只认清单勾选 -->
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="8">
                             <Label Grid.Row="0" Text="打印机" FontSize="14" VerticalOptions="Center" />
                             <Picker Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Output.PrinterNames}" SelectedItem="{Binding Output.SelectedPrinter}" />
                             <Label Grid.Row="1" Text="倍数(份)" FontSize="14" VerticalOptions="Center" />
@@ -237,17 +244,11 @@
                                 <Entry Text="{Binding Output.Copies}" Keyboard="Numeric" WidthRequest="60" HeightRequest="36" HorizontalTextAlignment="Center" />
                                 <Button Text="+" Command="{Binding Output.IncreaseCopiesCommand}" WidthRequest="36" HeightRequest="36" Padding="0" BackgroundColor="{StaticResource MobileLine}" TextColor="{StaticResource MobileTextPrimary}" CornerRadius="6" />
                             </HorizontalStackLayout>
-                            <Label Grid.Row="2" Text="全部双面" FontSize="14" VerticalOptions="Center" />
-                            <Switch Grid.Row="2" Grid.Column="1" IsToggled="{Binding Output.AllTemplatesDuplex}" OnColor="{StaticResource MobilePrimary}" HorizontalOptions="Start" />
                         </Grid>
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                            <Button Text="{Binding Output.PreviewActionText}" Style="{StaticResource MobileButtonPrimary}" Command="{Binding Output.PreviewCommand}" />
-                            <Button Grid.Column="1" Text="{Binding Output.PrintActionText}" Style="{StaticResource MobileButtonPrimary}" Command="{Binding Output.PrintCommand}" />
-                            <Button Grid.Column="2" Text="{Binding Output.SaveActionText}" Style="{StaticResource MobileButtonSuccess}" Command="{Binding Output.SaveCommand}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                            <Button Text="{Binding Output.PrintSelectedActionText}" Style="{StaticResource MobileButtonPrimary}" BackgroundColor="{StaticResource MobileWarningText}" Command="{Binding Output.PrintAllCommand}" />
-                            <Button Grid.Column="1" Text="{Binding Output.SaveSelectedActionText}" Style="{StaticResource MobileButtonSuccess}" Command="{Binding Output.SaveSelectedCommand}" />
+                        <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="{Binding Output.PreviewActionText}" Style="{StaticResource MobileButtonOutline}" Command="{Binding Output.PreviewCommand}" />
+                            <Button Grid.Column="1" Text="{Binding Output.PrintSelectedActionText}" Style="{StaticResource MobileButtonPrimary}" BackgroundColor="{StaticResource MobileWarningText}" Command="{Binding Output.PrintAllCommand}" />
+                            <Button Grid.Column="2" Text="{Binding Output.SaveSelectedActionText}" Style="{StaticResource MobileButtonSuccess}" Command="{Binding Output.SaveSelectedCommand}" />
                         </Grid>
                         <Button Text="{Binding Output.OpenOutputFolderActionText}" Style="{StaticResource MobileButtonOutline}" Command="{Binding Output.OpenOutputFolderCommand}" HeightRequest="34" />
                         <Button Text="完成工单" Style="{StaticResource MobileButtonOutline}"
@@ -402,13 +403,13 @@
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate x:DataType="TemplateSelectItem">
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Padding="0,5">
-                                            <Switch IsToggled="{Binding IsSelected}" OnColor="{StaticResource MobilePrimary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center" />
+                                            <Switch IsToggled="{Binding IsSelected, Mode=TwoWay}" OnColor="{StaticResource MobilePrimary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center" />
                                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                                 <Label Text="{Binding Name}" FontSize="14" TextColor="{StaticResource MobileTextPrimary}" LineBreakMode="TailTruncation" />
                                                 <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                                                     <Label Text="{Binding BaseCopies, StringFormat='{0} 份'}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center" />
                                                     <Label Text="双面" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center" />
-                                                    <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource MobilePrimary}" VerticalOptions="Center" />
+                                                    <Switch IsToggled="{Binding IsDuplex, Mode=TwoWay}" OnColor="{StaticResource MobilePrimary}" VerticalOptions="Center" />
                                                 </HorizontalStackLayout>
                                             </VerticalStackLayout>
                                         </Grid>
@@ -420,11 +421,9 @@
                             </CollectionView>
                         </VerticalStackLayout>
 
-                        <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="8" IsVisible="{Binding IsBatchArchiveSetMode}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsBatchArchiveSetMode}">
                             <Label Text="打印机" FontSize="13" VerticalOptions="Center" />
                             <Picker Grid.Column="1" ItemsSource="{Binding Output.PrinterNames}" SelectedItem="{Binding Output.SelectedPrinter}" HeightRequest="36" />
-                            <Label Grid.Column="2" Text="全部双面" FontSize="13" VerticalOptions="Center" />
-                            <Switch Grid.Column="3" IsToggled="{Binding AllBatchTemplatesDuplex}" OnColor="{StaticResource MobilePrimary}" HorizontalOptions="Start" />
                         </Grid>
 
                         <Button Text="开始批量打印" Style="{StaticResource MobileButtonPrimary}" BackgroundColor="{StaticResource MobileWarningText}"

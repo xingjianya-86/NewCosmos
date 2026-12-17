@@ -258,6 +258,41 @@ public partial class ArchiveOutputViewModel : ViewModelBase
             OnPropertyChanged(nameof(TemplateSelectionSummary));
         if (e.PropertyName == nameof(TemplateSelectItem.IsDuplex))
             OnPropertyChanged(nameof(AllTemplatesDuplex));
+        if (e.PropertyName == nameof(TemplateSelectItem.IsSelected) && sender is TemplateSelectItem changed)
+            SyncPreviewTargetWithSelection(changed);
+    }
+
+    /// <summary>
+    /// 勾选变化时让「预览目标」跟随勾选清单（此前只改勾选不动 SelectedPreviewTemplate，
+    /// 只勾选「增员减员调整表」点预览仍出初始的「变更告知书」）：
+    /// · 当前预览目标被取消勾选 → 自动切到第一个仍勾选的可用模板（全不选时保留原目标，仍可点模板名预览）；
+    /// · 当前预览目标为空或未勾选，用户勾选某可用模板 → 该模板成为预览目标。
+    /// 主动点模板名仍可把任意行（含未勾选的）设为预览目标。
+    /// </summary>
+    private void SyncPreviewTargetWithSelection(TemplateSelectItem changed)
+    {
+        if (changed.IsSelected && changed.IsApplicable)
+        {
+            if (SelectedPreviewTemplate == null || !SelectedPreviewTemplate.IsSelected)
+                SelectedPreviewTemplate = changed;
+            return;
+        }
+
+        if (ReferenceEquals(SelectedPreviewTemplate, changed) && !changed.IsSelected)
+        {
+            var next = Templates.FirstOrDefault(t => t.IsSelected && t.IsApplicable);
+            if (next != null) SelectedPreviewTemplate = next;
+        }
+    }
+
+    /// <summary>
+    /// 预览目标行高亮同步（补打中心清单没有单打模板下拉，改由点模板名设 SelectedPreviewTemplate）：
+    /// 仅旧行/新行各拨一次 IsPreviewTarget，不清其它行（重建清单时旧行随集合丢弃）。
+    /// </summary>
+    partial void OnSelectedPreviewTemplateChanged(TemplateSelectItem? oldValue, TemplateSelectItem newValue)
+    {
+        if (oldValue != null) oldValue.IsPreviewTarget = false;
+        if (newValue != null) newValue.IsPreviewTarget = true;
     }
 
     /// <summary>打印照片（默认关：档案打印默认无照片输出）。</summary>
@@ -818,22 +853,38 @@ public partial class ArchiveOutputViewModel : ViewModelBase
     [RelayCommand]
     private async Task PreviewAsync()
     {
-        if (SelectedPreviewTemplate == null)
-        {
-            await _dialogService.DisplayAlertAsync("提示", "请先选择一个模板", "确定");
-            return;
-        }
-
-        // 核查报告（PDF 非模板产物）：走专用预览路径（TemplateId=0，按模板渲染必失败）
-        if (SelectedPreviewTemplate.IsVerificationReport)
-        {
-            await PreviewReportAsync(SelectedPreviewTemplate);
-            return;
-        }
-
         if (PrintNavigationData.FieldData == null || PrintNavigationData.FieldData.Count == 0)
         {
             await _dialogService.DisplayAlertAsync("提示", "没有可用的打印数据", "确定");
+            return;
+        }
+
+        // 预览对象 = 清单中已勾选且可用的模板（封面优先，其余保持清单顺序，与「打印选中」同序）；
+        // 一个都没勾选时回退当前高亮模板（保留点模板名/默认预览目标）。
+        var selected = Templates.Where(t => t.IsSelected && t.IsApplicable).ToList();
+        if (selected.Count == 0)
+        {
+            if (SelectedPreviewTemplate == null)
+            {
+                await _dialogService.DisplayAlertAsync("提示", "请先勾选至少一个模板", "确定");
+                return;
+            }
+            selected.Add(SelectedPreviewTemplate);
+        }
+
+        // 核查报告（PDF 非模板产物）：单模板走专用预览路径（TemplateId=0，按模板渲染必失败）；
+        // 与模板混选时不参与合并预览（避免把非模板 PDF 当 Office 模板渲染失败）。
+        if (selected.Count == 1 && selected[0].IsVerificationReport)
+        {
+            await PreviewReportAsync(selected[0]);
+            return;
+        }
+        var printable = selected.Where(t => !t.IsVerificationReport)
+            .OrderBy(t => TemplateDocTypes.IsCover(t.DocType) ? 0 : 1)
+            .ToList();
+        if (printable.Count == 0)
+        {
+            await _dialogService.DisplayAlertAsync("提示", "所选模板为核查报告，请单独勾选后预览", "确定");
             return;
         }
 
@@ -841,55 +892,61 @@ public partial class ArchiveOutputViewModel : ViewModelBase
         {
             IsBusy = true;
             StatusText = "正在生成预览...";
+            var pdfParts = new List<byte[]>(printable.Count);
 
-            // 目录模板：使用目录专属字段和行数据
-            // 传副本，防止 Service 层展平索引槽时原地污染共享的 PrintNavigationData.FieldData
-            var fields = new Dictionary<string, string>(PrintNavigationData.FieldData, StringComparer.Ordinal);
-            var tableRows = PrintNavigationData.TableData ?? new();
-            if (SelectedPreviewTemplate.IsDirectoryTemplate)
+            foreach (var template in printable)
             {
-                var tl = _timelineService.GetTimelineForApplicationDate(await ResolveApplicationDateForTimelineAsync(), TimelineType.BusinessProcess);
-                fields = await BuildDirectoryFieldsAsync(fields);
-                tableRows = BuildDirectoryRows(tl.MeetingDate);
-            }
-            // 赡养费承诺书：使用赡养人数据
-            else if (TemplateDocTypes.IsSupporterPledge(SelectedPreviewTemplate.DocType))
-            {
-                tableRows = PrintNavigationData.SupporterTableData ?? new();
-            }
-            // 近亲属备案两表：使用备案对数据（每对一页，copiesBySupporter 模式）
-            else if (SelectedPreviewTemplate.DocType == TemplateDocTypes.NearRelative)
-            {
-                tableRows = PrintNavigationData.NearRelativePairs ?? new();
+                CancellationToken.ThrowIfCancellationRequested();
+                // 目录模板：使用目录专属字段和行数据
+                // 传副本，防止 Service 层展平索引槽时原地污染共享的 PrintNavigationData.FieldData
+                var fields = new Dictionary<string, string>(PrintNavigationData.FieldData, StringComparer.Ordinal);
+                var tableRows = PrintNavigationData.TableData ?? new();
+                if (template.IsDirectoryTemplate)
+                {
+                    var tl = await ResolveArchiveTimelineAsync();
+                    fields = await BuildDirectoryFieldsAsync(fields);
+                    tableRows = BuildDirectoryRows(tl.MeetingDate);
+                }
+                // 赡养费承诺书：使用赡养人数据
+                else if (TemplateDocTypes.IsSupporterPledge(template.DocType))
+                {
+                    tableRows = PrintNavigationData.SupporterTableData ?? new();
+                }
+                // 近亲属备案两表：使用备案对数据（每对一页，copiesBySupporter 模式）
+                else if (template.DocType == TemplateDocTypes.NearRelative)
+                {
+                    tableRows = PrintNavigationData.NearRelativePairs ?? new();
+                }
+
+                var pdfResult = await _printExecuteService.GeneratePreviewPdfAsync(
+                    template.TemplateId,
+                    fields,
+                    tableRows,
+                    CancellationToken);
+                if (!pdfResult.HasValue)
+                {
+                    await _dialogService.DisplayAlertAsync("错误", $"生成预览失败（{template.Name}）: {pdfResult.Message}", "确定");
+                    StatusText = "预览生成失败";
+                    return;
+                }
+                pdfParts.Add(pdfResult.Value);
             }
 
-            var pdfResult = await _printExecuteService.GeneratePreviewPdfAsync(
-                SelectedPreviewTemplate.TemplateId,
-                fields,
-                tableRows,
-                CancellationToken);
-
-            if (pdfResult.HasValue)
-            {
-                _currentPdfData = pdfResult.Value;
-                TryDeleteFile(_currentTempPreviewPath);
-                var tempPath = Path.Combine(OutputPathHelper.GetTempDirectory(), $"preview_{Guid.NewGuid()}.pdf");
-                await _fileService.WriteAllBytesAsync(tempPath, pdfResult.Value, CancellationToken);
-                _currentTempPreviewPath = tempPath;
-                PdfFilePath = tempPath;
-                HasPdf = true;
-                StatusText = "预览已生成";
-                _logger.LogBusiness("生成预览成功",
-                    ("Template", SelectedPreviewTemplate.Name),
-                    ("BatchNo", _batchNo));
-                // 预览只是临时 PDF（落 {输出根}/temp，会被清理），不进「输出文件」列表——
-                // 列表只收录真正落盘的产物；「保存」动作才走生成不打印的正式路径。
-            }
-            else
-            {
-                await _dialogService.DisplayAlertAsync("错误", $"生成预览失败: {pdfResult.Message}", "确定");
-                StatusText = "预览生成失败";
-            }
+            var previewBytes = pdfParts.Count == 1 ? pdfParts[0] : MergePreviewPdfBytes(pdfParts);
+            _currentPdfData = previewBytes;
+            TryDeleteFile(_currentTempPreviewPath);
+            var tempPath = Path.Combine(OutputPathHelper.GetTempDirectory(), $"preview_{Guid.NewGuid()}.pdf");
+            await _fileService.WriteAllBytesAsync(tempPath, previewBytes, CancellationToken);
+            _currentTempPreviewPath = tempPath;
+            PdfFilePath = tempPath;
+            HasPdf = true;
+            StatusText = printable.Count > 1 ? $"预览已生成（{printable.Count} 个模板）" : "预览已生成";
+            _logger.LogBusiness("生成预览成功",
+                ("Templates", string.Join("、", printable.Select(t => t.Name))),
+                ("Count", printable.Count.ToString()),
+                ("BatchNo", _batchNo));
+            // 预览只是临时 PDF（落 {输出根}/temp，会被清理），不进「输出文件」列表——
+            // 列表只收录真正落盘的产物；「保存」动作才走生成不打印的正式路径。
         }
         catch (Exception ex)
         {
@@ -900,6 +957,22 @@ public partial class ArchiveOutputViewModel : ViewModelBase
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>把多个模板的预览 PDF 按清单顺序合并为一个临时预览文件（PDFsharp 导入页）。</summary>
+    private static byte[] MergePreviewPdfBytes(List<byte[]> pdfs)
+    {
+        using var output = new PdfSharp.Pdf.PdfDocument();
+        foreach (var pdf in pdfs)
+        {
+            using var inputStream = new MemoryStream(pdf);
+            using var input = PdfSharp.Pdf.IO.PdfReader.Open(inputStream, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+            for (var i = 0; i < input.PageCount; i++)
+                output.AddPage(input.Pages[i]);
+        }
+        using var ms = new MemoryStream();
+        output.Save(ms);
+        return ms.ToArray();
     }
 
     // ========================
@@ -979,7 +1052,7 @@ public partial class ArchiveOutputViewModel : ViewModelBase
             // 目录模板：使用目录专属字段和行数据
             if (template.IsDirectoryTemplate)
             {
-                var tl = _timelineService.GetTimelineForApplicationDate(await ResolveApplicationDateForTimelineAsync(), TimelineType.BusinessProcess);
+                var tl = await ResolveArchiveTimelineAsync();
                 fields = await BuildDirectoryFieldsAsync(fields);
                 tableRows = BuildDirectoryRows(tl.MeetingDate);
             }
@@ -1158,6 +1231,10 @@ public partial class TemplateSelectItem : ObservableObject
     /// <summary>本模板是否双面打印（逐模板独立；默认开，与整单默认一致）。</summary>
     [ObservableProperty]
     private bool _isDuplex = true;
+
+    /// <summary>是否为当前「预览」指向的模板（补打中心清单点模板名切换并高亮；不影响勾选/打印/保存）。</summary>
+    [ObservableProperty]
+    private bool _isPreviewTarget;
 
     [ObservableProperty]
     private bool _isDirectoryTemplate;

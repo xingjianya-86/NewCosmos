@@ -408,7 +408,7 @@ public partial class MobileMainViewModel : ViewModelBase
 
         ArchiveCards.Clear();
         AddArchiveCard("\ue2c7", "救助档案管理", "历史档案检索查阅", "#ECFDF5", CanAccessArchiveQuery, NavigateToMobileArchiveAsync);
-        AddArchiveCard("\ue413", "档案照片", "查询 · 采集 · 补全 · 打印", "#F5F3FF", CanAccessArchiveQuery, OpenPhotoBackfillAsync);
+        AddArchiveCard("\ue413", "档案照片", "查询 · 采集 · 打印", "#F5F3FF", CanAccessArchiveQuery, OpenArchivePhotosAsync);
         AddArchiveCard("\ue8ad", "打印任务", "查看推送打印任务状态", "#EEF2FF", true, NavigateToPrintJobsAsync);
         AddArchiveCard("\ue889", "历史补打中心", "按人检索 · 批量补打", "#E0F2FE", CanAccessReprint, NavigateToReprintAsync);
         AddArchiveCard("\ue873", "死亡情况说明", "死亡申报 · 身份聚合 · 文书出具", "#F1F0FB", CanAccessArchiveQuery, NavigateToDeathStatementAsync);
@@ -534,7 +534,7 @@ public partial class MobileMainViewModel : ViewModelBase
     {
         IsWorkspaceSelected = false; IsVerifySelected = false; IsArchiveSelected = true; IsProfileSelected = false;
         PageTitle = "档案管理";
-        PageSubtitle = "档案检索 · 照片补全 · 打印补打";
+        PageSubtitle = "档案检索 · 照片采集 · 打印补打";
     }
 
     [RelayCommand]
@@ -585,11 +585,11 @@ public partial class MobileMainViewModel : ViewModelBase
         await NavigateToPageAsync<Pages.Mobile.MobileDeathStatementPage>("死亡情况说明");
     }
 
-    /// <summary>照片管理（统一页）：按人检索 → 补全/采集/打印/导出。</summary>
-    private async Task OpenPhotoBackfillAsync()
+    /// <summary>档案照片（统一页）：按人检索 → 采集/待归属/打印/导出。</summary>
+    private async Task OpenArchivePhotosAsync()
     {
         await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, Models.Requests.ArchivePhotoQueryParameter>(
-            new Models.Requests.ArchivePhotoQueryParameter(OpenBackfill: false, AutoSearch: false));
+            new Models.Requests.ArchivePhotoQueryParameter(AutoSearch: false));
     }
 
     /// <summary>更新日志（当前版本 / 检查更新 / 升级历史：本机轨迹 + 服务端全量）。</summary>

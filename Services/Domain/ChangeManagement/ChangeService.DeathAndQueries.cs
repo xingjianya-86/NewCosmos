@@ -1171,7 +1171,7 @@ public partial class ChangeService
     /// </summary>
     public async Task<Result<HouseholdDeathStopRecord?>> GetLatestHouseholdDeathStopRecordAsync(long applicationId, CancellationToken ct = default)
     {
-        var sql = @"SELECT d.death_date FROM nc_biz_change_records c
+        var sql = @"SELECT d.death_date, d.death_reason FROM nc_biz_change_records c
                     JOIN nc_biz_death_records d
                       ON d.application_id = c.application_id
                      AND d.is_household_head = true
@@ -1186,6 +1186,20 @@ public partial class ChangeService
         if (result.IsFailure)
             return Result.Failure<HouseholdDeathStopRecord?>(result.ErrorCode!, result.Message!);
         return Result.Success<HouseholdDeathStopRecord?>(result.Value);
+    }
+
+    public async Task<Result<string?>> GetLatestTriggeredStopReasonAsync(long applicationId, CancellationToken ct = default)
+    {
+        var sql = @"SELECT change_reason FROM nc_biz_change_records
+                    WHERE (application_id = $1 OR new_application_id = $1)
+                      AND triggered_stop = true
+                      AND deleted_at IS NULL
+                    ORDER BY changed_at DESC, id DESC
+                    LIMIT 1";
+        var result = await _db.QuerySingleAsync<string?>(sql, ct, applicationId);
+        if (result.IsFailure)
+            return Result.Failure<string?>(result.ErrorCode, result.Message);
+        return Result.Success<string?>(result.Value);
     }
 
     public async Task<Result<TriggeredStopChangeRecord?>> GetLatestTriggeredStopRecordAsync(long applicationId, IReadOnlyCollection<string> newClassifications, CancellationToken ct = default)

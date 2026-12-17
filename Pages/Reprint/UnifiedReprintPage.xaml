@@ -197,13 +197,8 @@
                                     SelectedIndex="{Binding OutputCategoryIndex}"
                                     IsVisible="{Binding SupportsDocMode}"
                                     HeightRequest="40"/>
-                            <Label Text="预览 / 单打模板" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                            <Picker ItemsSource="{Binding Output.Templates}"
-                                    SelectedItem="{Binding Output.SelectedPreviewTemplate}"
-                                    ItemDisplayBinding="{Binding Name, x:DataType=TemplateSelectItem}"
-                                    HeightRequest="40"/>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <Label Text="模板清单（勾选后批量执行）" FontSize="14" FontAttributes="Bold"
+                                <Label Text="模板清单（勾选后批量执行，点模板名预览）" FontSize="14" FontAttributes="Bold"
                                        TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
                                 <Button Grid.Column="1" Text="全选 / 取消" FontSize="13" Padding="10,0" HeightRequest="30"
                                         Style="{StaticResource ButtonOutline}" Command="{Binding Output.ToggleSelectAllCommand}"/>
@@ -211,28 +206,38 @@
                             <CollectionView ItemsSource="{Binding Output.Templates}" SelectionMode="None" MaximumHeightRequest="260">
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate x:DataType="TemplateSelectItem">
-                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Padding="4,4" ColumnSpacing="8">
-                                            <Switch IsToggled="{Binding IsSelected}" OnColor="{StaticResource Primary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center"/>
-                                            <Label Grid.Column="1" Text="{Binding Name}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
-                                                   TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" LineBreakMode="TailTruncation"/>
-                                            <Label Grid.Column="2" Text="{Binding BaseCopies, StringFormat='{}{0}份'}"
-                                                   FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
-                                                   TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"
-                                                   IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}"/>
-                                            <HorizontalStackLayout Grid.Column="3" Spacing="4" VerticalOptions="Center"
-                                                                   IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}">
-                                                <Label Text="双面" FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
-                                                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                                                <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource Primary}" VerticalOptions="Center"/>
-                                            </HorizontalStackLayout>
-                                            <Label Grid.Column="2" Grid.ColumnSpan="2" Text="{Binding ReportStatus}" FontSize="14" VerticalOptions="Center"
-                                                   TextColor="{Binding ReportStatus, Converter={StaticResource ReportStatusColorConverter}}"
-                                                   IsVisible="{Binding IsVerificationReport}"/>
-                                            <Button Grid.Column="4" Text="查看" FontSize="14" Padding="8,0" HeightRequest="30"
-                                                    IsVisible="{Binding IsVerificationReport}" IsEnabled="{Binding IsApplicable}"
-                                                    Command="{Binding Source={RelativeSource AncestorType={x:Type UnifiedReprintViewModel}}, Path=Output.PreviewReportCommand}"
-                                                    CommandParameter="{Binding .}"/>
-                                        </Grid>
+                                        <!-- 高亮行 = 当前「预览」指向的模板（点模板名切换）；勾选/双面仍各自独立 -->
+                                        <Border Padding="4,4" Margin="0,1"
+                                                BackgroundColor="{Binding IsPreviewTarget, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#E8F0FE|#FFFFFF'}"
+                                                StrokeThickness="0" StrokeShape="RoundRectangle 6">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                                                <Switch IsToggled="{Binding IsSelected, Mode=TwoWay}" OnColor="{StaticResource Primary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center"/>
+                                                <Label Grid.Column="1" Text="{Binding Name}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
+                                                       TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" LineBreakMode="TailTruncation">
+                                                    <Label.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding BindingContext.SelectPreviewTemplateCommand, Source={x:Reference Root}}"
+                                                                              CommandParameter="{Binding .}"/>
+                                                    </Label.GestureRecognizers>
+                                                </Label>
+                                                <Label Grid.Column="2" Text="{Binding BaseCopies, StringFormat='{}{0}份'}"
+                                                       FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
+                                                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"
+                                                       IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}"/>
+                                                <HorizontalStackLayout Grid.Column="3" Spacing="4" VerticalOptions="Center"
+                                                                       IsVisible="{Binding IsVerificationReport, Converter={StaticResource BoolToInverseConverter}}">
+                                                    <Label Text="双面" FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
+                                                           TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                                    <Switch IsToggled="{Binding IsDuplex, Mode=TwoWay}" OnColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                                                </HorizontalStackLayout>
+                                                <Label Grid.Column="2" Grid.ColumnSpan="2" Text="{Binding ReportStatus}" FontSize="14" VerticalOptions="Center"
+                                                       TextColor="{Binding ReportStatus, Converter={StaticResource ReportStatusColorConverter}}"
+                                                       IsVisible="{Binding IsVerificationReport}"/>
+                                                <Button Grid.Column="4" Text="查看" FontSize="14" Padding="8,0" HeightRequest="30"
+                                                        IsVisible="{Binding IsVerificationReport}" IsEnabled="{Binding IsApplicable}"
+                                                        Command="{Binding Source={RelativeSource AncestorType={x:Type UnifiedReprintViewModel}}, Path=Output.PreviewReportCommand}"
+                                                        CommandParameter="{Binding .}"/>
+                                            </Grid>
+                                        </Border>
                                     </DataTemplate>
                                 </CollectionView.ItemTemplate>
                                 <CollectionView.EmptyView>
@@ -274,7 +279,8 @@
                     <Border Style="{StaticResource CardBorder}" Padding="14" IsVisible="{Binding ShowDocsPanel}" BackgroundColor="White">
                         <VerticalStackLayout Spacing="10">
                             <Label Text="打印设置" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="10">
+                            <!-- 单/双面只在模板清单行内逐模板设置，这里不再放「全部双面」；打/存只认清单勾选 -->
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="10">
                                 <Label Grid.Row="0" Text="打印机" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" VerticalOptions="Center"/>
                                 <Picker Grid.Row="0" Grid.Column="1"
                                         ItemsSource="{Binding Output.PrinterNames}"
@@ -290,35 +296,23 @@
                                             FontSize="{OnPlatform WinUI=20, Android=18, Default=20}" FontAttributes="Bold" Padding="0"
                                             BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource TextPrimary}" CornerRadius="4"/>
                                 </HorizontalStackLayout>
-                                <HorizontalStackLayout Grid.Row="2" Grid.Column="0" Spacing="8">
-                                    <Label Text="全部双面" VerticalOptions="Center"/>
-                                    <Switch IsToggled="{Binding Output.AllTemplatesDuplex}" OnColor="{StaticResource Primary}"/>
-                                </HorizontalStackLayout>
                             </Grid>
-                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
-                                <Button Grid.Column="0" Text="{Binding Output.PreviewActionText}" Style="{StaticResource ButtonPrimary}"
+                            <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="10">
+                                <Button Grid.Column="0" Text="{Binding Output.PreviewActionText}" Style="{StaticResource ButtonOutline}" Padding="18,0"
                                         Command="{Binding Output.PreviewCommand}"
                                         IsEnabled="{Binding Output.IsBusy, Converter={StaticResource BoolToInverseConverter}}"/>
-                                <Button Grid.Column="1" Text="{Binding Output.PrintActionText}" Style="{StaticResource ButtonPrimary}"
-                                        Command="{Binding Output.PrintCommand}"
+                                <Button Grid.Column="1" Text="{Binding Output.PrintSelectedActionText}" Style="{StaticResource ButtonPrimary}"
+                                        BackgroundColor="{StaticResource WarningDark}"
+                                        Command="{Binding Output.PrintAllCommand}"
                                         IsEnabled="{Binding Output.IsBusy, Converter={StaticResource BoolToInverseConverter}}"/>
-                                <Button Grid.Column="2" Text="{Binding Output.SaveActionText}" Style="{StaticResource ButtonSuccess}"
-                                        Command="{Binding Output.SaveCommand}"
+                                <Button Grid.Column="2" Text="{Binding Output.SaveSelectedActionText}" Style="{StaticResource ButtonSuccess}"
+                                        Command="{Binding Output.SaveSelectedCommand}"
                                         IsEnabled="{Binding Output.IsBusy, Converter={StaticResource BoolToInverseConverter}}"/>
                             </Grid>
                             <VerticalStackLayout Spacing="4" IsVisible="{Binding Output.IsGenerating}">
                                 <Label Text="{Binding Output.ProgressText}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
                                 <ProgressBar Progress="{Binding Output.Progress}" ProgressColor="{StaticResource Primary}" HeightRequest="6"/>
                             </VerticalStackLayout>
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                                <Button Grid.Column="0" Text="{Binding Output.PrintSelectedActionText}" Style="{StaticResource ButtonPrimary}"
-                                        BackgroundColor="{StaticResource WarningDark}"
-                                        Command="{Binding Output.PrintAllCommand}"
-                                        IsEnabled="{Binding Output.IsBusy, Converter={StaticResource BoolToInverseConverter}}"/>
-                                <Button Grid.Column="1" Text="{Binding Output.SaveSelectedActionText}" Style="{StaticResource ButtonSuccess}"
-                                        Command="{Binding Output.SaveSelectedCommand}"
-                                        IsEnabled="{Binding Output.IsBusy, Converter={StaticResource BoolToInverseConverter}}"/>
-                            </Grid>
                             <Button Text="{Binding Output.OpenOutputFolderActionText}" Style="{StaticResource ButtonOutline}"
                                     Command="{Binding Output.OpenOutputFolderCommand}"
                                     FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34"/>
@@ -535,7 +529,7 @@
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate x:DataType="TemplateSelectItem">
                                         <Grid ColumnDefinitions="Auto,*,Auto,Auto" Padding="4,4" ColumnSpacing="8">
-                                            <Switch IsToggled="{Binding IsSelected}" OnColor="{StaticResource Primary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center"/>
+                                            <Switch IsToggled="{Binding IsSelected, Mode=TwoWay}" OnColor="{StaticResource Primary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center"/>
                                             <Label Grid.Column="1" Text="{Binding Name}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
                                                    TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"
                                                    LineBreakMode="TailTruncation"/>
@@ -545,7 +539,7 @@
                                             <HorizontalStackLayout Grid.Column="3" Spacing="4" VerticalOptions="Center">
                                                 <Label Text="双面" FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
                                                        TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
-                                                <Switch IsToggled="{Binding IsDuplex}" OnColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                                                <Switch IsToggled="{Binding IsDuplex, Mode=TwoWay}" OnColor="{StaticResource Primary}" VerticalOptions="Center"/>
                                             </HorizontalStackLayout>
                                         </Grid>
                                     </DataTemplate>
@@ -556,12 +550,10 @@
                             </CollectionView>
                         </VerticalStackLayout>
 
-                        <!-- 打印机设置（ArchiveSet 批量用 Output 设置） -->
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsBatchArchiveSetMode}">
+                        <!-- 打印机设置（ArchiveSet 批量用 Output 设置；单/双面只在模板清单行内逐模板设置） -->
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding IsBatchArchiveSetMode}">
                             <Label Text="打印机" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" VerticalOptions="Center"/>
                             <Picker Grid.Column="1" ItemsSource="{Binding Output.PrinterNames}" SelectedItem="{Binding Output.SelectedPrinter}" HeightRequest="38"/>
-                            <Label Grid.Column="2" Text="全部双面" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" VerticalOptions="Center"/>
-                            <Switch Grid.Column="3" IsToggled="{Binding AllBatchTemplatesDuplex}" OnColor="{StaticResource Primary}" HorizontalOptions="Start"/>
                         </Grid>
 
                         <Button Text="开始批量打印" Style="{StaticResource ButtonPrimary}" BackgroundColor="{StaticResource WarningDark}"

@@ -54,7 +54,13 @@
                     <Label Text="申请理由" Style="{StaticResource FormFieldLabelStyle}" VerticalOptions="Center"/>
                     <Picker Grid.Column="1" ItemsSource="{Binding ApplicationReasonOptions}" SelectedItem="{Binding SelectedApplicationReasonObj}" ItemDisplayBinding="{Binding Display}" HeightRequest="38" IsEnabled="{Binding IsSurveyEditable}"/>
                 </Grid>
-                <Label Text="原因详情" Style="{StaticResource FormFieldLabelStyle}"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="原因详情" Style="{StaticResource FormFieldLabelStyle}" VerticalOptions="Center"/>
+                    <Button Grid.Column="1" Text="按当前表单重新生成" Style="{StaticResource ButtonOutline}"
+                            HeightRequest="30" Padding="10,0" FontSize="14"
+                            Command="{Binding RegenerateApplicationReasonDetailCommand}"
+                            IsEnabled="{Binding IsSurveyEditable}"/>
+                </Grid>
                 <Editor Text="{Binding ApplicationReasonDetail}" Placeholder="选择申请理由后自动填充模板，可编辑修改..." HeightRequest="200" MaxLength="500" IsEnabled="{Binding IsSurveyEditable}"/>
                 <Label HorizontalOptions="End" FontSize="14" TextColor="{StaticResource TextSecondary}">
                     <Label.FormattedText>

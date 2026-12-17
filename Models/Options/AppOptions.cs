@@ -39,6 +39,8 @@ public class AppOptions
 
     /// <summary>
     /// 启动动画总开关（app.ini SplashEnabled，默认开）：关闭后直接进登录页，不播动画。
+    /// 仅 Windows 生效；安卓端（手机端）启动动画始终跳过（见 <c>SplashGate</c>），
+    /// 不受此项影响，登录页序列登录动画也不受影响。
     /// </summary>
     public bool SplashEnabled { get; set; } = true;
 

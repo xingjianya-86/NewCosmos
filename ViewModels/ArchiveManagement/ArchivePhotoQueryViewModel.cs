@@ -43,7 +43,7 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
     private CancellationTokenSource? _thumbCts;
     private bool _autoSearchOnAppear;
 
-    /// <summary>从采集页/补传页返回时是否需要无条件重查（刚插入的照片要立即出现在列表）。</summary>
+    /// <summary>从外部页返回时是否需要无条件重查（刚插入的照片要立即出现在列表）。</summary>
     private bool _returnRefreshNeeded;
 
     /// <summary>表单带入的申请 ID（「打开采集页」优先用，保持照片与当前申请的关联）。</summary>
@@ -54,10 +54,6 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
 
     /// <summary>本页 OCR 回填提示（校验位错误等），分配页确认后汇总展示。</summary>
     private readonly List<string> _ocrWarnings = new();
-
-    /// <summary>补传会话队列（合并自照片补传页：多人连续采集，点「下一位」推进）。</summary>
-    private readonly List<PhotoBackfillPerson> _sessionQueue = new();
-    private int _sessionIndex = -1;
 
     protected override IServiceProvider ServiceProvider => _serviceProvider;
     protected override ILoggerService Logger => _logger;
@@ -78,31 +74,6 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
     /// <summary>当前归属人展示（插入/采集前解析；未指定时为提示文案）。</summary>
     [ObservableProperty]
     private string _ownerText = "当前归属：未指定（输入身份证/姓名，或点「扫描识别」）";
-
-    /// <summary>是否处于多人补传会话（显示「下一位」）。</summary>
-    [ObservableProperty]
-    private bool _hasSession;
-
-    /// <summary>会话进度文案（第 N/M 人）。</summary>
-    [ObservableProperty]
-    private string _sessionText = string.Empty;
-
-    /// <summary>是否处于「人员补全」模式（候选人员列表，替代照片列表）。</summary>
-    [ObservableProperty]
-    private bool _isBackfillMode;
-
-    /// <summary>人员补全检索关键词（与照片查询关键词分开，避免互相污染）。</summary>
-    [ObservableProperty]
-    private string _backfillKeyword = string.Empty;
-
-    [ObservableProperty]
-    private ObservableCollection<PhotoBackfillCandidate> _backfillCandidates = new();
-
-    [ObservableProperty]
-    private BackfillDomainOption? _selectedBackfillDomain;
-
-    /// <summary>人员补全业务域选项（空 = 全部）。</summary>
-    public ObservableCollection<BackfillDomainOption> BackfillDomainOptions { get; } = new();
 
     /// <summary>是否可「识别已存档照片并回填」（仅从表单带上下文进入时可用）。</summary>
     [ObservableProperty]
@@ -248,20 +219,13 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
         _selectedInsertCategoryOption = InsertCategoryOptions.FirstOrDefault(o => o.Code == PhotoCategoryConstants.ID_CARD)
             ?? InsertCategoryOptions.FirstOrDefault();
 
-        BackfillDomainOptions.Add(new BackfillDomainOption(string.Empty, "全部业务域"));
-        BackfillDomainOptions.Add(new BackfillDomainOption("ElderlyBenefits", "高龄津贴"));
-        BackfillDomainOptions.Add(new BackfillDomainOption("SocialAssistance", "低收入人口"));
-        BackfillDomainOptions.Add(new BackfillDomainOption("TempRelief", "临时救助"));
-        BackfillDomainOptions.Add(new BackfillDomainOption("AssetVerification", "资产核查"));
-        _selectedBackfillDomain = BackfillDomainOptions[0];
-
         // 导出格式（默认 WebP；JPG 供民政等外部系统）——顺序即默认优先
         ExportFormatOptions.Add(new ExportFormatOption(PhotoFormatConstants.WebP, "WebP（原图）"));
         ExportFormatOptions.Add(new ExportFormatOption(PhotoFormatConstants.Jpeg, "JPG（外部系统兼容）"));
         _selectedExportFormatOption = ExportFormatOptions[0];
     }
 
-    /// <summary>业务页/表单「照片」入口注入：预填关键词（身份证号）、申请 ID、识别上下文与补传会话。</summary>
+    /// <summary>业务页/表单「照片」入口注入：预填关键词（身份证号）、申请 ID 与识别上下文。</summary>
     public void ApplyParameter(ArchivePhotoQueryParameter parameter)
     {
         if (!string.IsNullOrWhiteSpace(parameter.Keyword))
@@ -278,33 +242,6 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
             var insertPreset = InsertCategoryOptions.FirstOrDefault(o => o.Code == parameter.PresetCategory);
             if (insertPreset != null) SelectedInsertCategoryOption = insertPreset;
         }
-
-        if (parameter.SessionQueue is { Count: > 0 })
-        {
-            _sessionQueue.Clear();
-            _sessionQueue.AddRange(parameter.SessionQueue);
-            _sessionIndex = 0;
-            StartSessionPerson(_sessionQueue[0]);
-            _autoSearchOnAppear = true;
-        }
-        else if (parameter.OpenBackfill)
-        {
-            IsBackfillMode = true;
-            _autoSearchOnAppear = false;
-        }
-    }
-
-    /// <summary>进入/推进补传会话的当前人员：填查询框、刷新归属人展示与会话进度。</summary>
-    private void StartSessionPerson(PhotoBackfillPerson person)
-    {
-        Keyword = person.IdCard;
-        OwnerText = string.IsNullOrWhiteSpace(person.Name)
-            ? $"当前归属：{DataMasker.MaskIdCard(person.IdCard)}（未建档也可归档）"
-            : $"当前归属：{person.Name}（{DataMasker.MaskIdCard(person.IdCard)}）";
-        HasSession = _sessionQueue.Count > 1;
-        SessionText = _sessionQueue.Count > 0
-            ? $"补传队列：第 {_sessionIndex + 1}/{_sessionQueue.Count} 人"
-            : string.Empty;
     }
 
     /// <summary>关键词输入合法身份证时同步归属人展示（便于确认插入/采集对象）。</summary>
@@ -349,7 +286,7 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
         await RefreshPendingCountAsync();
         await RefreshPendingPhotosCountAsync();
 
-        // 业务页带身份证进入 → 自动检索；从采集页/补传页返回 → 无条件重查（新插入照片要立即可见）
+        // 业务页带身份证进入 → 自动检索；从外部页返回 → 无条件重查（新插入照片要立即可见）
         if (_autoSearchOnAppear || _returnRefreshNeeded)
         {
             _autoSearchOnAppear = false;
@@ -446,8 +383,8 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
     }
 
     /// <summary>
-    /// 「更多」菜单：收拢低频/条件功能（手机端另含清空勾选）。
-    /// 导出入口集中在「导出 ▾」，人员补传是独立模式按钮，不再重复放这里。
+    /// 「更多」菜单：收拢低频/条件功能（手机端另含清空勾选；PC 端清空按钮在清单表头）。
+    /// 导出入口集中在「导出 ▾」。
     /// </summary>
     [RelayCommand]
     private async Task MoreOptionsAsync()
@@ -881,7 +818,7 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
 
     #endregion
 
-    #region 插入（PC 端：页内选图 / 拖拽 / 打开采集页 / 照片补传）
+    #region 插入（PC 端：选图 / 拖拽）
 
     /// <summary>插入来源（日志口径）。</summary>
     private const string InsertSourcePick = "选图";
@@ -1186,7 +1123,7 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
 
     #endregion
 
-    #region 采集 / 人员补全（合并自「档案照片(采集)」与「照片补传」）
+    #region 采集（拍照 / 选择照片）
 
     /// <summary>拍照采集（单张）：解析归属人 → 拍照 → 与「插入照片」同一保存链路；无身份证时进待归属池。</summary>
     [RelayCommand]
@@ -1260,32 +1197,6 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
         }
     }
 
-    /// <summary>补传会话「下一位」：推进队列并重查该人照片；队列结束给出提示。</summary>
-    [RelayCommand]
-    private async Task NextPersonAsync()
-    {
-        if (_sessionQueue.Count == 0)
-        {
-            HasSession = false;
-            SessionText = string.Empty;
-            return;
-        }
-
-        _sessionIndex++;
-        if (_sessionIndex >= _sessionQueue.Count)
-        {
-            HasSession = false;
-            SessionText = $"补传队列已完成（共 {_sessionQueue.Count} 人）";
-            OwnerText = "当前归属：未指定（输入身份证/姓名，或点「扫描识别」）";
-            await _dialogService.ShowSnackBarAsync($"补传队列已完成，共 {_sessionQueue.Count} 人");
-            return;
-        }
-
-        StartSessionPerson(_sessionQueue[_sessionIndex]);
-        PageIndex = 1;
-        await LoadDataAsync();
-    }
-
     /// <summary>删除勾选（或当前选中）照片：二次确认后逐张删除并刷新。</summary>
     [RelayCommand]
     private async Task DeleteSelectedPhotosAsync()
@@ -1327,28 +1238,13 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
             : $"已删除 {deleted} 张，失败 {targets.Count - deleted} 张：{firstError}");
     }
 
-    /// <summary>打开/关闭「人员补全」模式（原照片补传页：四域按人检索 → 多选 → 组队连续采集/打印）。</summary>
-    [RelayCommand]
-    private async Task ToggleBackfillModeAsync()
-    {
-        IsBackfillMode = !IsBackfillMode;
-        if (!IsBackfillMode) return;
-
-        if (BackfillCandidates.Count == 0 && !string.IsNullOrWhiteSpace(BackfillKeyword))
-            await LoadBackfillCandidatesAsync();
-        else
-            NotifyBackfillSelectionChanged();
-    }
-
     /// <summary>
-    /// 顶部「查询 / 回车」：照片检索。当前若在人员补全模式，先切回照片模式再查，保证结果可见；
+    /// 顶部「查询 / 回车」：照片检索。
     /// 关键词不是身份证且查无照片时，按姓名/档案唯一命中补出身份证再查一次。
     /// </summary>
     [RelayCommand]
     private async Task PhotoSearchAsync()
     {
-        if (IsBackfillMode) IsBackfillMode = false;
-
         PageIndex = 1;
         await LoadDataAsync();
         if (Photos.Count > 0) return;
@@ -1363,209 +1259,6 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
         Keyword = idCard;
         PageIndex = 1;
         await LoadDataAsync();
-    }
-
-    /// <summary>点人员补全名单的某一行：直接切到照片模式并按该人身份证查询照片。</summary>
-    [RelayCommand]
-    private async Task OpenCandidatePhotosAsync(PhotoBackfillCandidate? candidate)
-    {
-        if (candidate == null) return;
-        var idCard = candidate.IdCard?.Trim();
-        if (string.IsNullOrEmpty(idCard)) return;
-
-        IsBackfillMode = false;
-        Keyword = idCard;
-        OwnerText = string.IsNullOrWhiteSpace(candidate.PersonName)
-            ? $"当前归属：{DataMasker.MaskIdCard(idCard)}（未建档也可归档）"
-            : $"当前归属：{candidate.PersonName}（{DataMasker.MaskIdCard(idCard)}）";
-        PageIndex = 1;
-        await LoadDataAsync();
-    }
-
-    /// <summary>人员补全检索（必须输入姓名/身份证，避免一进页拉全库）。</summary>
-    [RelayCommand]
-    private async Task SearchBackfillAsync() => await LoadBackfillCandidatesAsync();
-
-    private async Task LoadBackfillCandidatesAsync()
-    {
-        var keyword = BackfillKeyword?.Trim() ?? string.Empty;
-        if (keyword.Length == 0)
-        {
-            DetachBackfillCandidates();
-            BackfillCandidates.Clear();
-            NotifyBackfillSelectionChanged();
-            return;
-        }
-
-        await ExecuteAsync(async () =>
-        {
-            var result = await _photoService.GetBackfillCandidatesAsync(
-                string.IsNullOrEmpty(SelectedBackfillDomain?.Code) ? null : SelectedBackfillDomain!.Code,
-                keyword, 1, 100, CancellationToken);
-            if (result.IsFailure)
-                return Result.Failure(result.ErrorCode!, result.Message!);
-
-            DetachBackfillCandidates();
-            BackfillCandidates.Clear();
-            foreach (var item in result.Value?.Items ?? new List<PhotoBackfillCandidate>())
-            {
-                item.PropertyChanged += OnBackfillCandidatePropertyChanged;
-                BackfillCandidates.Add(item);
-            }
-
-            NotifyBackfillSelectionChanged();
-            return Result.Success();
-        }, "搜索人员...");
-    }
-
-    private void DetachBackfillCandidates()
-    {
-        foreach (var item in BackfillCandidates)
-            item.PropertyChanged -= OnBackfillCandidatePropertyChanged;
-    }
-
-    private void OnBackfillCandidatePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(PhotoBackfillCandidate.IsSelected))
-            NotifyBackfillSelectionChanged();
-    }
-
-    private void NotifyBackfillSelectionChanged()
-    {
-        OnPropertyChanged(nameof(BackfillSelectedCount));
-        OnPropertyChanged(nameof(BackfillSelectedWithPhotoCount));
-        OnPropertyChanged(nameof(BackfillButtonText));
-        OnPropertyChanged(nameof(BackfillPrintButtonText));
-        OnPropertyChanged(nameof(IsBackfillAllSelected));
-        OnPropertyChanged(nameof(BackfillSelectAllText));
-    }
-
-    public int BackfillSelectedCount => BackfillCandidates.Count(c => c.IsSelected);
-
-    public int BackfillSelectedWithPhotoCount => BackfillCandidates.Count(c => c.IsSelected && c.HasPhoto);
-
-    public string BackfillButtonText => BackfillSelectedCount > 0 ? $"补传照片（{BackfillSelectedCount}）" : "补传照片";
-
-    public string BackfillPrintButtonText => BackfillSelectedWithPhotoCount > 0
-        ? $"打印选中人员照片（{BackfillSelectedWithPhotoCount}）"
-        : "打印选中人员照片";
-
-    public bool IsBackfillAllSelected => BackfillCandidates.Count > 0 && BackfillCandidates.All(c => c.IsSelected);
-
-    public string BackfillSelectAllText => IsBackfillAllSelected ? "取消全选" : "全选";
-
-    [RelayCommand]
-    private void ToggleBackfillSelectAll()
-    {
-        var selectAll = !IsBackfillAllSelected;
-        foreach (var item in BackfillCandidates)
-            item.IsSelected = selectAll;
-        NotifyBackfillSelectionChanged();
-    }
-
-    [RelayCommand]
-    private void ClearBackfillSelection()
-    {
-        foreach (var item in BackfillCandidates)
-            item.IsSelected = false;
-        NotifyBackfillSelectionChanged();
-    }
-
-    /// <summary>补传照片：把勾选人员组成会话队列，切回照片列表并定位到第一位，连续采集。</summary>
-    [RelayCommand]
-    private async Task BackfillSelectedAsync()
-    {
-        var selected = BackfillCandidates.Where(c => c.IsSelected).ToList();
-        if (selected.Count == 0)
-        {
-            await _dialogService.DisplayAlertAsync("提示", "请先勾选需要补传照片的人员", "确定");
-            return;
-        }
-
-        _sessionQueue.Clear();
-        _sessionQueue.AddRange(selected.Select(c => new PhotoBackfillPerson(c.IdCard, c.BusinessId, c.PersonName)));
-        _sessionIndex = 0;
-        IsBackfillMode = false;
-        StartSessionPerson(_sessionQueue[0]);
-        PageIndex = 1;
-        await LoadDataAsync();
-    }
-
-    /// <summary>打印选中人员已有照片（无照片跳过）；版式一次选择，任务由 PC 打印代理执行。</summary>
-    [RelayCommand]
-    private async Task PrintBackfillSelectedAsync()
-    {
-        var selected = BackfillCandidates.Where(c => c.IsSelected).ToList();
-        if (selected.Count == 0)
-        {
-            await _dialogService.DisplayAlertAsync("提示", "请先勾选需要打印照片的人员", "确定");
-            return;
-        }
-
-        var withPhoto = selected.Where(c => c.HasPhoto).ToList();
-        var skipped = selected.Count - withPhoto.Count;
-        if (withPhoto.Count == 0)
-        {
-            await _dialogService.DisplayAlertAsync("提示", "选中人员均无照片，请先补传后再打印", "确定");
-            return;
-        }
-
-        if (!await PhotoPrintPushHelper.EnsurePrintPermissionAsync(
-                _permissionService, _dialogService, CancellationToken))
-            return;
-
-        var skipHint = skipped > 0 ? $"（{skipped} 人无照片将跳过）" : string.Empty;
-        var confirm = await _dialogService.DisplayAlertAsync("确认打印",
-            $"将为 {withPhoto.Count} 人推送照片打印{skipHint}，任务由电脑端执行。", "继续", "取消");
-        if (!confirm) return;
-
-        var choice = await _dialogService.DisplayActionSheetAsync(
-            "选择打印版式", "取消", null, PhotoLayoutConstants.BuildChoiceButtons());
-        if (string.IsNullOrEmpty(choice) || choice == "取消") return;
-
-        var forcedLayout = PhotoLayoutConstants.FromDisplayName(choice);
-
-        await ExecuteAsync(async () =>
-        {
-            var items = new List<PhotoPrintPushHelper.PushItem>();
-            foreach (var person in withPhoto)
-            {
-                var photosResult = await _photoService.GetByPersonAsync(person.IdCard, null, CancellationToken);
-                if (photosResult.IsFailure || photosResult.Value == null) continue;
-
-                foreach (var photo in photosResult.Value)
-                {
-                    items.Add(new PhotoPrintPushHelper.PushItem(
-                        Photo: photo,
-                        BusinessId: person.BusinessId,
-                        ApplicantName: person.PersonName,
-                        ApplicantIdCard: person.IdCard,
-                        FailureLabel: person.PersonName));
-                }
-            }
-
-            var push = await PhotoPrintPushHelper.PushAsync(
-                _photoService, _printQueueService, items, forcedLayout, SelectedPrinter, CancellationToken);
-
-            _logger.LogBusiness("档案照片-人员补全推送打印",
-                ("People", withPhoto.Count), ("Photos", push.OkCount), ("Failures", push.Failures.Count),
-                ("Printer", SelectedPrinter ?? "默认"));
-
-            if (push.Failures.Count == 0)
-            {
-                await _dialogService.DisplayAlertAsync("已推送打印",
-                    $"共 {push.OkCount} 张照片已入队，电脑端打印代理将自动打印。", "确定");
-                return Result.Success();
-            }
-
-            await _dialogService.DisplayAlertAsync(
-                push.OkCount > 0 ? "部分推送失败" : "推送失败",
-                $"成功 {push.OkCount} 张，失败 {push.Failures.Count} 项：\n{string.Join("\n", push.Failures.Take(5))}",
-                "确定");
-            return push.OkCount > 0
-                ? Result.Success()
-                : Result.Failure(ErrorCodes.UNKNOWN_ERROR, "推送打印失败");
-        }, "推送打印...");
     }
 
     #endregion
@@ -1935,7 +1628,7 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
                 _permissionService, _dialogService, CancellationToken))
             return;
 
-        // 选版式：按默认（逐张按类别）或强制统一版式；取消则中止（选项组与补传页/采集页共用）。
+        // 选版式：按默认（逐张按类别）或强制统一版式；取消则中止。
         // 「特殊位置」仅当本批勾选照片全部为本人照片/证件照时出现（混选时请按类别筛选后单独打印）。
         var allowCorner = checkedItems.All(i =>
             string.Equals(i.Photo.PhotoCategory, PhotoCategoryConstants.PERSON_PHOTO, StringComparison.Ordinal));
@@ -1948,7 +1641,7 @@ public partial class ArchivePhotoQueryViewModel : PagedSearchViewModelBase, IOcr
 
         await ExecuteAsync(async () =>
         {
-            // 取图/组任务/入队循环收敛到 PhotoPrintPushHelper（与补传页/采集页共用）
+            // 取图/组任务/入队循环收敛到 PhotoPrintPushHelper
             var items = checkedItems.Select(i => new PhotoPrintPushHelper.PushItem(
                 Photo: i.Photo,
                 BusinessId: i.Photo.ApplicationId,
@@ -2032,9 +1725,6 @@ public partial class ArchivePhotoListItem : ObservableObject, Helpers.IPhotoThum
 
 /// <summary>照片查询类别选项（空代码 = 全部）。</summary>
 public sealed record PhotoCategoryFilterOption(string Code, string Name);
-
-/// <summary>人员补全业务域选项（空代码 = 全部）。</summary>
-public sealed record BackfillDomainOption(string Code, string Name);
 
 /// <summary>导出格式选项（webp 默认 / jpeg 供民政等外部系统）。</summary>
 public sealed record ExportFormatOption(string Code, string Name);

@@ -1340,15 +1340,19 @@ public partial class ArchiveProductionViewModel : ViewModelBase
         }
 
         // 特困供养人员取消（停止）情况表字段装配（仅停发特困档案；退出/停发时专用）：
-        // 复用 DestitutePrintDataBuilder（含年保障金额=特困供养标准×12 一次舍入），停发原因按 app.StopReason 自由文本归一。
+        // 复用 DestitutePrintDataBuilder（含年保障金额=特困供养标准×12 一次舍入）：
+        // 停发时间=整句（于{日期}停止其特困{分散|集中}供养待遇。），停发原因=详细文本（户主死亡补死亡原因）。
         try
         {
             if (string.Equals(app.Status, ApplicationStatusCodes.STOPPED, StringComparison.Ordinal)
                 && ClassificationConstants.IsCodeDestitute(app.ClassificationResult ?? string.Empty))
             {
-                var cancelReasonKey = Constants.DestituteStopReason.ResolveKeyFromText(app.StopReason);
+                var deathReason = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
+                    .ResolveDeathReasonIfNeededAsync(_changeService, app, CancellationToken);
+                var stopReasonFallback = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
+                    .ResolveStopReasonFallbackAsync(_changeService, app, CancellationToken);
                 var cancelFields = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
-                    .BuildSingleFieldsAsync(_standardConfigService, app, cancelReasonKey, CancellationToken);
+                    .BuildSingleFieldsAsync(_standardConfigService, app, deathReason, stopReasonFallback, CancellationToken);
                 // 仅补 DESTITUTE_CANCEL_* 新键；共享键（APPLICANT_NAME/FAMILY_ADDRESS/DESTITUTE_SUPPORT_TYPE…）
                 // 制作中心已按各自口径装配（FAMILY_ADDRESS 等有 code/文本双语义），此处不覆盖，避免影响封面/告知书等其它模板。
                 foreach (var kv in cancelFields)

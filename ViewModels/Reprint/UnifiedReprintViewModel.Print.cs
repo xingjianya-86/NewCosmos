@@ -43,18 +43,6 @@ public partial class UnifiedReprintViewModel
     [ObservableProperty]
     private ObservableCollection<TemplateSelectItem> _batchTemplates = new();
 
-    /// <summary>批量模板整单双面开关：写入全部模板行，行内仍可单独调整。</summary>
-    public bool AllBatchTemplatesDuplex
-    {
-        get => BatchTemplates.Where(t => t.IsApplicable).All(template => template.IsDuplex);
-        set
-        {
-            foreach (var template in BatchTemplates)
-                template.IsDuplex = value;
-            OnPropertyChanged();
-        }
-    }
-
     /// <summary>批量模板勾选摘要（按域模板库实时统计；整份档案模式逐户按勾选模板打印）。</summary>
     public string BatchTemplateSelectionSummary
     {
@@ -81,8 +69,6 @@ public partial class UnifiedReprintViewModel
     {
         if (e.PropertyName is nameof(TemplateSelectItem.IsSelected) or nameof(TemplateSelectItem.IsApplicable))
             OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
-        if (e.PropertyName == nameof(TemplateSelectItem.IsDuplex))
-            OnPropertyChanged(nameof(AllBatchTemplatesDuplex));
     }
 
     private void AddBatchTemplate(TemplateSelectItem template)
@@ -98,7 +84,6 @@ public partial class UnifiedReprintViewModel
         BatchTemplates.Clear();
         SelectedBatchTemplate = null;
         OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
-        OnPropertyChanged(nameof(AllBatchTemplatesDuplex));
     }
 
     [ObservableProperty]
@@ -511,7 +496,6 @@ public partial class UnifiedReprintViewModel
             }
             OnPropertyChanged(nameof(ShowBatchTemplatePicker));
             OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
-            OnPropertyChanged(nameof(AllBatchTemplatesDuplex));
             return;
         }
 
@@ -553,7 +537,6 @@ public partial class UnifiedReprintViewModel
         Output.EnsurePrintersLoaded();
         OnPropertyChanged(nameof(ShowBatchTemplatePicker));
         OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
-        OnPropertyChanged(nameof(AllBatchTemplatesDuplex));
     }
 
     /// <summary>

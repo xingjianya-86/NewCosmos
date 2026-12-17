@@ -881,14 +881,16 @@
                                             <Entry Grid.Column="1" Text="{Binding MonthlyIncomeCapacity}" HeightRequest="32" FontSize="17" Keyboard="Numeric" BackgroundColor="Transparent"/>
                                             <Label Grid.Column="2" Text="元" FontSize="16" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
                                         </Grid>
-                                        <!-- 月数 + 家庭人口（2026-11-12 口径：家庭人口 = 低收入认定申请表的家庭人口，
-                                             只读自动、年赡养费乘数用它；赡养人自己家的人口在 Step2 成员卡编辑、不参与计算） -->
+                                        <!-- 月数 + 家庭人口（2026-12-17 放开编辑：家庭人口 = 计赡养费人口/年赡养费乘数，
+                                             默认取申请表家庭人口，可按依法应赡养人口人工核定；全表统一，与 Web 同口径。
+                                             成员变更模式同样可改，保存落草稿 alimony_family_size） -->
                                         <Grid ColumnDefinitions="Auto,*,Auto,Auto,*,Auto" ColumnSpacing="4">
                                             <Label Text="月数:" FontSize="16" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
                                             <Entry Grid.Column="1" Text="{Binding SupportMonths}" HeightRequest="32" FontSize="17" Keyboard="Numeric" BackgroundColor="Transparent"/>
                                             <Label Grid.Column="3" Text="家庭人口:" FontSize="16" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
-                                            <Entry Grid.Column="4" Text="{Binding BindingContext.CalcAlimonyFamilySize, Source={x:Reference StepRoot}}"
-                                                   IsEnabled="False" HeightRequest="32" FontSize="17" BackgroundColor="Transparent"/>
+                                            <Entry Grid.Column="4" Text="{Binding BindingContext.AlimonyFamilySizeInput, Source={x:Reference StepRoot}}"
+                                                   IsEnabled="{Binding BindingContext.IsEconomyEditable, Source={x:Reference StepRoot}}"
+                                                   HeightRequest="32" FontSize="17" Keyboard="Numeric" BackgroundColor="Transparent"/>
                                         </Grid>
                                         <!-- 年赡养费（自动计算，只读） -->
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">

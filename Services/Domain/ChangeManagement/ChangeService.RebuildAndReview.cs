@@ -2321,6 +2321,9 @@ public partial class ChangeService
                 NewGuaranteeAmount = newGuaranteeAmount,
                 TriggeredGracePeriod = triggeredGracePeriod,
                 TriggeredStop = triggeredStop,
+                // 成员变更必然停旧建新（草稿转正或重建新档）：与 ExecuteEconomicReviewAsync 同口径回填 Rebuilt，
+                // 避免调用方按 Rebuilt=false 误判“未生成新档案”（与 Web 端 2026-12-17 修复保持一致）。
+                Rebuilt = newApplicationId > 0,
                 NewApplicationId = newApplicationId
             });
         }

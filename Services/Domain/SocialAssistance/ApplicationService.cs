@@ -1646,6 +1646,44 @@ public class ApplicationService : BaseService, IApplicationService
         }
     }
 
+    /// <inheritdoc />
+    public async Task<Result> UpdateDraftFormFieldsAsync(
+        long applicationId, string applicationReason, string applicationReasonDetail,
+        int? alimonyFamilySize, CancellationToken ct = default)
+    {
+        if (applicationId <= 0)
+            return Result.Failure(ErrorCodes.VALIDATION_FAILED, "无效的申请ID");
+
+        // 计赡养费人口 <=0 视为未单独核定 → 落 NULL（读取/年费按申请表家庭人口回退）
+        object? alimonyValue = alimonyFamilySize is > 0 ? alimonyFamilySize.Value : null;
+        var sql = @"UPDATE nc_biz_applications SET
+            application_reason = $1,
+            application_reason_detail = $2,
+            alimony_family_size = $3,
+            updated_at = NOW()
+            WHERE id = $4 AND deleted_at IS NULL";
+        var result = await _db.ExecuteNonQueryAsync(sql, ct,
+            applicationReason ?? string.Empty,
+            applicationReasonDetail ?? string.Empty,
+            alimonyValue,
+            applicationId);
+        if (result.IsFailure)
+        {
+            LogError($"更新草稿表单字段失败: ApplicationId={applicationId}, {result.Message}");
+            return Result.Failure(
+                string.IsNullOrEmpty(result.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : result.ErrorCode,
+                result.Message ?? "更新草稿表单字段失败");
+        }
+        if (result.Value <= 0)
+        {
+            LogWarn($"更新草稿表单字段影响 0 行: ApplicationId={applicationId}");
+            return Result.Failure(ErrorCodes.APPLICATION_NOT_FOUND, "工作草稿不存在或已删除");
+        }
+
+        LogInfo($"更新草稿表单字段成功: ApplicationId={applicationId}, HasAlimonyFamilySize={alimonyFamilySize is > 0}");
+        return Result.Success();
+    }
+
     /// <summary>
     /// 复制经济数据到新申请。
     /// 仅在 CreateSingleRescueDraftAsync 的事务内调用：任一 INSERT 失败即抛异常，
