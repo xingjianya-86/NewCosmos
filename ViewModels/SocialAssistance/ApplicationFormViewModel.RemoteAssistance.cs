@@ -32,28 +32,37 @@ public partial class ApplicationFormViewModel
             "确认办结", "取消");
         if (!proceed) return;
 
-        await ExecuteAsync(async ct =>
+        var dialog = _serviceProvider.GetRequiredService<IDialogService>();
+        var result = await ExecuteAsync(async () =>
         {
             // 先保存当前表单内容（新建记录在此回填 _applicationId）
-            await SaveApplicationInternalAsync(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, ct);
+            await SaveApplicationInternalAsync(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, CancellationToken);
             if (_applicationId <= 0)
-            {
-                throw new BusinessException(ErrorCodes.VALIDATION_FAILED, "保存后未取得申请编号，无法办结");
-            }
+                return Result.Failure(ErrorCodes.VALIDATION_FAILED, "保存后未取得申请编号，无法办结");
 
             // 再办结
             var appService = _serviceProvider.GetRequiredService<NewCosmos.Services.Domain.SocialAssistance.IApplicationService>();
             var operatorName = string.IsNullOrEmpty(App.CurrentUserName) ? "System" : App.CurrentUserName;
-            var result = await appService.CompleteRemoteAssistanceAsync(_applicationId, operatorName, ct);
-            result.ThrowIfFailure("异地协助办结");
+            var complete = await appService.CompleteRemoteAssistanceAsync(_applicationId, operatorName, CancellationToken);
+            if (complete.IsFailure)
+                return complete;
 
             ApplicationStatus = ApplicationStatusCodes.REMOTE_ASSISTANCE_COMPLETED;
             _originalStatus = ApplicationStatusCodes.REMOTE_ASSISTANCE_COMPLETED;
             // OperationMode 保持 RemoteAssistance：IsViewMode 由「已办结」状态判定为只读，
             // 标题/横幅/出文书按钮仍按异地协助展示（切 View 会退回普通低收入认定样式）
             NotifyModeDependentProperties();
-            await ShowSnackBarAsync("异地协助已办结");
+            return Result.Success();
         }, "办结中...");
+
+        if (result.IsFailure)
+        {
+            // 不能只写 ErrorMessage：表单页历史上没有错误条，失败会表现为“点了没反应”。
+            await dialog.DisplayAlertAsync("办结失败", result.Message ?? "未知错误", "确定");
+            return;
+        }
+
+        await ShowSnackBarAsync("异地协助已办结，可在列表点「出文书」进入档案制作");
     }
 
     /// <summary>

@@ -17,7 +17,7 @@
           WidthRequest="320">
 
         <!-- 纸墨档案卡片：纸底 + 发丝线描边 + 近直角（原为白底/圆角16/重阴影，与全站风格不符） -->
-        <Border Padding="24,20"
+        <Border x:Name="CardBorder" Padding="24,20"
                 StrokeShape="{StaticResource ShapeMedium}"
                 BackgroundColor="{StaticResource CardBackground}"
                 Stroke="{StaticResource Line}"
@@ -31,14 +31,14 @@
                 <!-- 动画圆环 -->
                 <Grid WidthRequest="64" HeightRequest="64" HorizontalOptions="Center">
                     <!-- 外圈（RoundRectangle 32 = 64 的一半，本意是画正圆，非装饰圆角，须保留） -->
-                    <Border WidthRequest="64" HeightRequest="64"
+                    <Border x:Name="RingBorder" WidthRequest="64" HeightRequest="64"
                             StrokeShape="RoundRectangle 32"
                             Stroke="{StaticResource Primary}"
                             StrokeThickness="4"
                             BackgroundColor="Transparent"/>
 
                     <!-- 中心图标（原生进度环，跨平台安全；原 Segoe 字符在 Android 显示为方块） -->
-                    <ActivityIndicator IsRunning="True"
+                    <ActivityIndicator x:Name="Spinner" IsRunning="True"
                                        Color="{StaticResource Primary}"
                                        WidthRequest="36" HeightRequest="36"
                                        HorizontalOptions="Center"
@@ -58,13 +58,13 @@
 
                 <!-- 进度条（可选） -->
                 <Grid IsVisible="{Binding ShowProgress, Source={x:Reference RootOverlay}}" HeightRequest="6">
-                    <ProgressBar Progress="{Binding Progress, Source={x:Reference RootOverlay}}"
+                    <ProgressBar x:Name="ProgressView" Progress="{Binding Progress, Source={x:Reference RootOverlay}}"
                                  ProgressColor="{StaticResource Primary}"
                                  HeightRequest="6"/>
                 </Grid>
 
                 <!-- 进度百分比（可选） -->
-                <Label IsVisible="{Binding ShowProgress, Source={x:Reference RootOverlay}}"
+                <Label x:Name="PercentLabel" IsVisible="{Binding ShowProgress, Source={x:Reference RootOverlay}}"
                        FontSize="{OnPlatform WinUI=16, Android=13, Default=16}"
                        TextColor="{StaticResource Primary}"
                        HorizontalOptions="Center">

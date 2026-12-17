@@ -15,7 +15,7 @@
                 StrokeThickness="1" StrokeShape="RoundRectangle 8"
                 IsVisible="{Binding IsRemoteAssistance}">
             <VerticalStackLayout Spacing="4">
-                <Label Text="⚠️ 异地协助不走分类认定" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
+                <Label Text="异地协助不走分类认定" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
                 <Label Text="请填写基本信息与入户调查，完成后点击底部「办结」。" FontSize="15" TextColor="{StaticResource WarningDark}"/>
             </VerticalStackLayout>
         </Border>
@@ -30,7 +30,7 @@
             </Border.Shadow>
             <VerticalStackLayout Spacing="10">
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                    <Label Text="🔍 分类判定" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
+                    <Label Text="分类判定" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
                     <Button Grid.Column="1" Text="重新判定" Style="{StaticResource ButtonOutline}"
                             HeightRequest="40" Padding="16,0"
                             Command="{Binding ResetClassificationCommand}"
@@ -54,7 +54,7 @@
                 <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
             </Border.Shadow>
             <VerticalStackLayout Spacing="12">
-                <Label Text="🏠 特困供养信息" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                <Label Text="特困供养信息" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                 <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
 
                 <!-- 供养方式选择 -->
@@ -100,7 +100,7 @@
 
                 <!-- 照料人信息 -->
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <Label Text="🤝 照料人信息" FontSize="17" FontAttributes="Bold" VerticalOptions="Center"/>
+                    <Label Text="照料人信息" FontSize="17" FontAttributes="Bold" VerticalOptions="Center"/>
                     <Button Grid.Column="1" Text="+ 照料人" Style="{StaticResource ButtonPrimary}" HeightRequest="34" Padding="10,0" FontSize="18"
                             Command="{Binding AddCaregiverCommand}"/>
                 </Grid>
@@ -116,7 +116,7 @@
                                     <!-- 分区1：个人信息 -->
                                     <VerticalStackLayout Spacing="8" Padding="0,8">
                                         <HorizontalStackLayout Spacing="8">
-                                            <Label Text="👤 个人信息" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}"/>
+                                            <Label Text="个人信息" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}"/>
                                         </HorizontalStackLayout>
                                         <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                                         <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto,*,Auto,*,Auto,*" ColumnSpacing="4" RowSpacing="4">
@@ -152,7 +152,7 @@
                                     <!-- 分区2：健康状况 -->
                                     <VerticalStackLayout Spacing="8" Padding="0,8">
                                         <HorizontalStackLayout Spacing="8">
-                                            <Label Text="🏥 健康状况" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}"/>
+                                            <Label Text="健康状况" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextSecondary}"/>
                                         </HorizontalStackLayout>
                                         <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                                         <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto,*,Auto,*,Auto,*" ColumnSpacing="4" RowSpacing="4">
@@ -203,7 +203,7 @@
                 <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
             </Border.Shadow>
             <VerticalStackLayout Spacing="10">
-                <Label Text="📊 判定结果" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                <Label Text="判定结果" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                 <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                 
                 <!-- 分类结果 -->
@@ -238,7 +238,7 @@
                             IsVisible="{Binding IsEligible, Converter={StaticResource BoolToInverseConverter}}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowSpacing="4">
                             <VerticalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
-                                <Label Text="⚠️ 不符合常规认定条件？" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
+                                <Label Text="不符合常规认定条件？" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
                                 <Label Text="可通过「一事一议」程序申报，由乡镇集体研究决定是否纳入救助。" FontSize="15" TextColor="{StaticResource WarningDark}"/>
                             </VerticalStackLayout>
                             <Button Grid.Column="1" Text="发起一事一议" Style="{StaticResource WarningButton}"
@@ -254,7 +254,7 @@
                         <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
                     </Border.Shadow>
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="💰 保障金额" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                        <Label Text="保障金额" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                         <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="16">
                             <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
@@ -293,7 +293,7 @@
                         <Label FontSize="17" TextColor="{StaticResource TextPrimary}">
                             <Label.FormattedText>
                                 <FormattedString>
-                                    <Span Text="符合条件类型: "/>
+                                    <Span Text="符合条件类型:"/>
                                     <Span Text="{Binding ClassifiedSubsidyTypes}" FontAttributes="Bold"/>
                                 </FormattedString>
                             </Label.FormattedText>
@@ -301,18 +301,18 @@
                         <Label FontSize="17" TextColor="{StaticResource TextPrimary}">
                             <Label.FormattedText>
                                 <FormattedString>
-                                    <Span Text="符合条件人数: "/>
+                                    <Span Text="符合条件人数:"/>
                                     <Span Text="{Binding ClassifiedSubsidyCount}" FontAttributes="Bold"/>
-                                    <Span Text=" 人"/>
+                                    <Span Text="人"/>
                                 </FormattedString>
                             </Label.FormattedText>
                         </Label>
                         <Label FontSize="17" TextColor="{StaticResource TextPrimary}">
                             <Label.FormattedText>
                                 <FormattedString>
-                                    <Span Text="每人标准: "/>
+                                    <Span Text="每人标准:"/>
                                     <Span Text="{Binding ClassifiedSubsidyPerPerson, StringFormat='{0:N0}'}" FontAttributes="Bold"/>
-                                    <Span Text=" 元"/>
+                                    <Span Text="元"/>
                                 </FormattedString>
                             </Label.FormattedText>
                         </Label>
@@ -328,7 +328,7 @@
                         <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
                     </Border.Shadow>
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="🔄 渐退期" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                        <Label Text="渐退期" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                         <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowSpacing="8">
                             <VerticalStackLayout Spacing="4">
@@ -364,7 +364,7 @@
                 <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
             </Border.Shadow>
             <VerticalStackLayout Spacing="10">
-                <Label Text="📋 判定依据" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                <Label Text="判定依据" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                 <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                 <Label Text="{Binding DeterminationBasis}" FontSize="17" TextColor="{StaticResource TextPrimary}"/>
                 
@@ -389,7 +389,7 @@
                         IsVisible="{Binding NeedsSingleRescueDraft}">
                     <Grid ColumnDefinitions="*,Auto" RowSpacing="8">
                         <VerticalStackLayout Grid.Column="0" Spacing="4">
-                            <Label Text="⚠️ 单人保提示" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
+                            <Label Text="单人保提示" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
                             <Label Text="{Binding SingleRescueHint}" FontSize="16" TextColor="{StaticResource WarningDark}"/>
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="创建单人保" Style="{StaticResource ButtonPrimary}"
@@ -409,7 +409,7 @@
             </Border.Shadow>
             <VerticalStackLayout Spacing="12">
                 <Grid ColumnDefinitions="*,Auto">
-                    <Label Text="📋 能力鉴定（六项考核指标）" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                    <Label Text="能力鉴定（六项考核指标）" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                     <Button Grid.Column="1" Text="编辑" Style="{StaticResource ButtonOutline}"
                             HeightRequest="32" Padding="12,0"
                             Command="{Binding EditCapabilityAssessmentCommand}"/>

@@ -31,16 +31,11 @@ public partial class ElderlyApplicationFormViewModel
             // 初始化期统一抑制级联：LoadHukouCitiesAsync 自动选中首个城市时不再 fire-and-forget 拉区县，
             // 否则会和下面的组织默认值 await 交错——晚到的旧请求会把区县/乡镇覆盖成首个城市的甚至清空
             // （手机端网络较慢，该竞态必现，表现为"户籍与地址没有读取默认值"）。
-            _suppressRegionCascade = true;
-            try
+            using (BeginRegionCascadeSuppress())
             {
                 await LoadInitialRegionAsync();
                 await ApplyOperatorRegionDefaultsAsync();
                 await EnsureRegionCascadeLoadedAsync();
-            }
-            finally
-            {
-                _suppressRegionCascade = false;
             }
         }
     }
@@ -73,7 +68,7 @@ public partial class ElderlyApplicationFormViewModel
         }
         if (string.IsNullOrEmpty(cityName)) return;
 
-        // 调用方（InitializeAsync）已置 _suppressRegionCascade=true：此处逐级设置并手动 await，
+        // 调用方（InitializeAsync）已进入级联抑制作用域：此处逐级设置并手动 await，
         // 不触发 OnChanged 的 fire-and-forget 级联，避免与初始化并行请求交错覆盖选项。
         // （离开本方法后由调用方统一恢复标志）
         {
@@ -174,6 +169,7 @@ public partial class ElderlyApplicationFormViewModel
             CategoryName = app.CategoryName;
             IdentityFlag = app.IdentityFlag;
             IdentitySource = app.IdentitySource;
+            IdentityEffectiveMonth = app.IdentityEffectiveMonth;
             MonthlyAmount = string.IsNullOrEmpty(app.Category) ? 0m : await GetCategoryMonthlyAmountAsync(app.Category, CancellationToken);
             IssueStartMonth = app.IssueStartMonth;
             IssueAmount = app.IssueAmount;
@@ -227,38 +223,105 @@ public partial class ElderlyApplicationFormViewModel
     /// </summary>
     private async Task LoadRegionCascadesForEditAsync(Models.Entities.ElderlyApplication app)
     {
-        await EnsureAddressScopeAsync();   // 管辖范围 + 省列表（2026-10-27）
-        await LoadHukouCitiesAsync();
-        await LoadFamilyCitiesAsync();
-
-        if (app.HukouCityId.HasValue)
+        using (BeginRegionCascadeSuppress())
         {
-            var city = await _regionService.GetCityByIdAsync(app.HukouCityId.Value, CancellationToken);
-            if (city.HasValue && HukouCityOptions.Contains(city.Value.CityName))
+            await EnsureAddressScopeAsync();   // 管辖范围 + 省列表（2026-10-27）
+
+            // 家庭住址：先按已存市解析所属省，再装市选项——否则外省家庭住址会因省不匹配被丢弃
+            string? savedFamilyProvince = null;
+            if (app.FamilyCityId.HasValue)
             {
-                SelectedHukouCity = city.Value.CityName;
-                await LoadHukouCountiesAsync();
-                if (app.HukouCountyId.HasValue)
+                var savedFamilyCity = await _regionService.GetCityByIdAsync(app.FamilyCityId.Value, CancellationToken);
+                if (savedFamilyCity.HasValue)
                 {
-                    var counties = await _regionService.GetCountiesByCityAsync(SelectedHukouCity, CancellationToken);
-                    var county = counties.IsSuccess ? counties.Value?.FirstOrDefault(c => c.Id == app.HukouCountyId) : null;
-                    if (county != null)
+                    // 省ID优先；本地快照若缺 province_id（v<3 旧快照）则用 city_code 前2位省码兜底
+                    if (savedFamilyCity.Value.ProvinceId is > 0)
                     {
-                        SelectedHukouCounty = county.CountyName;
-                        await LoadHukouTownsAsync();
-                        if (app.HukouTownId.HasValue)
+                        savedFamilyProvince = _provinceIdMap
+                            .FirstOrDefault(kv => kv.Value == savedFamilyCity.Value.ProvinceId).Key;
+                    }
+                    if (string.IsNullOrEmpty(savedFamilyProvince)
+                        && savedFamilyCity.Value.CityCode is { Length: >= 2 } cityCode)
+                    {
+                        _provinceCodeMap.TryGetValue(cityCode[..2], out savedFamilyProvince);
+                    }
+                }
+            }
+            if (!string.IsNullOrEmpty(savedFamilyProvince)
+                && FamilyProvinceOptions.Contains(savedFamilyProvince)
+                && !string.Equals(SelectedFamilyProvince, savedFamilyProvince, StringComparison.Ordinal))
+            {
+                SelectedFamilyProvince = savedFamilyProvince;
+            }
+
+            await LoadHukouCitiesAsync();
+            await LoadFamilyCitiesAsync();
+
+            if (app.HukouCityId.HasValue)
+            {
+                var city = await _regionService.GetCityByIdAsync(app.HukouCityId.Value, CancellationToken);
+                if (city.HasValue && HukouCityOptions.Contains(city.Value.CityName))
+                {
+                    SelectedHukouCity = city.Value.CityName;
+                    await LoadHukouCountiesAsync();
+                    if (app.HukouCountyId.HasValue)
+                    {
+                        var counties = await _regionService.GetCountiesByCityAsync(SelectedHukouCity, CancellationToken);
+                        var county = counties.IsSuccess ? counties.Value?.FirstOrDefault(c => c.Id == app.HukouCountyId) : null;
+                        if (county != null)
                         {
-                            var towns = await _regionService.GetTownsByCountyIdAsync(app.HukouCountyId.Value, CancellationToken);
-                            var town = towns.IsSuccess ? towns.Value?.FirstOrDefault(t => t.Id == app.HukouTownId) : null;
-                            if (town != null)
+                            SelectedHukouCounty = county.CountyName;
+                            await LoadHukouTownsAsync();
+                            if (app.HukouTownId.HasValue)
                             {
-                                SelectedHukouTown = town.TownName;
-                                await LoadHukouVillagesAsync();
-                                if (app.HukouVillageId.HasValue)
+                                var towns = await _regionService.GetTownsByCountyIdAsync(app.HukouCountyId.Value, CancellationToken);
+                                var town = towns.IsSuccess ? towns.Value?.FirstOrDefault(t => t.Id == app.HukouTownId) : null;
+                                if (town != null)
                                 {
-                                    var villages = await _regionService.GetVillagesByTownIdAsync(app.HukouTownId.Value, CancellationToken);
-                                    var village = villages.IsSuccess ? villages.Value?.FirstOrDefault(v => v.Id == app.HukouVillageId) : null;
-                                    if (village != null) SelectedHukouVillage = village.VillageName;
+                                    SelectedHukouTown = town.TownName;
+                                    await LoadHukouVillagesAsync();
+                                    if (app.HukouVillageId.HasValue)
+                                    {
+                                        var villages = await _regionService.GetVillagesByTownIdAsync(app.HukouTownId.Value, CancellationToken);
+                                        var village = villages.IsSuccess ? villages.Value?.FirstOrDefault(v => v.Id == app.HukouVillageId) : null;
+                                        if (village != null) SelectedHukouVillage = village.VillageName;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (app.FamilyCityId.HasValue)
+            {
+                var city = await _regionService.GetCityByIdAsync(app.FamilyCityId.Value, CancellationToken);
+                if (city.HasValue && FamilyCityOptions.Contains(city.Value.CityName))
+                {
+                    SelectedFamilyCity = city.Value.CityName;
+                    await LoadFamilyCountiesAsync();
+                    if (app.FamilyCountyId.HasValue)
+                    {
+                        var counties = await _regionService.GetCountiesByCityAsync(SelectedFamilyCity, CancellationToken);
+                        var county = counties.IsSuccess ? counties.Value?.FirstOrDefault(c => c.Id == app.FamilyCountyId) : null;
+                        if (county != null)
+                        {
+                            SelectedFamilyCounty = county.CountyName;
+                            await LoadFamilyTownsAsync();
+                            if (app.FamilyTownId.HasValue)
+                            {
+                                var towns = await _regionService.GetTownsByCountyIdAsync(app.FamilyCountyId.Value, CancellationToken);
+                                var town = towns.IsSuccess ? towns.Value?.FirstOrDefault(t => t.Id == app.FamilyTownId) : null;
+                                if (town != null)
+                                {
+                                    SelectedFamilyTown = town.TownName;
+                                    await LoadFamilyVillagesAsync();
+                                    if (app.FamilyVillageId.HasValue)
+                                    {
+                                        var villages = await _regionService.GetVillagesByTownIdAsync(app.FamilyTownId.Value, CancellationToken);
+                                        var village = villages.IsSuccess ? villages.Value?.FirstOrDefault(v => v.Id == app.FamilyVillageId) : null;
+                                        if (village != null) SelectedFamilyVillage = village.VillageName;
+                                    }
                                 }
                             }
                         }
@@ -267,41 +330,7 @@ public partial class ElderlyApplicationFormViewModel
             }
         }
 
-        if (app.FamilyCityId.HasValue)
-        {
-            var city = await _regionService.GetCityByIdAsync(app.FamilyCityId.Value, CancellationToken);
-            if (city.HasValue && FamilyCityOptions.Contains(city.Value.CityName))
-            {
-                SelectedFamilyCity = city.Value.CityName;
-                await LoadFamilyCountiesAsync();
-                if (app.FamilyCountyId.HasValue)
-                {
-                    var counties = await _regionService.GetCountiesByCityAsync(SelectedFamilyCity, CancellationToken);
-                    var county = counties.IsSuccess ? counties.Value?.FirstOrDefault(c => c.Id == app.FamilyCountyId) : null;
-                    if (county != null)
-                    {
-                        SelectedFamilyCounty = county.CountyName;
-                        await LoadFamilyTownsAsync();
-                        if (app.FamilyTownId.HasValue)
-                        {
-                            var towns = await _regionService.GetTownsByCountyIdAsync(app.FamilyCountyId.Value, CancellationToken);
-                            var town = towns.IsSuccess ? towns.Value?.FirstOrDefault(t => t.Id == app.FamilyTownId) : null;
-                            if (town != null)
-                            {
-                                SelectedFamilyTown = town.TownName;
-                                await LoadFamilyVillagesAsync();
-                                if (app.FamilyVillageId.HasValue)
-                                {
-                                    var villages = await _regionService.GetVillagesByTownIdAsync(app.FamilyTownId.Value, CancellationToken);
-                                    var village = villages.IsSuccess ? villages.Value?.FirstOrDefault(v => v.Id == app.FamilyVillageId) : null;
-                                    if (village != null) SelectedFamilyVillage = village.VillageName;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        _logger.Info($"编辑回显完成: 户籍={SelectedHukouProvince}/{SelectedHukouCity}/{SelectedHukouCounty}/{SelectedHukouTown}/{SelectedHukouVillage}；家庭={SelectedFamilyProvince}/{SelectedFamilyCity}/{SelectedFamilyCounty}/{SelectedFamilyTown}/{SelectedFamilyVillage}");
     }
 
     /// <summary>
@@ -359,6 +388,7 @@ public partial class ElderlyApplicationFormViewModel
             CategoryName = eval.CategoryName;
             IdentityFlag = eval.IdentityFlag;
             IdentitySource = eval.IdentitySource;
+            IdentityEffectiveMonth = eval.IdentityEffectiveMonth;
             MonthlyAmount = eval.MonthlyAmount;
             IssueStartMonth = eval.IssueStartMonth;
             IssueAmount = eval.IssueAmount;
@@ -375,6 +405,8 @@ public partial class ElderlyApplicationFormViewModel
             EvaluateMessage = $"当前年龄 {eval.Age} 周岁，享受类别：{eval.CategoryName}，月标准 {eval.MonthlyAmount:F2} 元/月";
             if (!string.IsNullOrEmpty(eval.IdentitySource))
                 EvaluateMessage += $"；已匹配导入库身份（{eval.IdentityFlag}）";
+            if (!string.IsNullOrEmpty(eval.IdentityEffectiveMonth))
+                EvaluateMessage += $"；身份自 {eval.IdentityEffectiveMonth} 起生效，该月之前的补发按普通档分段";
 
             // 输入身份证后从导入台账自动带出人员信息（直接填充，可改）
             var imported = await _applicationService.GetImportedByIdCardAsync(IdCard, CancellationToken);
@@ -455,6 +487,7 @@ public partial class ElderlyApplicationFormViewModel
         CategoryName = string.Empty;
         IdentityFlag = string.Empty;
         IdentitySource = string.Empty;
+        IdentityEffectiveMonth = string.Empty;
         MonthlyAmount = 0;
         IssueStartMonth = string.Empty;
         IssueAmount = 0;
@@ -485,6 +518,7 @@ public partial class ElderlyApplicationFormViewModel
             CategoryName = eval.CategoryName;
             IdentityFlag = eval.IdentityFlag;
             IdentitySource = eval.IdentitySource;
+            IdentityEffectiveMonth = eval.IdentityEffectiveMonth;
             MonthlyAmount = eval.MonthlyAmount;
             IssueStartMonth = eval.IssueStartMonth;
             IssueAmount = eval.IssueAmount;
@@ -529,7 +563,7 @@ public partial class ElderlyApplicationFormViewModel
         // 手动起算月可能与自动 calc 不同（calc 内部取 max(政策,满80)）；此处强制使用用户输入的起止月
         // 循环外预取各档标准（委托内纯内存查表，禁止逐段 sync-over-async 死锁 UI 线程）
         var standardMap = await LoadStandardMapAsync();
-        var manualSegments = BuildSegmentsFromRange(start, end, IdentityFlag, standardMap);
+        var manualSegments = BuildSegmentsFromRange(start, end, IdentityFlag, standardMap, IdentityEffectiveMonth);
         PaybackMonths = manualSegments.Sum(s => s.Months);
         PaybackAmount = manualSegments.Sum(s => s.SegmentAmount);
         Segments.Clear();
@@ -580,9 +614,11 @@ public partial class ElderlyApplicationFormViewModel
     }
 
     /// <summary>
-    /// 按指定起止月逐月分段计算（特殊情况手动范围用）
+    /// 按指定起止月逐月分段计算（特殊情况手动范围用）；身份按 identityEffectiveMonth 逐月生效，
+    /// 生效月之前的月份按普通档、该月起按命中身份档（与 ElderlyPaybackCalculator 同口径）。
     /// </summary>
-    private List<ElderlyPaybackSegment> BuildSegmentsFromRange(DateTime start, DateTime end, string identityFlag, IReadOnlyDictionary<string, decimal> standardMap)
+    private List<ElderlyPaybackSegment> BuildSegmentsFromRange(DateTime start, DateTime end, string identityFlag,
+        IReadOnlyDictionary<string, decimal> standardMap, string? identityEffectiveMonth)
     {
         var segments = new List<ElderlyPaybackSegment>();
         ElderlyPaybackSegment? current = null;
@@ -592,7 +628,10 @@ public partial class ElderlyApplicationFormViewModel
         while (cursor <= end)
         {
             var age = ElderlyPaybackCalculator.GetAgeAtMonth(birth, cursor);
-            var cat = ElderlyPaybackCalculator.GetCategoryForAge(age, identityFlag);
+            var flagAtMonth = ElderlyPaybackCalculator.IsEffectiveAtMonth(cursor, identityEffectiveMonth)
+                ? identityFlag
+                : null;
+            var cat = ElderlyPaybackCalculator.GetCategoryForAge(age, flagAtMonth);
             var amount = standardMap.GetValueOrDefault(cat);
 
             if (current == null || current.CategoryCode != cat || current.MonthlyAmount != amount)
@@ -709,6 +748,7 @@ public partial class ElderlyApplicationFormViewModel
             Category = Category ?? string.Empty,
             IdentityFlag = IdentityFlag ?? string.Empty,
             IdentitySource = IdentitySource ?? string.Empty,
+            IdentityEffectiveMonth = IdentityEffectiveMonth?.Trim() ?? string.Empty,
             IsCategoryManual = false,
             IssueStartMonth = IssueStartMonth ?? string.Empty,
             IssueAmount = IssueAmount,
@@ -758,6 +798,10 @@ public partial class ElderlyApplicationFormViewModel
                     return "补发起算月不能晚于止算月";
             }
         }
+
+        if (!string.IsNullOrWhiteSpace(IdentityEffectiveMonth) &&
+            !TryParseMonth(IdentityEffectiveMonth.Trim(), out _))
+            return "身份生效月格式应为 yyyy-MM（如 2026-12）";
 
         return null;
     }

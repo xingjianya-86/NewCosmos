@@ -7,7 +7,7 @@
              x:DataType="ElderlyApplicationFormViewModel"
              Title="高龄津贴申请登记"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <!-- 局部声明兜底（与桌面页对齐）：判定认证分区类别列表用；
          App.xaml 已全局注册同名键，此处局部优先、互不冲突 -->
@@ -28,7 +28,7 @@
 <Border BackgroundColor="White" Opacity="0.95" StrokeThickness="0" StrokeShape="RoundRectangle 6"
                         Padding="10,6" IsVisible="{Binding IsModeBannerVisible}">
                     <Label Text="{Binding ModeBannerText}" FontSize="14" FontAttributes="Bold"
-                           TextColor="{StaticResource Primary}" LineBreakMode="WordWrap"/>
+                           TextColor="{StaticResource MobilePrimary}" LineBreakMode="WordWrap"/>
                 </Border>
             </components:PageHeaderView.Stats>
         </components:PageHeaderView>
@@ -36,19 +36,19 @@
         <!-- 分区 Tab：基本信息 / 代办代领 / 判定认证 -->
         <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8" Padding="12,10" BackgroundColor="White">
             <Border Grid.Column="0" StrokeShape="RoundRectangle 16" Padding="8,8"
-                    BackgroundColor="{Binding IsSection0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                    BackgroundColor="{Binding IsSection0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                 <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchSectionCommand}" CommandParameter="0"/></Border.GestureRecognizers>
                 <Label Text="基本信息" FontSize="14" HorizontalOptions="Center"
                        TextColor="{Binding IsSection0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
             </Border>
             <Border Grid.Column="1" StrokeShape="RoundRectangle 16" Padding="8,8"
-                    BackgroundColor="{Binding IsSection1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                    BackgroundColor="{Binding IsSection1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                 <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchSectionCommand}" CommandParameter="1"/></Border.GestureRecognizers>
                 <Label Text="代办代领" FontSize="14" HorizontalOptions="Center"
                        TextColor="{Binding IsSection1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
             </Border>
             <Border Grid.Column="2" StrokeShape="RoundRectangle 16" Padding="8,8"
-                    BackgroundColor="{Binding IsSection2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#1a73e8|#EEF2F7'}">
+                    BackgroundColor="{Binding IsSection2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563eb|#EEF2F7'}">
                 <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchSectionCommand}" CommandParameter="2"/></Border.GestureRecognizers>
                 <Label Text="判定认证" FontSize="14" HorizontalOptions="Center"
                        TextColor="{Binding IsSection2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
@@ -61,142 +61,142 @@
                 <!-- 分区 0：基本信息 -->
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsSection0Selected}">
 
-                    <Border Style="{StaticResource CardBorder}">
+                    <Border Style="{StaticResource MobileCard}">
                         <VerticalStackLayout Spacing="12">
-                            <Label Text="👤 申请人信息" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                            <Label Text="申请人信息" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                            <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="申请人姓名 *" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding Name}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="申请人姓名 *" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding Name}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="身份证号码 *" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="身份证号码 *" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                    <Entry Grid.Column="0" Text="{Binding IdCard}" Style="{StaticResource FormFieldEntryStyle}"/>
-                                    <Button Grid.Column="1" Text="📷 扫描"
+                                    <Entry Grid.Column="0" Text="{Binding IdCard}" Style="{StaticResource MobileFormFieldEntry}"/>
+                                    <Button Grid.Column="1" Text="扫描"
                                             FontSize="14" HeightRequest="42" Padding="10,0" CornerRadius="8"
-                                            BackgroundColor="{StaticResource Primary}" TextColor="White"
+                                            BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                                             Command="{Binding ScanIdCardCommand}"/>
-                                    <Button Grid.Column="2" Text="🖼 照片"
+                                    <Button Grid.Column="2" Text="照片"
                                             FontSize="14" HeightRequest="42" Padding="10,0" CornerRadius="8"
-                                            BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource TextPrimary}"
+                                            BackgroundColor="{StaticResource MobileLine}" TextColor="{StaticResource MobileTextPrimary}"
                                             Command="{Binding OpenPhotosCommand}"/>
                                 </Grid>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="联系电话 *" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding Phone}" Keyboard="Telephone" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="联系电话 *" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding Phone}" Keyboard="Telephone" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="性别（自动）" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="性别（自动）" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding Gender}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Text="当前年龄（自动）" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="当前年龄（自动）" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding Age, StringFormat='{0} 周岁'}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                                 </VerticalStackLayout>
                             </Grid>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="出生日期（自动）" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="出生日期（自动）" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Entry Text="{Binding BirthDate, StringFormat='{0:yyyy-MM-dd}'}" IsReadOnly="True"
-                                       BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                       BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
 
-                    <Border Style="{StaticResource CardBorder}">
+                    <Border Style="{StaticResource MobileCard}">
                         <VerticalStackLayout Spacing="12">
-                            <Label Text="🏠 户籍与住址" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                            <Label Text="{Binding AddressScopeDescription}" FontSize="12" TextColor="{StaticResource TextSecondary}" Margin="0,-6,0,0"/>
+                            <Label Text="户籍与住址" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                            <Label Text="{Binding AddressScopeDescription}" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" Margin="0,-6,0,0"/>
                             <Label Text="当前账号未绑定任何区划，地址不可选择。请先到「经办机构管理」补齐区划。" FontSize="12" TextColor="#7F1D1D"
                                    IsVisible="{Binding IsAddressScopeAvailable, Converter={StaticResource BoolToInverseConverter}}"/>
-                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                            <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
 
-                            <Label Text="户籍地址（限本单位管辖范围）" Style="{StaticResource FormFieldLabelStyle}" FontAttributes="Bold"/>
+                            <Label Text="户籍地址（限本单位管辖范围）" Style="{StaticResource MobileFormFieldLabel}" FontAttributes="Bold"/>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="省份" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="省份" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding HukouProvinceOptions}" SelectedItem="{Binding SelectedHukouProvince}"
-                                        Style="{StaticResource FormFieldPickerStyle}"
+                                        Style="{StaticResource MobileFormFieldPicker}"
                                         IsEnabled="{Binding IsHukouProvinceLocked, Converter={StaticResource BoolToInverseConverter}}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="城市 *" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="城市 *" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding HukouCityOptions}" SelectedItem="{Binding SelectedHukouCity}"
-                                        Style="{StaticResource FormFieldPickerStyle}"
+                                        Style="{StaticResource MobileFormFieldPicker}"
                                         IsEnabled="{Binding IsHukouCityLocked, Converter={StaticResource BoolToInverseConverter}}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="区县 *" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="区县 *" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding HukouCountyOptions}" SelectedItem="{Binding SelectedHukouCounty}"
-                                        Style="{StaticResource FormFieldPickerStyle}"
+                                        Style="{StaticResource MobileFormFieldPicker}"
                                         IsEnabled="{Binding IsHukouCountyLocked, Converter={StaticResource BoolToInverseConverter}}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="乡镇 *" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="乡镇 *" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding HukouTownOptions}" SelectedItem="{Binding SelectedHukouTown}"
-                                        Style="{StaticResource FormFieldPickerStyle}"
+                                        Style="{StaticResource MobileFormFieldPicker}"
                                         IsEnabled="{Binding IsHukouTownLocked, Converter={StaticResource BoolToInverseConverter}}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="村/社区 *" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="村/社区 *" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding HukouVillageOptions}" SelectedItem="{Binding SelectedHukouVillage}"
-                                        Style="{StaticResource FormFieldPickerStyle}"
+                                        Style="{StaticResource MobileFormFieldPicker}"
                                         IsEnabled="{Binding IsHukouVillageLocked, Converter={StaticResource BoolToInverseConverter}}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="户籍详细地址（门牌号）" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="户籍详细地址（门牌号）" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Entry Text="{Binding HukouDetailAddress}" Placeholder="如：柳树村99号"
-                                       Style="{StaticResource FormFieldEntryStyle}"/>
+                                       Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
 
-                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
-                            <Label Text="家庭住址（独立区划 · 全国可选）" Style="{StaticResource FormFieldLabelStyle}" FontAttributes="Bold"/>
+                            <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
+                            <Label Text="家庭住址（独立区划 · 全国可选）" Style="{StaticResource MobileFormFieldLabel}" FontAttributes="Bold"/>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="省份" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="省份" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding FamilyProvinceOptions}" SelectedItem="{Binding SelectedFamilyProvince}"
-                                        Style="{StaticResource FormFieldPickerStyle}"/>
+                                        Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="城市" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="城市" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding FamilyCityOptions}" SelectedItem="{Binding SelectedFamilyCity}"
-                                        Style="{StaticResource FormFieldPickerStyle}"/>
+                                        Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="区县" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="区县" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding FamilyCountyOptions}" SelectedItem="{Binding SelectedFamilyCounty}"
-                                        Style="{StaticResource FormFieldPickerStyle}"/>
+                                        Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="乡镇" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="乡镇" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding FamilyTownOptions}" SelectedItem="{Binding SelectedFamilyTown}"
-                                        Style="{StaticResource FormFieldPickerStyle}"/>
+                                        Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="村/社区" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="村/社区" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding FamilyVillageOptions}" SelectedItem="{Binding SelectedFamilyVillage}"
-                                        Style="{StaticResource FormFieldPickerStyle}"/>
+                                        Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="家庭详细地址（门牌号）" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding DetailAddress}" Placeholder="如：柳树村99号" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="家庭详细地址（门牌号）" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding DetailAddress}" Placeholder="如：柳树村99号" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
 
-                    <Border Style="{StaticResource CardBorder}">
+                    <Border Style="{StaticResource MobileCard}">
                         <VerticalStackLayout Spacing="12">
-                            <Label Text="💳 社保卡信息" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                            <Label Text="社保卡信息" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                            <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="社保卡开户行 *" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding BankName}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="社保卡开户行 *" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding BankName}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="社保卡账号 *" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding BankAccount}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="社保卡账号 *" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding BankAccount}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
@@ -204,44 +204,44 @@
 
                 <!-- 分区 1：代办代领 -->
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsSection1Selected}">
-                    <Border Style="{StaticResource CardBorder}">
+                    <Border Style="{StaticResource MobileCard}">
                         <VerticalStackLayout Spacing="12">
-                            <Label Text="🧑‍💼 代办人 / 代领人" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
-                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                            <Label Text="代办人 / 代领人" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                            <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
 
-                            <Label Text="代办人（代为申请办理）" Style="{StaticResource FormFieldLabelStyle}" FontAttributes="Bold"/>
+                            <Label Text="代办人（代为申请办理）" Style="{StaticResource MobileFormFieldLabel}" FontAttributes="Bold"/>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代办人姓名" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding AgentName}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="代办人姓名" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding AgentName}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="与申请人关系" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="与申请人关系" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding RelationOptions}" SelectedItem="{Binding AgentRelation}"
-                                        Style="{StaticResource FormFieldPickerStyle}"/>
+                                        Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
 
-                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
-                            <Label Text="代领人（代领补贴款项）" Style="{StaticResource FormFieldLabelStyle}" FontAttributes="Bold"/>
+                            <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
+                            <Label Text="代领人（代领补贴款项）" Style="{StaticResource MobileFormFieldLabel}" FontAttributes="Bold"/>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代领人姓名" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding AgentReceiveName}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="代领人姓名" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding AgentReceiveName}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="与申请人关系" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="与申请人关系" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Picker ItemsSource="{Binding RelationOptions}" SelectedItem="{Binding AgentReceiveRelation}"
-                                        Style="{StaticResource FormFieldPickerStyle}"/>
+                                        Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代领原因" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding AgentReceiveReason}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="代领原因" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding AgentReceiveReason}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代领人社保卡开户行" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding AgentReceiveBankName}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="代领人社保卡开户行" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding AgentReceiveBankName}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代领人社保卡账号" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <Entry Text="{Binding AgentReceiveBankAccount}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                <Label Text="代领人社保卡账号" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <Entry Text="{Binding AgentReceiveBankAccount}" Style="{StaticResource MobileFormFieldEntry}"/>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
@@ -249,23 +249,23 @@
 
                 <!-- 分区 2：判定认证 -->
                 <VerticalStackLayout Spacing="12" IsVisible="{Binding IsSection2Selected}">
-                    <Border Style="{StaticResource CardBorder}">
+                    <Border Style="{StaticResource MobileCard}">
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="🧮 享受类别与补发计算" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
-                                <Button Grid.Column="1" Text="判定" Style="{StaticResource ButtonPrimary}"
+                                <Label Text="享受类别与补发计算" Style="{StaticResource MobileSectionTitle}" Margin="0" VerticalOptions="Center"/>
+                                <Button Grid.Column="1" Text="判定" Style="{StaticResource MobileButtonPrimary}"
                                         Command="{Binding EvaluateCommand}" IsVisible="{Binding IsEditable}"
                                         HeightRequest="38" Padding="16,0"/>
                             </Grid>
-                            <BoxView Style="{StaticResource Divider}" Margin="0"/>
+                            <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
 
-                            <Border IsVisible="{Binding HasEvaluateResult}" BackgroundColor="{StaticResource InfoSoft}"
+                            <Border IsVisible="{Binding HasEvaluateResult}" BackgroundColor="{StaticResource MobilePrimarySoft}"
                                     StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12,8">
-                                <Label Text="{Binding EvaluateMessage}" FontSize="15" TextColor="{StaticResource PrimaryDark}"/>
+                                <Label Text="{Binding EvaluateMessage}" FontSize="15" TextColor="{StaticResource MobilePrimaryDark}"/>
                             </Border>
 
-                            <Label Text="享受类别判定" Style="{StaticResource FormFieldLabelStyle}" FontAttributes="Bold"/>
-                            <Border BackgroundColor="{StaticResource Gray50}" StrokeThickness="0"
+                            <Label Text="享受类别判定" Style="{StaticResource MobileFormFieldLabel}" FontAttributes="Bold"/>
+                            <Border BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0"
                                     StrokeShape="RoundRectangle 8" Padding="8">
                                 <CollectionView ItemsSource="{Binding CategoryItems}" SelectionMode="None" MaximumHeightRequest="200">
                                     <CollectionView.ItemTemplate>
@@ -275,7 +275,7 @@
                                                        TextColor="{Binding Matched, Converter={StaticResource BoolToColorConverter}}"
                                                        VerticalOptions="Center"/>
                                                 <Label Grid.Column="1" Text="{Binding Label}" FontSize="15"
-                                                       TextColor="{StaticResource TextPrimary}"
+                                                       TextColor="{StaticResource MobileTextPrimary}"
                                                        FontAttributes="{Binding Matched, Converter={StaticResource BoolToFontAttributeConverter}}"
                                                        VerticalOptions="Center"/>
                                             </Grid>
@@ -284,75 +284,81 @@
                                 </CollectionView>
                             </Border>
 
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="月补贴标准" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="月补贴标准" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding MonthlyAmountDisplay}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Text="身份比对结果" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="身份比对结果" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding IdentityFlag}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="4">
+                                    <Label Text="身份生效月" Style="{StaticResource MobileFormFieldLabel}"/>
+                                    <Entry Text="{Binding IdentityEffectiveMonth}" Style="{StaticResource MobileFormFieldEntry}"
+                                           IsEnabled="{Binding IsSpecialCase}"
+                                           Placeholder="yyyy-MM（该月起按高补贴档）"/>
                                 </VerticalStackLayout>
                             </Grid>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="受理日期" Style="{StaticResource FormFieldLabelStyle}"/>
-                                <DatePicker Date="{Binding ApplyDate}" Style="{StaticResource FormFieldPickerStyle}"/>
+                                <Label Text="受理日期" Style="{StaticResource MobileFormFieldLabel}"/>
+                                <DatePicker Date="{Binding ApplyDate}" Style="{StaticResource MobileFormFieldPicker}"/>
                             </VerticalStackLayout>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="补发起算月" Style="{StaticResource FormFieldLabelStyle}"/>
-                                    <Entry Text="{Binding PaybackStartMonth}" Style="{StaticResource FormFieldEntryStyle}"
+                                    <Label Text="补发起算月" Style="{StaticResource MobileFormFieldLabel}"/>
+                                    <Entry Text="{Binding PaybackStartMonth}" Style="{StaticResource MobileFormFieldEntry}"
                                            IsEnabled="{Binding IsSpecialCase}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Text="补发止算月" Style="{StaticResource FormFieldLabelStyle}"/>
-                                    <Entry Text="{Binding PaybackEndMonth}" Style="{StaticResource FormFieldEntryStyle}"
+                                    <Label Text="补发止算月" Style="{StaticResource MobileFormFieldLabel}"/>
+                                    <Entry Text="{Binding PaybackEndMonth}" Style="{StaticResource MobileFormFieldEntry}"
                                            IsEnabled="{Binding IsSpecialCase}"/>
                                 </VerticalStackLayout>
                             </Grid>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="补发月数" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="补发月数" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding PaybackMonths, StringFormat='{0} 个月'}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Text="补发金额" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="补发金额" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding PaybackAmountDisplay}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                                 </VerticalStackLayout>
                             </Grid>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="计发年月（受理次月）" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="计发年月（受理次月）" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding IssueStartMonthDisplay}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                    <Label Text="计发金额" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Label Text="计发金额" Style="{StaticResource MobileFormFieldLabel}"/>
                                     <Entry Text="{Binding IssueAmountDisplay}" IsReadOnly="True"
-                                           BackgroundColor="{StaticResource Gray100}" Style="{StaticResource FormFieldEntryStyle}"/>
+                                           BackgroundColor="{StaticResource MobileBackground}" Style="{StaticResource MobileFormFieldEntry}"/>
                                 </VerticalStackLayout>
                             </Grid>
 
-                            <Label Text="补发分段明细" Style="{StaticResource FormFieldLabelStyle}" FontAttributes="Bold"/>
-                            <Border BackgroundColor="{StaticResource Gray50}" StrokeThickness="0"
+                            <Label Text="补发分段明细" Style="{StaticResource MobileFormFieldLabel}" FontAttributes="Bold"/>
+                            <Border BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0"
                                     StrokeShape="RoundRectangle 8" Padding="8">
                                 <CollectionView ItemsSource="{Binding Segments}" SelectionMode="None" MaximumHeightRequest="240">
                                     <CollectionView.EmptyView>
-                                        <Label Text="暂无补发分段" Style="{StaticResource EmptyStateLabel}" Padding="8"/>
+                                        <Label Text="暂无补发分段" Style="{StaticResource MobileEmptyState}" Padding="8"/>
                                     </CollectionView.EmptyView>
                                     <CollectionView.ItemTemplate>
                                         <DataTemplate x:DataType="ent:ElderlyPaybackSegment">
                                             <Border Padding="8" Margin="0,2" StrokeShape="RoundRectangle 6"
-                                                    BackgroundColor="White" Stroke="{StaticResource Gray200}" StrokeThickness="1">
+                                                    BackgroundColor="White" Stroke="{StaticResource MobileLine}" StrokeThickness="1">
                                                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="2">
                                                     <Label Grid.Row="0" Grid.Column="0" Text="{Binding CategoryName}" FontSize="14" FontAttributes="Bold"/>
                                                     <Label Grid.Row="0" Grid.Column="1" Text="{Binding SegmentAmount, StringFormat='{0:F2}元'}" FontSize="14"
-                                                           FontAttributes="Bold" TextColor="{StaticResource Primary}" HorizontalOptions="End"/>
-                                                    <Label Grid.Row="1" Grid.Column="0" FontSize="14" TextColor="{StaticResource TextSecondary}">
+                                                           FontAttributes="Bold" TextColor="{StaticResource MobilePrimary}" HorizontalOptions="End"/>
+                                                    <Label Grid.Row="1" Grid.Column="0" FontSize="14" TextColor="{StaticResource MobileTextSecondary}">
                                                         <Label.FormattedText>
                                                             <FormattedString>
                                                                 <Span Text="{Binding SegmentStartMonth}"/><Span Text=" ~ "/><Span Text="{Binding SegmentEndMonth}"/>
@@ -360,7 +366,7 @@
                                                         </Label.FormattedText>
                                                     </Label>
                                                     <Label Grid.Row="1" Grid.Column="1" Text="{Binding Months, StringFormat='{0}个月'}" FontSize="14"
-                                                           TextColor="{StaticResource TextSecondary}" HorizontalOptions="End"/>
+                                                           TextColor="{StaticResource MobileTextSecondary}" HorizontalOptions="End"/>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -368,25 +374,25 @@
                                 </CollectionView>
                             </Border>
 
-                            <Label Text="补发原因（可选）" Style="{StaticResource FormFieldLabelStyle}" FontAttributes="Bold"/>
+                            <Label Text="补发原因（可选）" Style="{StaticResource MobileFormFieldLabel}" FontAttributes="Bold"/>
                             <VerticalStackLayout Spacing="2">
                                 <RadioButton Content="未及时登记" GroupName="PaybackReasonGroup"
-                                             IsChecked="{Binding IsPaybackReasonMissed}" FontSize="15" TextColor="{StaticResource TextPrimary}"/>
+                                             IsChecked="{Binding IsPaybackReasonMissed}" FontSize="15" TextColor="{StaticResource MobileTextPrimary}"/>
                                 <RadioButton Content="查找不到本人" GroupName="PaybackReasonGroup"
-                                             IsChecked="{Binding IsPaybackReasonNotLocated}" FontSize="15" TextColor="{StaticResource TextPrimary}"/>
+                                             IsChecked="{Binding IsPaybackReasonNotLocated}" FontSize="15" TextColor="{StaticResource MobileTextPrimary}"/>
                                 <RadioButton Content="短暂失联" GroupName="PaybackReasonGroup"
-                                             IsChecked="{Binding IsPaybackReasonLostContact}" FontSize="15" TextColor="{StaticResource TextPrimary}"/>
+                                             IsChecked="{Binding IsPaybackReasonLostContact}" FontSize="15" TextColor="{StaticResource MobileTextPrimary}"/>
                                 <RadioButton Content="其他" GroupName="PaybackReasonGroup"
-                                             IsChecked="{Binding IsPaybackReasonOther}" FontSize="15" TextColor="{StaticResource TextPrimary}"/>
+                                             IsChecked="{Binding IsPaybackReasonOther}" FontSize="15" TextColor="{StaticResource MobileTextPrimary}"/>
                             </VerticalStackLayout>
 
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                 <CheckBox Grid.Column="0" IsChecked="{Binding IsSpecialCase}" VerticalOptions="Center"/>
                                 <Label Grid.Column="1" Text="特殊情况处理（手动调整补发起止月份）" FontSize="14"
-                                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                       TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                             </Grid>
                             <VerticalStackLayout IsVisible="{Binding IsSpecialCase}" Spacing="4">
-                                <Label Text="特殊情况原因说明 *" Style="{StaticResource FormFieldLabelStyle}"/>
+                                <Label Text="特殊情况原因说明 *" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Editor Text="{Binding SpecialReason}" HeightRequest="80"
                                         Placeholder="如：因身份登记信息纠错、材料延迟申报等，需手动调整补发起止月份"/>
                             </VerticalStackLayout>
@@ -401,18 +407,18 @@
         <Border Grid.Row="3" BackgroundColor="White" StrokeThickness="0" Padding="12,10,12,16">
             <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
                 <Button Grid.Column="0" Text="上一页" FontSize="14" HeightRequest="46" CornerRadius="10"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding PreviousSectionCommand}" IsEnabled="{Binding CanGoPrevious}"/>
                 <Button Grid.Column="1" Text="下一页" FontSize="14" HeightRequest="46" CornerRadius="10"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding NextSectionCommand}" IsEnabled="{Binding CanGoNext}"/>
                 <Button Grid.Column="2" Text="保存草稿" FontSize="14" HeightRequest="46" CornerRadius="10"
-                        BackgroundColor="{StaticResource WarningSoft}" TextColor="{StaticResource WarningDark}"
+                        BackgroundColor="{StaticResource MobileWarningSoft}" TextColor="{StaticResource MobileWarningText}"
                         Command="{Binding SaveCommand}" IsVisible="{Binding IsSavable}"/>
                 <Button Grid.Column="3" Text="保存并确认" FontSize="14" HeightRequest="46" CornerRadius="10"
-                        BackgroundColor="{StaticResource Primary}" TextColor="White"
+                        BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                         Command="{Binding SaveAndConfirmCommand}" IsVisible="{Binding IsSaveAndConfirmVisible}"/>
             </Grid>
         </Border>

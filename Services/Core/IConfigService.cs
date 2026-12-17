@@ -38,7 +38,7 @@ public interface IConfigService
     SchemaOptions GetSchemaOptions();
 
     /// <summary>
-    /// 获取网络接入配置（ZeroTier）；文件缺失时返回默认值
+    /// 获取网络与连接配置（数据库地址、内网识别服务、高德 Key）；文件缺失时返回默认值
     /// </summary>
     NetworkOptions GetNetworkOptions();
 
@@ -54,6 +54,12 @@ public interface IConfigService
     DocumentOutputOptions GetDocumentOutputOptions();
 
     /// <summary>
+    /// 获取照片「特殊位置」打印配置（config/print_settings.yaml 的 photo_corner 段）：
+    /// 仅本人照片/证件照版式使用；缺失/非法值回退默认（右上角 25×35mm、距边 10mm），不抛异常。
+    /// </summary>
+    PhotoCornerOptions GetPhotoCornerOptions();
+
+    /// <summary>
     /// 保存用户选择的输出根（写 AppData 用户级覆盖文件并使配置缓存失效）。
     /// 调用方随后须调用 OutputPathHelper.Configure 生效，必要时触发 IOutputRootMigrationService 迁移
     /// </summary>
@@ -63,11 +69,6 @@ public interface IConfigService
     /// 恢复默认输出根（删除用户覆盖文件，回退 config/document_output.yaml）
     /// </summary>
     void ResetDocumentOutputBaseDirectory();
-
-    /// <summary>
-    /// 保存网络接入配置（写回 network.ini）
-    /// </summary>
-    void SaveNetworkOptions(NetworkOptions options);
 
     /// <summary>
     /// 更新数据库连接地址（写回 database.ini 的 Host/Port，保持其余行与密码密文不动）。

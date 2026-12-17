@@ -10,6 +10,7 @@ using NewCosmos.Services.Platform;
 using NewCosmos.Services.UserManagement;
 using NewCosmos.ViewModels.Base;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 
 namespace NewCosmos.ViewModels.ElderlyBenefits;
 
@@ -26,6 +27,7 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
     private readonly ILoggerService _logger;
     private readonly IServiceProvider _serviceProvider;
     private readonly IFilePickerService _filePickerService;
+    private readonly IFolderPickerService _folderPickerService;
     private readonly INewPermissionService _permissionService;
 
     #region 抽象属性实现
@@ -39,6 +41,9 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
 
     public ObservableCollection<ElderlyCertCampaign> Campaigns { get; } = new();
     public ObservableCollection<ElderlyCertImportRowPreview> PreviewIssues { get; } = new();
+
+    /// <summary>导入过程日志（界面可见，避免只写文件“看不到导入日志”）。</summary>
+    public ObservableCollection<string> ImportLogs { get; } = new();
 
     [ObservableProperty]
     private ElderlyCertCampaign? _selectedCampaign;
@@ -57,6 +62,13 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _zipFileName = "未选择";
+
+    /// <summary>图片文件夹（桌面端直接选“图片”目录，763MB 无需压缩成 ZIP）。</summary>
+    [ObservableProperty]
+    private string _selectedPhotoDirectory = string.Empty;
+
+    [ObservableProperty]
+    private string _photoDirectoryName = "未选择";
 
     [ObservableProperty]
     private ElderlyCertImportPreview? _preview;
@@ -85,6 +97,7 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
         ILoggerService logger,
         IServiceProvider serviceProvider,
         IFilePickerService filePickerService,
+        IFolderPickerService folderPickerService,
         INewPermissionService permissionService)
     {
         _certificationService = certificationService;
@@ -93,6 +106,7 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
         _logger = logger;
         _serviceProvider = serviceProvider;
         _filePickerService = filePickerService;
+        _folderPickerService = folderPickerService;
         _permissionService = permissionService;
 
         Title = "年度认证批量导入";
@@ -107,6 +121,7 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
 
     public override async Task OnAppearingAsync()
     {
+        AddLog("打开年度认证批量导入页");
         await LoadPermissionAsync();
         await LoadCampaignsAsync();
     }
@@ -163,6 +178,7 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
         {
             SelectedExcelPath = result.Path ?? string.Empty;
             ExcelFileName = result.FileName ?? Path.GetFileName(SelectedExcelPath);
+            AddLog($"已选择 Excel：{ExcelFileName}");
             ClearPreviewState();
         }
         else if (result.Status == FilePickStatus.Failed)
@@ -180,12 +196,61 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
         {
             SelectedZipPath = result.Path ?? string.Empty;
             ZipFileName = result.FileName ?? Path.GetFileName(SelectedZipPath);
+            SelectedPhotoDirectory = string.Empty;
+            PhotoDirectoryName = "未选择";
+            AddLog($"已选择图片 ZIP：{ZipFileName}");
             ClearPreviewState();
         }
         else if (result.Status == FilePickStatus.Failed)
         {
             await _dialogService.DisplayAlertAsync("选择失败", result.Error ?? "无法打开文件选择器", "确定");
         }
+    }
+
+    [RelayCommand]
+    private async Task PickPhotoFolderAsync()
+    {
+        var result = await _folderPickerService.PickFolderAsync("选择认证照片文件夹（图片目录）");
+        if (result.Status == FolderPickStatus.Picked && !string.IsNullOrWhiteSpace(result.Path))
+        {
+            SelectedPhotoDirectory = result.Path!;
+            PhotoDirectoryName = new DirectoryInfo(result.Path!).Name;
+            SelectedZipPath = string.Empty;
+            ZipFileName = "未选择";
+            AddLog($"已选择图片文件夹：{SelectedPhotoDirectory}");
+            ClearPreviewState();
+        }
+        else if (result.Status == FolderPickStatus.Failed)
+        {
+            await _dialogService.DisplayAlertAsync("选择失败", result.Error ?? "无法打开文件夹选择器", "确定");
+        }
+    }
+
+    /// <summary>多图候选人工选一张；选中后只保存这一张。</summary>
+    [RelayCommand]
+    private async Task ChoosePhotoAsync(ElderlyCertImportRowPreview? row)
+    {
+        if (row == null || row.PhotoCandidates.Count == 0)
+        {
+            await _dialogService.DisplayAlertAsync("提示", "该人没有可选择的照片", "确定");
+            return;
+        }
+
+        var labels = row.PhotoCandidates
+            .Select((candidate, index) =>
+                $"{index + 1}. {candidate.DisplayLabel}  {Path.GetFileName(candidate.FileName)}")
+            .ToArray();
+        var chosen = await _dialogService.DisplayActionSheetAsync(
+            $"选择保留照片：{row.Name}", "取消", string.Empty, labels);
+        if (string.IsNullOrWhiteSpace(chosen) || chosen == "取消") return;
+
+        var index = Array.IndexOf(labels, chosen);
+        if (index < 0 || index >= row.PhotoCandidates.Count) return;
+
+        foreach (var candidate in row.PhotoCandidates)
+            candidate.IsRecommended = false;
+        row.PhotoCandidates[index].IsRecommended = true;
+        row.SelectedPhotoFileName = row.PhotoCandidates[index].FileName;
     }
 
     #endregion
@@ -206,14 +271,36 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
             return;
         }
 
+        if (string.IsNullOrWhiteSpace(SelectedPhotoDirectory)
+            && string.IsNullOrWhiteSpace(SelectedZipPath))
+        {
+            await _dialogService.DisplayAlertAsync("提示", "请选择图片文件夹或图片 ZIP", "确定");
+            return;
+        }
+
+        if (IsBusy) return;
+
+        var source = string.IsNullOrWhiteSpace(SelectedPhotoDirectory)
+            ? $"ZIP {ZipFileName}"
+            : $"文件夹 {PhotoDirectoryName}";
+        AddLog($"开始预览：批次 {SelectedCampaign.DisplayName}，Excel {ExcelFileName}，图片 {source}");
+        var stopwatch = Stopwatch.StartNew();
+
+        IsBusy = true;
+        LoadingMessage = "正在解析 Excel 名单与照片，请稍候...";
         try
         {
-            var result = await _importService.PreviewAsync(
-                SelectedCampaign.Id, SelectedExcelPath, SelectedZipPath, CancellationToken);
+            var result = !string.IsNullOrWhiteSpace(SelectedPhotoDirectory)
+                ? await _importService.PreviewAsync(
+                    SelectedCampaign.Id, SelectedExcelPath,
+                    Array.Empty<string>(), SelectedPhotoDirectory, CancellationToken)
+                : await _importService.PreviewAsync(
+                    SelectedCampaign.Id, SelectedExcelPath, SelectedZipPath, CancellationToken);
             if (result.IsFailure)
             {
                 ClearPreviewState();
                 PreviewSummary = $"预览失败：{UserFriendlyMessages.Get(result.ErrorCode!, result.Message)}";
+                AddLog($"预览失败（{stopwatch.Elapsed.TotalSeconds:F1}s）：{result.ErrorCode} {result.Message}");
                 await _dialogService.DisplayAlertAsync("预览失败", PreviewSummary, "确定");
                 return;
             }
@@ -224,22 +311,32 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
 
             PreviewIssues.Clear();
             foreach (var row in Preview.Rows
-                         .Where(r => !r.CanApply || r.EvidenceStatus is
-                             ElderlyCertificationConstants.EvidenceStatusPartial or
-                             ElderlyCertificationConstants.EvidenceStatusMissing or
-                             ElderlyCertificationConstants.EvidenceStatusAmbiguous)
+                         .Where(r => !r.CanApply
+                             || r.CheckStatus != ElderlyCertificationConstants.CheckStatusPass
+                             || r.PhotoCandidates.Count > 1)
                          .Take(300))
                 PreviewIssues.Add(row);
 
             BatchStatusText = Preview.Warnings.Count > 0
                 ? $"预览完成。提示：{string.Join("；", Preview.Warnings.Take(3))}"
                 : "预览完成，未发现额外提示。";
+
+            AddLog($"预览完成（{stopwatch.Elapsed.TotalSeconds:F1}s）：{Preview.SummaryText}");
+            foreach (var warning in Preview.Warnings)
+                AddLog($"提示：{warning}");
+            foreach (var error in Preview.Errors)
+                AddLog($"错误：{error}");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "高龄认证导入预览异常");
             ClearPreviewState();
+            AddLog($"预览异常：{ex.Message}");
             await _dialogService.DisplayAlertAsync("预览失败", $"预览异常：{ex.Message}", "确定");
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
@@ -268,29 +365,45 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
             CampaignId = Preview.CampaignId,
             ExcelPath = Preview.ExcelPath,
             ZipPath = Preview.ZipPath,
+            PhotoDirectory = string.IsNullOrWhiteSpace(SelectedPhotoDirectory) ? null : SelectedPhotoDirectory,
             OperatorName = App.CurrentUserName,
             AllowAdverseOverwrite = AllowAdverseOverwrite,
             ExcelHash = Preview.ExcelHash,
             ZipHash = Preview.ZipHash
         };
 
+        AddLog($"开始应用导入：{Preview.SummaryText}");
+        var stopwatch = Stopwatch.StartNew();
+        IsBusy = true;
+        LoadingMessage = "正在写入认证结果、压缩照片并入库，请稍候...";
         try
         {
             var result = await _importService.ApplyAsync(Preview, options, CancellationToken);
             if (result.IsFailure)
             {
-                await _dialogService.DisplayAlertAsync("导入失败",
-                    UserFriendlyMessages.Get(result.ErrorCode!, result.Message), "确定");
+                var message = UserFriendlyMessages.Get(result.ErrorCode!, result.Message);
+                AddLog($"导入失败（{stopwatch.Elapsed.TotalSeconds:F1}s）：{result.ErrorCode} {result.Message}");
+                BatchStatusText = $"导入失败：{message}";
+                await _dialogService.DisplayAlertAsync("导入失败", message, "确定");
                 return;
             }
 
             BatchStatusText = result.Value.SummaryText;
+            AddLog($"导入完成（{stopwatch.Elapsed.TotalSeconds:F1}s）：{result.Value.SummaryText}");
+            foreach (var error in result.Value.Errors)
+                AddLog($"失败：{error}");
             await _dialogService.DisplayAlertAsync("导入完成", result.Value.SummaryText, "确定");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "高龄认证导入应用异常");
+            AddLog($"导入异常：{ex.Message}");
+            BatchStatusText = $"导入异常：{ex.Message}";
             await _dialogService.DisplayAlertAsync("导入失败", $"导入异常：{ex.Message}", "确定");
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
@@ -324,6 +437,13 @@ public partial class ElderlyCertificationImportViewModel : ViewModelBase
     #endregion
 
     #region 工具
+
+    private void AddLog(string message)
+    {
+        ImportLogs.Add($"{DateTime.Now:HH:mm:ss}  {message}");
+        while (ImportLogs.Count > 500)
+            ImportLogs.RemoveAt(0);
+    }
 
     private void ClearPreviewState()
     {

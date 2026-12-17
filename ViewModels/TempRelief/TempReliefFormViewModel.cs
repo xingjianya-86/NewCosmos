@@ -700,11 +700,11 @@ public partial class TempReliefFormViewModel : ViewModelBase
             }
             if (choice == "拍照/选图存入待归属")
             {
-                await NavigateToPageAsync<Pages.Mobile.MobileArchivePhotoPage, ArchivePhotoParameter>(
-                    new ArchivePhotoParameter(
-                        string.Empty,
-                        _id > 0 ? _id : null,
-                        ApplicantName,
+                await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, ArchivePhotoQueryParameter>(
+                    new ArchivePhotoQueryParameter(
+                        Keyword: null,
+                        AutoSearch: false,
+                        ApplicationId: _id > 0 ? _id : null,
                         AssignContext: this));
             }
             return;

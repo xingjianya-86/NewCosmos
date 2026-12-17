@@ -18,6 +18,11 @@ public class QuickAssetCheckSubmitRequest
     public string FamilyAddress { get; set; } = string.Empty;
 
     /// <summary>
+    /// 居住地址（必填；授权承诺书 {居住地址}）
+    /// </summary>
+    public string ResidenceAddress { get; set; } = string.Empty;
+
+    /// <summary>
     /// 申请原因
     /// </summary>
     public string ApplicationReason { get; set; } = string.Empty;

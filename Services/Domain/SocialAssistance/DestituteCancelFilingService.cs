@@ -1,6 +1,7 @@
 using NewCosmos.Constants;
 using NewCosmos.Models.NavigationData;
 using NewCosmos.Services.Core;
+using NewCosmos.Services.Domain.ChangeManagement;
 using NewCosmos.Services.System;
 using ApplicationEntity = NewCosmos.Models.Entities.Application;
 
@@ -21,14 +22,17 @@ public class DestituteCancelFilingService : BaseService, IDestituteCancelFilingS
 
     private readonly IApplicationService _applicationService;
     private readonly IStandardConfigService _standardConfigService;
+    private readonly IChangeService _changeService;
 
     public DestituteCancelFilingService(
         IApplicationService applicationService,
         IStandardConfigService standardConfigService,
+        IChangeService changeService,
         ILoggerService logger) : base(logger)
     {
         _applicationService = applicationService;
         _standardConfigService = standardConfigService;
+        _changeService = changeService;
     }
 
     public async Task<bool> PrepareNavigationAsync(long applicationId, string? stopReasonKey, CancellationToken ct = default)
@@ -41,7 +45,10 @@ public class DestituteCancelFilingService : BaseService, IDestituteCancelFilingS
         }
         var app = appResult.Value;
 
-        var fields = await DestitutePrintDataBuilder.BuildSingleFieldsAsync(_standardConfigService, app, stopReasonKey, ct);
+        // 停发原因/时间改用档案停保信息详细文本（stopReasonKey 仅保留签名兼容，不再作为输出值）
+        var deathReason = await DestitutePrintDataBuilder.ResolveDeathReasonIfNeededAsync(_changeService, app, ct);
+        var stopReasonFallback = await DestitutePrintDataBuilder.ResolveStopReasonFallbackAsync(_changeService, app, ct);
+        var fields = await DestitutePrintDataBuilder.BuildSingleFieldsAsync(_standardConfigService, app, deathReason, stopReasonFallback, ct);
         var classification = app.ClassificationResult ?? string.Empty;
 
         PrintNavigationData.ClearDocumentMode();
@@ -55,7 +62,7 @@ public class DestituteCancelFilingService : BaseService, IDestituteCancelFilingS
         PrintNavigationData.TemplateDocTypeFilter = [TemplateDocTypes.DestituteCancelFiling];
         PrintNavigationData.OutputCategories = CancelFilingCategories;
 
-        LogInfo($"特困取消备案表：申请 {applicationId} 直出已就绪（分类={classification}，原因={stopReasonKey}）");
+        LogInfo($"特困取消备案表：申请 {applicationId} 直出已就绪（分类={classification}，原因={app.StopReason}）");
         return true;
     }
 }

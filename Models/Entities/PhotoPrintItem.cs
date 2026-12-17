@@ -23,6 +23,9 @@ public partial class PhotoPrintItem : ObservableObject
 
     public string CreatedAtText { get; set; } = string.Empty;
 
+    /// <summary>该张照片可选的打印版式；本人照片/证件照额外包含「特殊位置」。</summary>
+    public IReadOnlyList<PhotoLayoutOption> LayoutOptions { get; init; } = Array.Empty<PhotoLayoutOption>();
+
     [ObservableProperty]
     private bool _isSelected = true;
 

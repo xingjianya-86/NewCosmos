@@ -24,7 +24,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
         var countSql = "SELECT COUNT(*) FROM nc_biz_asset_checks WHERE deleted_at IS NULL";
         var querySql = @"SELECT id, batch_id, applicant_name AS archive_name, applicant_id_type, 
             applicant_id_card AS archive_id_card, relationship, is_head, head_id_card, 
-            family_address, application_reason, application_date, contact_phone, 
+            family_address, residence_address, application_reason, application_date, contact_phone, 
             status, created_at, updated_at, community, deleted_at
             FROM nc_biz_asset_checks WHERE deleted_at IS NULL";
         var conditions = new List<string>();
@@ -83,11 +83,82 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
         return Result.Success(PagedResult<AssetVerificationTask>.FromList(listResult.Value, pageIndex, pageSize, Convert.ToInt32(totalCount)));
     }
 
+    /// <summary>
+    /// 补打按批次查询：同一批次只返回户主行（附该批次人数），同一户不同月份/批次各自成行。
+    /// 与 GetTasksPagedAsync（按人一行）区分，避免统一重打列表把历史批次折叠成最新一条。
+    /// keyword 命中任一家庭成员即命中该批次；dateTo 为开区间上界（不含）。
+    /// </summary>
+    public async Task<Result<List<AssetVerificationTask>>> GetReprintBatchesAsync(
+        string? keyword, DateTime? dateFrom, DateTime? dateTo, int limit, CancellationToken ct = default)
+    {
+        try
+        {
+            var conditions = new List<string> { "deleted_at IS NULL" };
+            var parameters = new List<object>();
+            var paramIndex = 1;
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                conditions.Add($"(applicant_name ILIKE ${paramIndex} OR applicant_id_card ILIKE ${paramIndex})");
+                parameters.Add("%" + keyword.Trim() + "%");
+                paramIndex++;
+            }
+            if (dateFrom.HasValue)
+            {
+                conditions.Add($"created_at >= ${paramIndex}");
+                parameters.Add(dateFrom.Value.Date);
+                paramIndex++;
+            }
+            if (dateTo.HasValue)
+            {
+                conditions.Add($"created_at < ${paramIndex}");
+                parameters.Add(dateTo.Value.Date);
+                paramIndex++;
+            }
+            parameters.Add(limit);
+
+            var where = string.Join(" AND ", conditions);
+            var sql = $@"
+                WITH matched AS (
+                    SELECT DISTINCT batch_id
+                    FROM nc_biz_asset_checks
+                    WHERE {where}
+                )
+                SELECT * FROM (
+                    SELECT DISTINCT ON (t.batch_id)
+                           t.id, 0 AS archive_id, t.applicant_name AS archive_name, t.applicant_id_card AS archive_id_card,
+                           t.batch_id, t.relationship, t.head_id_card, t.is_head, t.family_address, t.residence_address,
+                           t.community, t.applicant_id_type, t.application_date, t.status, t.created_at, t.updated_at,
+                           EXTRACT(YEAR FROM t.application_date)::int AS verification_year,
+                           EXTRACT(MONTH FROM t.application_date)::int AS verification_month,
+                           (SELECT count(*) FROM nc_biz_asset_checks c2
+                             WHERE c2.batch_id = t.batch_id AND c2.deleted_at IS NULL) AS member_count
+                    FROM nc_biz_asset_checks t
+                    JOIN matched m ON m.batch_id = t.batch_id
+                    WHERE t.deleted_at IS NULL
+                    ORDER BY t.batch_id, t.is_head DESC, t.created_at DESC
+                ) x
+                ORDER BY x.created_at DESC
+                LIMIT ${paramIndex}";
+
+            var result = await _db.QueryAsync<AssetVerificationTask>(sql, ct, parameters.ToArray());
+            if (result.IsFailure)
+                return Result.Failure<List<AssetVerificationTask>>(result.ErrorCode!, result.Message!);
+
+            return Result.Success(result.Value ?? new List<AssetVerificationTask>());
+        }
+        catch (Exception ex)
+        {
+            LogException(ex, "补打批次查询失败");
+            return Result.FromException<List<AssetVerificationTask>>(ex);
+        }
+    }
+
     public async Task<Result<AssetVerificationTask?>> GetTaskByIdAsync(long id, CancellationToken ct = default)
     {
         var sql = @"SELECT id, batch_id, applicant_name AS archive_name, applicant_id_type,
             applicant_id_card AS archive_id_card, relationship, is_head, head_id_card,
-            family_address, application_reason, application_date, contact_phone,
+            family_address, residence_address, application_reason, application_date, contact_phone,
             status, created_at, updated_at, community, deleted_at
             FROM nc_biz_asset_checks
             WHERE id = $1 AND deleted_at IS NULL
@@ -104,7 +175,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
     {
         var sql = @"SELECT id, batch_id, applicant_name AS archive_name, applicant_id_type,
             applicant_id_card AS archive_id_card, relationship, is_head, head_id_card,
-            family_address, application_reason, application_date, contact_phone,
+            family_address, residence_address, application_reason, application_date, contact_phone,
             status, created_at, community
             FROM nc_biz_asset_checks
             WHERE head_id_card = $1 AND deleted_at IS NULL
@@ -121,7 +192,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
     {
         var sql = @"SELECT id, batch_id, applicant_name AS archive_name, applicant_id_type,
             applicant_id_card AS archive_id_card, relationship, is_head, head_id_card,
-            family_address, application_reason, application_date, contact_phone,
+            family_address, residence_address, application_reason, application_date, contact_phone,
             status, created_at, community
             FROM nc_biz_asset_checks
             WHERE batch_id = $1 AND deleted_at IS NULL
@@ -309,7 +380,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
                         headIdCard, request.ApplicationDate.Year, request.ApplicationDate.Month, ct);
                 }
 
-                var (valuesClause, insertArgs) = MultiRowValuesBuilder.Build(request.Applicants.Count, 12, i =>
+                var (valuesClause, insertArgs) = MultiRowValuesBuilder.Build(request.Applicants.Count, 13, i =>
                 {
                     var applicant = request.Applicants[i];
                     return new object?[]
@@ -322,16 +393,17 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
                         applicant.IsHead,
                         headIdCard,
                         request.FamilyAddress,
+                        request.ResidenceAddress,
                         request.Community,
                         request.ApplicationReason,
                         request.ApplicationDate,
                         request.ContactPhone
                     };
-                }, o => $"(${o}, ${o + 1}, ${o + 2}, ${o + 3}, ${o + 4}, ${o + 5}, ${o + 6}, ${o + 7}, ${o + 8}, ${o + 9}, ${o + 10}, ${o + 11}, '0', NOW(), NOW())");
+                }, o => $"(${o}, ${o + 1}, ${o + 2}, ${o + 3}, ${o + 4}, ${o + 5}, ${o + 6}, ${o + 7}, ${o + 8}, ${o + 9}, ${o + 10}, ${o + 11}, ${o + 12}, '0', NOW(), NOW())");
 
                 var insertResult = await _db.ExecuteNonQueryAsync(@"INSERT INTO nc_biz_asset_checks 
                     (batch_id, applicant_name, applicant_id_type, applicant_id_card, relationship, is_head,
-                     head_id_card, family_address, community, application_reason, application_date,
+                     head_id_card, family_address, residence_address, community, application_reason, application_date,
                      contact_phone, status, created_at, updated_at)
                     VALUES " + valuesClause, ct, insertArgs);
 
@@ -496,7 +568,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
             var cte = $@"WITH filtered AS (
                             SELECT id, 0 AS archive_id, applicant_name AS archive_name, applicant_id_card AS archive_id_card,
                                    applicant_id_card,
-                                   batch_id, relationship, head_id_card, is_head, family_address, community, applicant_id_type,
+                                   batch_id, relationship, head_id_card, is_head, family_address, residence_address, community, applicant_id_type,
                                    application_date, status, created_at
                             FROM nc_biz_asset_checks {whereClause}
                         ), households AS (
@@ -512,7 +584,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
                 return Result.Failure<PagedResult<AssetVerificationTask>>(countResult.ErrorCode!, countResult.Message!);
 
             var querySql = cte + $@" SELECT id, archive_id, archive_name, archive_id_card, batch_id, relationship,
-                                            head_id_card, is_head, family_address, community, applicant_id_type,
+                                            head_id_card, is_head, family_address, residence_address, community, applicant_id_type,
                                             EXTRACT(YEAR FROM application_date)::int AS verification_year,
                                             EXTRACT(MONTH FROM application_date)::int AS verification_month,
                                             'Quick' AS verification_type, status,
@@ -538,7 +610,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
 
         var querySqlAll = $@"SELECT id, 0 AS archive_id, applicant_name AS archive_name, applicant_id_card AS archive_id_card,
                                    batch_id, relationship,
-                                   head_id_card, is_head, family_address, community, applicant_id_type,
+                                   head_id_card, is_head, family_address, residence_address, community, applicant_id_type,
                                    EXTRACT(YEAR FROM application_date)::int AS verification_year,
                                    EXTRACT(MONTH FROM application_date)::int AS verification_month,
                                    'Quick' AS verification_type,
@@ -612,7 +684,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
             var sql = $@"
                 SELECT id, 0 AS archive_id, applicant_name AS archive_name, applicant_id_card AS archive_id_card,
                        batch_id, relationship,
-                       head_id_card, is_head, family_address, community, applicant_id_type,
+                       head_id_card, is_head, family_address, residence_address, community, applicant_id_type,
                        EXTRACT(YEAR FROM application_date)::int AS verification_year,
                        EXTRACT(MONTH FROM application_date)::int AS verification_month,
                        'Quick' AS verification_type,
@@ -659,7 +731,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
         LogInfo("查询历史记录: IdCard=" + DataMasker.MaskIdCard(idCard));
 
         var sql1 = @"SELECT applicant_name, applicant_id_type, applicant_id_card, relationship,
-                            batch_id, family_address, community AS village, application_reason, contact_phone
+                            batch_id, family_address, residence_address, community AS village, application_reason, contact_phone
                      FROM nc_biz_asset_checks
                      WHERE applicant_id_card = $1 AND deleted_at IS NULL
                      ORDER BY created_at DESC LIMIT 1";
@@ -819,7 +891,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
 
             // 第一步：精确匹配（TRIM 去除前后空格）
             var exactSql = @"SELECT id, 0 AS archive_id, applicant_name AS archive_name, applicant_id_card AS archive_id_card,
-                                   batch_id, relationship, head_id_card, is_head, family_address, community,
+                                   batch_id, relationship, head_id_card, is_head, family_address, residence_address, community,
                                    application_date,
                                    EXTRACT(YEAR FROM application_date)::int AS verification_year,
                                    EXTRACT(MONTH FROM application_date)::int AS verification_month,
@@ -846,7 +918,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
             LogInfo("精确匹配无结果，降级模糊匹配");
 
             var fuzzySql = @"SELECT id, 0 AS archive_id, applicant_name AS archive_name, applicant_id_card AS archive_id_card,
-                                   batch_id, relationship, head_id_card, is_head, family_address, community,
+                                   batch_id, relationship, head_id_card, is_head, family_address, residence_address, community,
                                    application_date,
                                    EXTRACT(YEAR FROM application_date)::int AS verification_year,
                                    EXTRACT(MONTH FROM application_date)::int AS verification_month,
@@ -880,7 +952,7 @@ public class AssetVerificationService : BaseService, IAssetVerificationService
         try
         {
             var sql = @"SELECT id, batch_id, applicant_name, applicant_id_type, applicant_id_card,
-                               relationship, is_head, head_id_card, family_address, community,
+                               relationship, is_head, head_id_card, family_address, residence_address, community,
                                application_reason, application_date, contact_phone, status,
                                created_at, updated_at
                         FROM nc_biz_asset_checks

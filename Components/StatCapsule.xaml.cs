@@ -50,9 +50,21 @@ public partial class StatCapsule : ContentView
 
         if ((bool)n)
         {
-            v.HostBorder.BackgroundColor = ResolveColor("InfoSoft", Color.FromArgb("#E8F3FE"));
-            v.ValueLabel.TextColor = ResolveColor("PrimaryDark", Color.FromArgb("#0D47A1"));
-            v.CaptionLabel.TextColor = ResolveColor("TextSecondary", Colors.Gray);
+            // 手机端：冷灰/蓝统计胶囊；桌面端沿用纸墨风（InfoSoft + PrimaryDark）
+            var isPhone = Microsoft.Maui.Devices.DeviceInfo.Idiom == Microsoft.Maui.Devices.DeviceIdiom.Phone;
+            if (isPhone)
+            {
+                v.HostBorder.BackgroundColor = ResolveColor("MobilePrimarySoft", Color.FromArgb("#E8EFFF"));
+                v.ValueLabel.TextColor = ResolveColor("MobilePrimary", Color.FromArgb("#2563EB"));
+                v.CaptionLabel.TextColor = ResolveColor("MobileTextTertiary", Color.FromArgb("#6B7280"));
+                return;
+            }
+
+            v.HostBorder.BackgroundColor = ResolveColor("CardBackground", Colors.White);
+            v.HostBorder.Stroke = ResolveColor("Line", Color.FromArgb("#E5E7EB"));
+            v.HostBorder.StrokeThickness = 1;
+            v.ValueLabel.TextColor = ResolveColor("Primary", Color.FromArgb("#2563EB"));
+            v.CaptionLabel.TextColor = ResolveColor("TextTertiary", Color.FromArgb("#6B7280"));
         }
         else
         {

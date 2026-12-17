@@ -92,6 +92,8 @@ public class ApplicationUpdateRequest
     public string WorkUnit { get; set; } = string.Empty;
     public string IncomeSource { get; set; } = string.Empty;
     public int ConfirmedFamilySize { get; set; }
+    /// <summary>计赡养费人口（赡养费乘数；null/0 = 未设置，回退申请表 FamilySize）</summary>
+    public int? AlimonyFamilySize { get; set; }
     public bool IsSingleRescue { get; set; }
     public string SupportMode { get; set; } = string.Empty;
     public long SupportInstitutionId { get; set; }

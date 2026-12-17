@@ -89,6 +89,9 @@ internal sealed class OfficeComWorker
         public int? ProcessId;
         public int OpenDocuments;
         public DateTime LastUsedUtc = DateTime.UtcNow;
+
+        /// <summary>当前池化实例最近一次成功切换到的打印机名称（新实例启动时为 null，表示系统默认打印机）。</summary>
+        public string? LastActivatedPrinter;
     }
 
     /// <summary>
@@ -113,6 +116,23 @@ internal sealed class OfficeComWorker
         public void DocumentOpened() => _worker.AdjustLease(_kind, +1);
 
         public void DocumentClosed() => _worker.AdjustLease(_kind, -1);
+
+        /// <summary>
+        /// 退出当前池化的 Office 实例（下次取 App 时重建）。
+        /// 用于打印机默认 DEVMODE 被临时改写前后，避免复用缓存了旧打印机设置的实例。
+        /// 仅可在工作线程上访问。
+        /// </summary>
+        public void ResetApp() => _worker.ResetHostedApp(_kind, "打印机默认设置变更，重建 Office 实例");
+
+        /// <summary>
+        /// 当前池化 Office 实例最近一次成功切换到的打印机名称（新实例启动时为 null，表示系统默认打印机）。
+        /// 仅可在工作线程上访问。
+        /// </summary>
+        public string? LastActivatedPrinter
+        {
+            get => _worker.GetLastActivatedPrinter(_kind);
+            set => _worker.SetLastActivatedPrinter(_kind, value);
+        }
     }
 
     private readonly BlockingCollection<WorkItem> _queue = new();
@@ -403,6 +423,29 @@ internal sealed class OfficeComWorker
         if (hosted != null) hosted.LastUsedUtc = DateTime.UtcNow;
     }
 
+    private string? GetLastActivatedPrinter(OfficeAppKind kind)
+        => _hosted[(int)kind]?.LastActivatedPrinter;
+
+    private void SetLastActivatedPrinter(OfficeAppKind kind, string? printerName)
+    {
+        var hosted = _hosted[(int)kind];
+        if (hosted != null)
+            hosted.LastActivatedPrinter = printerName;
+    }
+
+    /// <summary>
+    /// 主动退出当前池化实例（仅工作线程调用）。打印前临时修改打印机默认 DEVMODE 时必须先重建实例：
+    /// Office 在进程启动时缓存打印机设置，复用的旧实例不会感知新的双面默认值。
+    /// </summary>
+    private void ResetHostedApp(OfficeAppKind kind, string reason)
+    {
+        var hosted = _hosted[(int)kind];
+        if (hosted == null) return;
+
+        _log?.Info($"[OfficeComWorker] {kind} 应用重建：{reason}");
+        CleanupHostedApp(kind, hosted, graceful: true);
+    }
+
     private static bool IsAppAlive(HostedApp hosted)
     {
         try
@@ -595,8 +638,9 @@ internal static class OfficeComDocuments
 {
     /// <summary>
     /// 打印文件（Excel 工作簿或 Word 文档）。
-    /// 诚实错误语义：打印命令两次失败 → 抛 BusinessException(PRINT_FAILED)（原 Excel 实现静默吞掉，
-    /// 调用方误记"打印成功"）；设置指定打印机失败 → 降级到系统默认打印机并以 Warn 级别显式记录。
+    /// 诚实错误语义：打印命令两次失败、切换指定打印机失败、或无法把打印机设为请求的单/双面 →
+    /// 一律抛 BusinessException(PRINT_FAILED)，不再静默降级到默认打印机或打印机当前双面设置。
+    /// 单/双面通过临时改写打印机默认 DEVMODE 实现，仅在该次打印期间生效，结束后恢复原值。
     /// </summary>
     public static async Task PrintFileAsync(
         OfficeAppKind kind,
@@ -612,41 +656,147 @@ internal static class OfficeComDocuments
 
         await OfficeComWorker.Instance.InvokeAsync<object?>($"打印 {fileName}", kind, ctx =>
         {
-            var app = ctx.App;
+            var requestedPrinter = printerName?.Trim() ?? string.Empty;
+            PrinterDuplexHelper.Lease? duplexLease = null;
             dynamic? doc = null;
+
             try
             {
-                doc = OpenDocument(ctx, kind, app, fullPath, "打印");
-
-                if (!string.IsNullOrEmpty(printerName))
+                // 未指定打印机时按系统默认打印机处理，同样要能读取/临时覆盖它的双面默认值。
+                var targetPrinter = requestedPrinter.Length > 0
+                    ? requestedPrinter
+                    : PrinterDuplexHelper.GetDefaultPrinterName();
+                if (string.IsNullOrWhiteSpace(targetPrinter))
                 {
-                    try
-                    {
-                        app.ActivePrinter = printerName;
-                    }
-                    catch (Exception ex)
-                    {
-                        logger.Warn($"设置打印机 [{printerName}] 失败（已降级：使用系统默认打印机）: {ex.Message}");
-                    }
-
-                    try
-                    {
-                        PrinterDuplexHelper.SetPrinterDuplex(printerName, isDuplex);
-                    }
-                    catch (Exception ex)
-                    {
-                        logger.Warn($"设置双面打印失败（已降级：使用打印机当前双面设置）: {ex.Message}");
-                    }
+                    throw new BusinessException(ErrorCodes.PRINT_FAILED,
+                        "打印失败：未找到可用的目标打印机，请检查打印机安装与默认打印机设置。");
                 }
 
+                try
+                {
+                    duplexLease = PrinterDuplexHelper.ApplyDuplex(targetPrinter, isDuplex);
+                }
+                catch (Exception ex) when (ex is not BusinessException)
+                {
+                    throw new BusinessException(ErrorCodes.PRINT_FAILED,
+                        $"打印失败：无法将打印机 [{targetPrinter}] 设置为{(isDuplex ? "双面" : "单面")}打印（{ex.Message}）。",
+                        ex);
+                }
+
+                // 打印机默认 DEVMODE 被临时改写后必须丢弃池化实例：
+                // Word/Excel 在进程启动时缓存打印机设置，复用旧实例不会读取新的默认双面值。
+                if (duplexLease.Changed)
+                    ctx.ResetApp();
+
+                var app = ctx.App;
+                if (requestedPrinter.Length > 0)
+                    ActivatePrinter(ctx, app, requestedPrinter, logger);
+
+                doc = OpenDocument(ctx, kind, app, fullPath, "打印");
                 PrintOutWithRetry(kind, doc!, copies, logger);
                 return null;
             }
             finally
             {
                 CloseDocumentQuietly(ctx, ref doc, logger);
+
+                if (duplexLease != null)
+                {
+                    var changedDefault = duplexLease.Changed;
+                    // 先恢复打印机默认双面设置，再丢弃在临时默认值下启动的 Office 实例。
+                    duplexLease.Dispose();
+                    if (changedDefault)
+                        ctx.ResetApp();
+                }
             }
         }, ct: ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 将 Office 活动打印机切到目标打印机。切换失败必须显式报错：
+    /// 旧实现降级到系统默认打印机继续打印，会造成「双面设在 A 打印机、任务却打到 B 打印机」且静默出纸。
+    ///
+    /// 兼容性（2026-12-16）：Excel 的 ActivePrinter 是本地化格式（简体中文为「打印机名 在 端口:」），
+    /// 旧实现固定尝试「纯名称」和英文「打印机名 on 端口:」，在中文 Excel 上必然失败；
+    /// 若系统默认打印机本来就是目标打印机，重复赋值同样会抛「不能设置类 Application 的 ActivePrinter 属性」。
+    /// 现改为：先判断是否已指向目标（已指向则跳过），需要切换时按当前 ActivePrinter 的本地化连接词构造写法。
+    /// 规划逻辑见 <see cref="ActivePrinterPlanner"/>。
+    /// </summary>
+    private static void ActivatePrinter(
+        OfficeComWorker.OperationContext ctx,
+        dynamic app,
+        string printerName,
+        ILoggerService logger)
+    {
+        var target = printerName.Trim();
+
+        string? activePrinter = null;
+        try
+        {
+            activePrinter = Convert.ToString(app.ActivePrinter);
+        }
+        catch (Exception ex)
+        {
+            logger.Debug($"读取 Office ActivePrinter 失败（按未知处理，继续尝试切换）: {ex.Message}");
+        }
+
+        // 池化实例：上次成功切到的打印机优先作为当前值；新实例启动时 ActivePrinter = 系统默认打印机。
+        var currentPrinterName = !string.IsNullOrWhiteSpace(ctx.LastActivatedPrinter)
+            ? ctx.LastActivatedPrinter
+            : PrinterDuplexHelper.GetDefaultPrinterName();
+        var currentPort = string.IsNullOrWhiteSpace(currentPrinterName)
+            ? null
+            : SafeGetPrinterPort(currentPrinterName, logger);
+        var targetPort = SafeGetPrinterPort(target, logger);
+
+        var plan = ActivePrinterPlanner.Build(
+            target, targetPort, activePrinter, currentPrinterName, currentPort);
+
+        if (plan.AlreadyActive)
+        {
+            ctx.LastActivatedPrinter = target;
+            logger.Debug(
+                $"[OfficeCom] 活动打印机已是目标打印机，跳过切换: Printer={target}, ActivePrinter={activePrinter}");
+            return;
+        }
+
+        Exception? lastError = null;
+        foreach (var candidate in plan.Candidates)
+        {
+            try
+            {
+                app.ActivePrinter = candidate;
+                ctx.LastActivatedPrinter = target;
+                logger.Debug(
+                    $"[OfficeCom] 活动打印机已切换到目标: Printer={target}, 写法=[{candidate}]");
+                return;
+            }
+            catch (Exception ex) when (ex is not BusinessException)
+            {
+                lastError = ex;
+                logger.Debug($"设置活动打印机 [{candidate}] 失败，尝试下一种写法: {ex.Message}");
+            }
+        }
+
+        var activeText = string.IsNullOrWhiteSpace(activePrinter) ? "未知" : activePrinter;
+        var triedText = plan.Candidates.Count == 0 ? "-" : string.Join(" / ", plan.Candidates);
+        throw new BusinessException(ErrorCodes.PRINT_FAILED,
+            $"打印失败：无法将打印任务切换到所选打印机 [{target}]（{lastError?.Message ?? "未知原因"}）。" +
+            $"当前活动打印机=[{activeText}]，已尝试写法=[{triedText}]。请确认该打印机已正确安装且可用。",
+            lastError!);
+    }
+
+    private static string? SafeGetPrinterPort(string printerName, ILoggerService logger)
+    {
+        try
+        {
+            return PrinterDuplexHelper.GetPrinterPort(printerName);
+        }
+        catch (Exception ex)
+        {
+            logger.Debug($"读取打印机端口失败（忽略，改用其它写法候选）: Printer={printerName}, {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>

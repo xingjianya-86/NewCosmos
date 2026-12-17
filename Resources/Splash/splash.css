@@ -399,7 +399,7 @@
 }
 .dsu-logo.dsu-in {
   opacity: 1;
-  height: 118px;
+  height: 132px;
 }
 .dsu-logo svg {
   width: 84px;
@@ -414,14 +414,16 @@
   text-indent: 0.58em;
   color: var(--dsu-ink-soft);
 }
+/* 标识下方的一句话（.dsu-dots 类名沿用，原为虚线装饰；现显示品牌欢迎语） */
 .dsu-dots {
-  margin-top: 9px;
-  height: 2px;
-  width: 96px;
-  background-image: radial-gradient(circle, var(--dsu-ink) 40%, transparent 42%);
-  background-size: 12px 2px;
-  background-repeat: repeat-x;
-  opacity: 0.5;
+  margin-top: 8px;
+  font-family: var(--dsu-mono);
+  font-size: 10px;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+  color: var(--dsu-ink-soft);
+  opacity: 0.84;
+  white-space: nowrap;
 }
 
 /* 右下角等宽信息行（对应参考片 "· ID CONFIRMED : JOYC"）
@@ -1182,3 +1184,36 @@
     /* —— 按钮英文与提示收紧 —— */
     .dsu-btn-en { letter-spacing: 0.14em; }
   }
+
+/* ── 终幕前奏：星尘闭眼视频（scenes/scene-stardust.js，app.ini SplashVideo）──
+   z-index 29：压住中央状态区/准星/机框/页脚，但低于 SKIP(30) 与 WELCOME(30)、
+   黑幕(40)、闪白(60)，右上角跳过始终可见可点。 */
+.dsu-stardust {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 360ms ease, visibility 0s linear 360ms;
+}
+.dsu-stardust.dsu-in {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 360ms ease, visibility 0s linear 0s;
+}
+.dsu-stardust-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+/* 竖屏 / 窄屏（手机）不裁人物：整帧 contain，左右留黑 */
+@media (max-aspect-ratio: 4/3) {
+  .dsu-stardust-video { object-fit: contain; }
+}
+/* 视频期间底是黑的：SKIP 换成浅色，避免深色字看不见 */
+#dsh-startup-root.dsu-stardust-on .dsu-skip { color: rgba(255, 255, 255, 0.82); }
+#dsh-startup-root.dsu-stardust-on .dsu-skip:hover { color: #fff; border-color: rgba(255, 255, 255, 0.35); }

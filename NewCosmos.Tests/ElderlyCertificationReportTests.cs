@@ -1,4 +1,6 @@
 using NewCosmos.Constants;
+using NewCosmos.Helpers;
+using NewCosmos.Models.Entities;
 using NewCosmos.Models.Results;
 using NewCosmos.Services.Domain.ElderlyBenefits;
 using Xunit;
@@ -122,5 +124,50 @@ public class ElderlyCertificationReportTests
         Assert.Equal("合计", row.Get("TownName"));
         Assert.Equal(0, row.Get("Total"));
         Assert.Equal(0m, row.Get("CertificationRate"));
+    }
+
+    [Theory]
+    [InlineData("黑龙江省|牡丹江市|林口县|柳树镇|宝山村村民委员会", "柳树镇", "宝山村村民委员会")]
+    [InlineData("黑龙江省|牡丹江市|林口县|柳树镇|", "柳树镇", "")]
+    [InlineData("牡丹江市林口县柳树镇双河村委会", "", "")]   // 非五段：不猜，返回空
+    [InlineData("", "", "")]
+    [InlineData(null, "", "")]
+    public void AddressHelper_ParsesFiveSegmentAddress(
+        string? address, string expectedTown, string expectedVillage)
+    {
+        var (town, village) = ElderlyCertificationAddressHelper.Parse(address);
+
+        Assert.Equal(expectedTown, town);
+        Assert.Equal(expectedVillage, village);
+    }
+
+    [Fact]
+    public void BuildUnverifiedRows_EmptyTownVillage_FallsBackToAddressSegments()
+    {
+        var campaign = new ElderlyCertCampaign
+        {
+            PeriodEnd = new DateTime(2026, 12, 31),
+            DeadlineStopOffset = 1,
+        };
+        var source = new List<ElderlyCertificationUnverifiedSourceRow>
+        {
+            new()
+            {
+                IdCard = "231025194409094911",
+                Name = "测试",
+                CertStatus = ElderlyCertificationConstants.CertStatusPending,
+                EvidenceStatus = ElderlyCertificationConstants.EvidenceStatusNone,
+                StopDecision = ElderlyCertificationConstants.StopDecisionNone,
+                TownName = null,
+                VillageName = null,
+                HukouAddress = "黑龙江省|牡丹江市|林口县|柳树镇|宝山村村民委员会",
+            }
+        };
+
+        var rows = ElderlyCertificationReportService.BuildUnverifiedRows(source, campaign);
+
+        var row = Assert.Single(rows);
+        Assert.Equal("柳树镇", row.Get("TownName"));
+        Assert.Equal("宝山村村民委员会", row.Get("VillageName"));
     }
 }

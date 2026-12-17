@@ -1,4 +1,5 @@
 using NewCosmos.Constants;
+using NewCosmos.Helpers;
 using NewCosmos.Models.Exceptions;
 using NewCosmos.Models.Options;
 using System.Globalization;
@@ -31,6 +32,7 @@ public class ConfigService : IConfigService
     private NetworkOptions _networkOptions = null!;
     private UpdateOptions _updateOptions = null!;
     private DocumentOutputOptions? _documentOutputOptions;
+    private PhotoCornerOptions? _photoCornerOptions;
 
     /// <summary>INI 文件内容缓存：app.ini 会被 4 个 Get*Options 各读一遍，缓存后进程内只读一次磁盘</summary>
     private readonly Dictionary<string, string[]> _iniLinesCache = new(StringComparer.OrdinalIgnoreCase);
@@ -466,6 +468,10 @@ public class ConfigService : IConfigService
                     // 启动动画音频（真声台词 + 音效）：现场静音分发用。
                     _appOptions.SplashSound = ParseSwitch(value, defaultValue: true, key);
                     break;
+                case "SplashVideo":
+                    // 终幕前奏视频（星尘闭眼，默认开）：关闭后验证序列走完直接进终幕。
+                    _appOptions.SplashVideo = ParseSwitch(value, defaultValue: true, key);
+                    break;
                 case "SplashSpeed":
                     // 速度倍率（0.35–3；1 = 原速）。非法值回退默认并告警。
                     if (double.TryParse(value, NumberStyles.Float,
@@ -584,7 +590,7 @@ public class ConfigService : IConfigService
 
 #if ANDROID
     /// <summary>
-    /// Android 首装时的默认数据库主机探测：取 network.ini 中配置的 ZeroTier 数据库地址；
+    /// Android 首装时的默认数据库主机探测：取 network.ini 中配置的数据库地址；
     /// 空值或回环地址视为"尚未配置"，退回 127.0.0.1 交给配置向导填写。
     /// </summary>
     private string ProbeDefaultDatabaseHost()
@@ -618,7 +624,7 @@ public class ConfigService : IConfigService
         {
 #if ANDROID
             // Android: 首次启动无 database.ini。这里不再写死 127.0.0.1（回环地址指向手机自身，必然连不上），
-            // 改为按预定网络环境探测：优先取 network.ini 中配置的 ZeroTier 数据库地址；
+            // 改为按预定网络环境探测：优先取 network.ini 中配置的数据库地址；
             // 仅当它也未配置/仍是回环时才退回 127.0.0.1，等待配置向导填写。
             var probedHost = ProbeDefaultDatabaseHost();
             Serilog.Log.Information("[ConfigService] database.ini 不存在，按网络环境探测数据库主机: Host={Host}", probedHost);
@@ -1065,6 +1071,7 @@ public class ConfigService : IConfigService
         var filePath = Path.Combine(_configDirectory, "network.ini");
 
         // 可选文件：缺失时使用默认值（不影响启动）
+        // 只读取 Cosmos 自身需要的连接项；ZeroTier 网络接入字段已随工具独立移除。
         if (File.Exists(filePath))
         {
             foreach (var line in ReadIniLines(filePath))
@@ -1080,13 +1087,8 @@ public class ConfigService : IConfigService
                 var value = parts[1].Trim();
                 switch (key)
                 {
-                    case "Mode": _networkOptions.Mode = value; break;
-                    case "PrivateNetworkId": _networkOptions.PrivateNetworkId = value; break;
-                    case "MoonId": _networkOptions.MoonId = value; break;
-                    case "PublicNetworkId": _networkOptions.PublicNetworkId = value; break;
                     case "DbHost": _networkOptions.DbHost = value; break;
                     case "DbPort": if (int.TryParse(value, out var port)) _networkOptions.DbPort = port; break;
-                    case "WebControllerUrl": _networkOptions.WebControllerUrl = value; break;
                     case "OcrServiceUrl": _networkOptions.OcrServiceUrl = value; break;
                     case "AmapKey": _networkOptions.AmapKey = value; break;
                 }
@@ -1097,29 +1099,7 @@ public class ConfigService : IConfigService
             Serilog.Log.Information("[ConfigService] network.ini 不存在，使用默认网络配置");
         }
 
-        // app.ini [Network]：ZeroTier CLI / 管理令牌路径覆盖（按 key 全文件匹配；
-        // 留空则 NetworkAccessService 使用内置默认路径）
-        var appIniPath = Path.Combine(_configDirectory, "app.ini");
-        if (File.Exists(appIniPath))
-        {
-            foreach (var line in ReadIniLines(appIniPath))
-            {
-                var trimmed = line.Trim();
-                if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#') || trimmed.StartsWith('['))
-                    continue;
-
-                var parts = trimmed.Split('=', 2);
-                if (parts.Length != 2) continue;
-
-                switch (parts[0].Trim())
-                {
-                    case "ZeroTierCliPaths": _networkOptions.ZeroTierCliPaths = parts[1].Trim(); break;
-                    case "ZeroTierTokenPath": _networkOptions.ZeroTierTokenPath = parts[1].Trim(); break;
-                }
-            }
-        }
-
-        Serilog.Log.Information("[ConfigService] 网络配置加载完成: Mode={Mode}", _networkOptions.Mode);
+        Serilog.Log.Information("[ConfigService] 网络配置加载完成: DbHost={DbHost}", _networkOptions.DbHost);
         return _networkOptions;
     }
 
@@ -1183,34 +1163,6 @@ public class ConfigService : IConfigService
         Serilog.Log.Information("[ConfigService] 在线更新配置加载完成: Enabled={Enabled}, Urls={UrlCount}",
             _updateOptions.Enabled, _updateOptions.ManifestUrls.Count);
         return _updateOptions;
-    }
-
-    public void SaveNetworkOptions(NetworkOptions options)
-    {
-        EnsureConfigDirectoryExists();
-        var filePath = Path.Combine(_configDirectory, "network.ini");
-
-        var sb = new global::System.Text.StringBuilder();
-        sb.AppendLine("# 网络接入配置（ZeroTier）");
-        sb.AppendLine("# Mode: Public=公共服务器(ZeroTier Central) / Private=私有化服务器(自建控制器)");
-        sb.AppendLine("# 由「系统配置向导 - 网络接入」自动维护；本文件不含密钥。");
-        sb.AppendLine();
-        sb.AppendLine("[Network]");
-        sb.AppendLine($"Mode={options.Mode}");
-        sb.AppendLine($"PrivateNetworkId={options.PrivateNetworkId}");
-        sb.AppendLine($"MoonId={options.MoonId}");
-        sb.AppendLine($"PublicNetworkId={options.PublicNetworkId}");
-        sb.AppendLine($"DbHost={options.DbHost}");
-        sb.AppendLine($"DbPort={options.DbPort}");
-        sb.AppendLine($"WebControllerUrl={options.WebControllerUrl}");
-        sb.AppendLine($"OcrServiceUrl={options.OcrServiceUrl}");
-        sb.AppendLine($"AmapKey={options.AmapKey}");
-
-        File.WriteAllText(filePath, sb.ToString(),
-            new global::System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        lock (_iniCacheLock) { _iniLinesCache.Remove(filePath); }
-        _networkOptions = options;
-        Serilog.Log.Information("[ConfigService] 网络配置已保存: Mode={Mode}", options.Mode);
     }
 
     public void UpdateDatabaseEndpoint(string host, int port)
@@ -1326,7 +1278,7 @@ public class ConfigService : IConfigService
         var generated = new List<string>();
 
         // 网络配置先落盘：database.ini 的默认主机取 network.ini 的 DbHost
-        // （默认 127.0.0.1；私有化/远程部署可在网络接入页配置后同步）
+        // （默认 127.0.0.1；私有化/远程部署可在 database.ini 或配置向导中填写）
         var networkDbHost = GetNetworkOptions().DbHost?.Trim() ?? string.Empty;
         var databaseIniContent = string.IsNullOrWhiteSpace(networkDbHost)
             ? DefaultDatabaseIni
@@ -1543,19 +1495,14 @@ public class ConfigService : IConfigService
         TablePrefixFilter=nc_
         """;
 
-    /// <summary>network.ini 默认模板（网络接入配置，可选文件）</summary>
+    /// <summary>network.ini 默认模板（Cosmos 连接配置，可选文件；ZeroTier 客户端管理已独立为 ZTManager）</summary>
     private const string DefaultNetworkIni = """
-        # 网络接入配置（ZeroTier）
-        # Mode: Public=公共服务器(ZeroTier Central) / Private=私有化服务器(自建控制器)
+        # 网络与连接配置（数据库地址 / 内网识别服务 / 高德 Key）
+        # 此文件仅由 Cosmos 使用，不包含任何密钥。
 
         [Network]
-        Mode=Private
-        PrivateNetworkId=
-        MoonId=
-        PublicNetworkId=
         DbHost=127.0.0.1
         DbPort=5432
-        WebControllerUrl=
         # 内网证件 OCR 识别服务地址（deploy\ocr\ocr_api.py；空=不启用识别）
         OcrServiceUrl=
         # 高德 Web 服务 Key（村屯坐标在线定位/照片水印经纬度；空=回退 Nominatim）
@@ -1708,6 +1655,35 @@ public class ConfigService : IConfigService
     {
         public int? TempFileRetentionHours { get; set; }
         public int? MaxTempFiles { get; set; }
+    }
+
+    public PhotoCornerOptions GetPhotoCornerOptions()
+    {
+        if (_photoCornerOptions != null)
+            return _photoCornerOptions;
+
+        var options = new PhotoCornerOptions();
+        var filePath = Path.Combine(_configDirectory, "print_settings.yaml");
+
+        try
+        {
+            if (File.Exists(filePath))
+                options = PhotoCornerConfigParser.Parse(File.ReadAllText(filePath));
+        }
+        catch (Exception ex)
+        {
+            // 配置错误不阻断打印：回退默认值并告警（与 document_output.yaml 同口径）
+            Serilog.Log.Warning(ex, "[ConfigService] 解析 print_settings.yaml 照片特殊位置失败，回退默认值");
+            options = new PhotoCornerOptions();
+        }
+
+        options.Normalize();
+        Serilog.Log.Information(
+            "[ConfigService] 照片特殊位置: Corner={Corner}, {Width}×{Height}mm, 距边 {MarginX}/{MarginY}mm",
+            options.Corner, options.WidthMm, options.HeightMm, options.MarginXMm, options.MarginYMm);
+
+        _photoCornerOptions = options;
+        return options;
     }
 
     public DocumentOutputOptions GetDocumentOutputOptions()

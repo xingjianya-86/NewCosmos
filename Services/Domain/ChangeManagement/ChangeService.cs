@@ -111,6 +111,12 @@ public class EconomicReviewContext
     /// 覆写前的收入分项旧值（与 Application 列同名同口径：务工/经营/财产/转移/其他/刚性为月值，赡养/土地/补贴为年值）
     /// </summary>
     public IncomeComponentValues? OldComponents { get; set; }
+
+    /// <summary>复核工作档模式：旧档未改动，只要草稿与旧档存在数据差异就必须生成新档并停旧档。</summary>
+    public bool ForceRebuild { get; set; }
+
+    /// <summary>复核工作新档 ID（&gt;0 时最终提交原地定稿该草稿并停旧档，不再新建第二份档案）。</summary>
+    public long WorkingDraftId { get; set; }
 }
 
 /// <summary>
@@ -230,6 +236,12 @@ public class MemberChangeContext
     public decimal NewRigidExpenditure { get; set; }
     public int NewFamilySize { get; set; }
     public string OperatorName { get; set; } = string.Empty;
+
+    /// <summary>入口版本（旧档加载时 updated_at）：提交时作乐观并发校验，null 不校验。</summary>
+    public DateTime? ExpectedUpdatedAt { get; set; }
+
+    /// <summary>成员变更工作草稿 ID（&gt;0 时原地定稿该草稿并停旧档，旧档关联数据全程不改）。</summary>
+    public long WorkingDraftId { get; set; }
 }
 
 /// <summary>
@@ -481,6 +493,17 @@ public interface IChangeService
     Task<Result<ChangeResult>> ExecuteEconomicReviewAsync(EconomicReviewContext context, CancellationToken ct = default);
 
     /// <summary>
+    /// 为复核/变更流程创建工作副本（独立 Draft 新档，复制主表+成员+经济明细+调查+照料人），
+    /// 不停止旧档案、不改动旧档任何数据；已存在时由调用方先查后复用。
+    /// </summary>
+    Task<Result<long>> CreateWorkingDraftAsync(
+        long sourceApplicationId, string chainType, string operatorName, CancellationToken ct = default);
+
+    /// <summary>查找旧档已有的工作草稿（同一旧档同一链类型只保留一个未删除 Draft），无则返回 null。</summary>
+    Task<Result<long?>> FindWorkingDraftAsync(
+        long sourceApplicationId, string chainType, CancellationToken ct = default);
+
+    /// <summary>
     /// 执行家庭成员变更（增员/减员后重新认定，停旧建新）
     /// </summary>
     Task<Result<ChangeResult>> ExecuteMemberChangeAsync(MemberChangeContext context, CancellationToken ct = default);
@@ -534,6 +557,11 @@ public interface IChangeService
     /// 档案输出据此追加《变更告知书》并装配"停止/停止享受"字段（理由含死亡日期）。
     /// </summary>
     Task<Result<HouseholdDeathStopRecord?>> GetLatestHouseholdDeathStopRecordAsync(long applicationId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 查询最近一条触发停保的变更记录原因（change_reason；停发原因为空时回退明细用），无记录返回 null。
+    /// </summary>
+    Task<Result<string?>> GetLatestTriggeredStopReasonAsync(long applicationId, CancellationToken ct = default);
 
     /// <summary>
     /// 查询最近一条触发停保的 CategoryStop 变更记录（档案告知书字段装配用；无则 Value 为 null）
@@ -659,6 +687,9 @@ public class HouseholdDeathStopRecord
 {
     /// <summary>死亡日期（= change_record.change_date，办理时写入的业务日期）</summary>
     public DateTime DeathDate { get; set; }
+
+    /// <summary>死亡原因（nc_biz_death_records.death_reason；特困取消备案表停发原因补全为「户主死亡（…）」用）</summary>
+    public string DeathReason { get; set; } = string.Empty;
 }
 
 /// <summary>

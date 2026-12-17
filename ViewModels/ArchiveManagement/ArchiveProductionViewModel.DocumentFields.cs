@@ -471,7 +471,9 @@ public partial class ArchiveProductionViewModel
         }
         var businessDate = ArchiveAnchorHelper.ResolveBusinessAnchorDate(
             applicationDate, surveyDate, (appCycle.Year, appCycle.Month), surveyCycle);
-        var tl = _timelineService.GetTimelineForApplicationDate(businessDate, TimelineType.BusinessProcess);
+        // 停旧建新复核归档（original_application_id > 0）按所在 B 线周期当月工单算（不改按会议日顺延）；
+        // 普通申请仍走 GetTimelineForApplicationDate，与表单批次顺延校验同源。
+        var tl = _timelineService.GetArchiveTimeline(businessDate, app.OriginalApplicationId > 0);
         return (businessDate, tl);
     }
 

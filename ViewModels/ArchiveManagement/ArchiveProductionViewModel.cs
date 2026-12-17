@@ -593,6 +593,9 @@ public partial class ArchiveProductionViewModel : ViewModelBase
             [FieldKeys.APPLICANT_ID_CARD] = detail.ApplicantIdCard,
             [FieldKeys.APPLICANT_ID_TYPE] = GetIdTypeDisplay(detail.ApplicantIdType),
             [FieldKeys.FAMILY_ADDRESS] = fullAddress,
+            // 资产核查只有家庭住址：户籍地址取家庭住址，居住地址取核查记录新列（2026-12-12）
+            [FieldKeys.HUKOU_ADDRESS] = fullAddress,
+            [FieldKeys.RESIDENCE_ADDRESS] = detail.ResidenceAddress,
             [FieldKeys.COMMUNITY] = detail.Community,
             [FieldKeys.APPLICATION_REASON] = GetApplicationReasonDisplay(detail.ApplicationReason),
             [FieldKeys.APPLICATION_DATE] = detail.ApplicationDate.ToString("yyyy-MM-dd"),
@@ -745,6 +748,8 @@ public partial class ArchiveProductionViewModel : ViewModelBase
         var reviewEffective = new DateTime(tl.CycleEndDate.Year, tl.CycleEndDate.Month, 1).AddMonths(1).ToString("M月d日");
         var surveyDate = ResolveSurveyDate(tl, _cachedHouseholdSurvey?.SurveyDate, applicationDate);
         var hukouAddress = await ResolveHukouAddressAsync(app);
+        var hukouParts = await ResolveHukouRegionPartsAsync(app);
+        var institutionInfo = await ResolveInstitutionInfoAsync(app, CancellationToken);
 
         _fieldData = new Dictionary<string, string>
         {
@@ -752,6 +757,7 @@ public partial class ArchiveProductionViewModel : ViewModelBase
             [FieldKeys.APPLICANT_ID_CARD] = app.ApplicantIdCard,
             [FieldKeys.APPLICANT_ID_TYPE] = "居民身份证",
             [FieldKeys.FAMILY_ADDRESS] = fullAddress,
+            [FieldKeys.RESIDENCE_ADDRESS] = fullAddress,
             [FieldKeys.COMMUNITY] = app.Community ?? "",
             [FieldKeys.APPLICATION_REASON] = GetApplicationReasonDisplay(app.ApplicationReason),
             [FieldKeys.APPLICATION_DATE] = applicationDate.ToString("yyyy-MM-dd"),
@@ -783,6 +789,9 @@ public partial class ArchiveProductionViewModel : ViewModelBase
             // 文书分类文字（目录{社会救助类型}/一事一议/渐退{享受类型}）一律用复核前旧分类
             [FieldKeys.CLASSIFICATION_RESULT] = ClassificationConstants.ConvertToFullName(_docClassification),
             [FieldKeys.HUKOU_ADDRESS] = hukouAddress,
+            [FieldKeys.HUKOU_DISTRICT] = hukouParts.District,
+            [FieldKeys.HUKOU_TOWN] = hukouParts.Town,
+            [FieldKeys.HUKOU_COMMUNITY] = hukouParts.Village,
             [FieldKeys.SURVEY_DATE] = surveyDate, // SURVEY_TIME 已于 2026-10-16 批3 并入本键（config 同批迁移，供给行随之删除）
             [FieldKeys.APPLICATION_REASON_DETAIL] = "-",  // 模板10其它困难原因：需求要求固定留空为"-"
             // 家庭总收入/人均收入：城乡口径（城市=月值=年÷12、农村=年值），见 FormatIncomeByHukou
@@ -1008,9 +1017,9 @@ public partial class ArchiveProductionViewModel : ViewModelBase
             [FieldKeys.CAPABILITY_ASSESSOR] = "",  // 延迟到加载能力鉴定后填充
 
             // 集中供养协议字段
-            [FieldKeys.INSTITUTION_NAME] = "",  // 延迟到加载机构后填充
-            [FieldKeys.INSTITUTION_ADDRESS] = "",  // 延迟到加载机构后填充
-            [FieldKeys.INSTITUTION_PHONE] = "",  // 延迟到加载机构后填充
+            [FieldKeys.INSTITUTION_NAME] = institutionInfo.Name,
+            [FieldKeys.INSTITUTION_ADDRESS] = institutionInfo.Address,
+            [FieldKeys.INSTITUTION_PHONE] = institutionInfo.Phone,
             ["INSTITUTION_TOTAL_FEE"] = "",  // 延迟到加载机构后填充
             [FieldKeys.SUPPORT_START_DATE] = DateTime.Now.ToString("yyyy-MM-dd"),
             [FieldKeys.SUPPORT_END_DATE] = DateTime.Now.AddYears(1).ToString("yyyy-MM-dd"),
@@ -1331,15 +1340,19 @@ public partial class ArchiveProductionViewModel : ViewModelBase
         }
 
         // 特困供养人员取消（停止）情况表字段装配（仅停发特困档案；退出/停发时专用）：
-        // 复用 DestitutePrintDataBuilder（含年保障金额=特困供养标准×12 一次舍入），停发原因按 app.StopReason 自由文本归一。
+        // 复用 DestitutePrintDataBuilder（含年保障金额=特困供养标准×12 一次舍入）：
+        // 停发时间=整句（于{日期}停止其特困{分散|集中}供养待遇。），停发原因=详细文本（户主死亡补死亡原因）。
         try
         {
             if (string.Equals(app.Status, ApplicationStatusCodes.STOPPED, StringComparison.Ordinal)
                 && ClassificationConstants.IsCodeDestitute(app.ClassificationResult ?? string.Empty))
             {
-                var cancelReasonKey = Constants.DestituteStopReason.ResolveKeyFromText(app.StopReason);
+                var deathReason = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
+                    .ResolveDeathReasonIfNeededAsync(_changeService, app, CancellationToken);
+                var stopReasonFallback = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
+                    .ResolveStopReasonFallbackAsync(_changeService, app, CancellationToken);
                 var cancelFields = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
-                    .BuildSingleFieldsAsync(_standardConfigService, app, cancelReasonKey, CancellationToken);
+                    .BuildSingleFieldsAsync(_standardConfigService, app, deathReason, stopReasonFallback, CancellationToken);
                 // 仅补 DESTITUTE_CANCEL_* 新键；共享键（APPLICANT_NAME/FAMILY_ADDRESS/DESTITUTE_SUPPORT_TYPE…）
                 // 制作中心已按各自口径装配（FAMILY_ADDRESS 等有 code/文本双语义），此处不覆盖，避免影响封面/告知书等其它模板。
                 foreach (var kv in cancelFields)
@@ -1879,6 +1892,25 @@ if (membersResult.HasValue)
 
     // ---- 分步加载方法（用于进度弹窗） ----
 
+    /// <summary>
+    /// 供养机构信息（集中供养协议 {照料机构}）：按 application.support_institution_id 取名称/地址/电话。
+    /// 无机构 ID 或查询失败时返回空串（占位符替换为空，不残留）。
+    /// </summary>
+    private async Task<(string Name, string Address, string Phone)> ResolveInstitutionInfoAsync(NewCosmos.Models.Entities.Application app, CancellationToken ct)
+    {
+        if (app.SupportInstitutionId <= 0)
+            return (string.Empty, string.Empty, string.Empty);
+
+        var result = await _organizationService.GetByIdAsync((int)app.SupportInstitutionId, ct);
+        if (result.IsFailure || result.Value == null)
+        {
+            _logger.Warn($"供养机构查询失败（集中供养协议机构字段将为空）: Id={app.SupportInstitutionId}, {result.ErrorCode} {result.Message}");
+            return (string.Empty, string.Empty, string.Empty);
+        }
+
+        return (result.Value.Name ?? string.Empty, result.Value.Address ?? string.Empty, result.Value.Phone ?? string.Empty);
+    }
+
     private async Task<bool> LoadApplicationBasicInfoAsync(long applicationId)
     {
         var result = await _applicationService.GetByIdAsync(applicationId);
@@ -1996,6 +2028,7 @@ if (membersResult.HasValue)
         var civilAssistantName = await GetCivilAssistantNameAsync();
         var operatorIdentity = await GetOperatorIdentityAsync();
         var orgInfo = await GetOrganizationInfoAsync();
+        var institutionInfo = await ResolveInstitutionInfoAsync(app, CancellationToken);
 
         // 地址统一走文本级唯一入口（与主路径 LoadApplicationDataAsync 同口径，保证两条路径出表一致）。
         // 原实现 BuildAddressAsync(app.Community, app.Address) 把**村名**当 village_code 传 → 缓存永远 miss，
@@ -2030,6 +2063,7 @@ if (membersResult.HasValue)
         var surveyDate = ResolveSurveyDate(tl, _cachedHouseholdSurvey?.SurveyDate, applicationDate);
         var reviewEffective = new DateTime(tl.CycleEndDate.Year, tl.CycleEndDate.Month, 1).AddMonths(1).ToString("M月d日");
         var hukouAddress = await ResolveHukouAddressAsync(app);
+        var hukouParts = await ResolveHukouRegionPartsAsync(app);
 
         _fieldData = new Dictionary<string, string>
         {
@@ -2037,6 +2071,7 @@ if (membersResult.HasValue)
             [FieldKeys.APPLICANT_ID_CARD] = app.ApplicantIdCard,
             [FieldKeys.APPLICANT_ID_TYPE] = "居民身份证",
             [FieldKeys.FAMILY_ADDRESS] = fullAddress,
+            [FieldKeys.RESIDENCE_ADDRESS] = fullAddress,
             [FieldKeys.COMMUNITY] = app.Community ?? "",
             [FieldKeys.APPLICATION_REASON] = app.ApplicationReason ?? "",
             [FieldKeys.APPLICATION_DATE] = applicationDate.ToString("yyyy-MM-dd"),
@@ -2058,6 +2093,9 @@ if (membersResult.HasValue)
             // 文书分类文字一律用复核前旧分类（分步路径与主路径同口径）
             [FieldKeys.CLASSIFICATION_RESULT] = ClassificationConstants.ConvertToFullName(_docClassification),
             [FieldKeys.HUKOU_ADDRESS] = hukouAddress,
+            [FieldKeys.HUKOU_DISTRICT] = hukouParts.District,
+            [FieldKeys.HUKOU_TOWN] = hukouParts.Town,
+            [FieldKeys.HUKOU_COMMUNITY] = hukouParts.Village,
             [FieldKeys.SURVEY_DATE] = surveyDate, // SURVEY_TIME 已于 2026-10-16 批3 并入本键（config 同批迁移，供给行随之删除）
             [FieldKeys.APPLICATION_REASON_DETAIL] = "-",  // 模板10其它困难原因：需求要求固定留空为"-"
             // 家庭总收入/人均收入：城乡口径（城市=月值=年÷12、农村=年值），见 FormatIncomeByHukou
@@ -2164,9 +2202,9 @@ if (membersResult.HasValue)
             [FieldKeys.CAPABILITY_ASSESSOR] = "",
 
             // 集中供养协议字段（与主路径对齐）
-            [FieldKeys.INSTITUTION_NAME] = "",
-            [FieldKeys.INSTITUTION_ADDRESS] = "",
-            [FieldKeys.INSTITUTION_PHONE] = "",
+            [FieldKeys.INSTITUTION_NAME] = institutionInfo.Name,
+            [FieldKeys.INSTITUTION_ADDRESS] = institutionInfo.Address,
+            [FieldKeys.INSTITUTION_PHONE] = institutionInfo.Phone,
             ["INSTITUTION_TOTAL_FEE"] = "",
             [FieldKeys.SUPPORT_START_DATE] = DateTime.Now.ToString("yyyy-MM-dd"),
             [FieldKeys.SUPPORT_END_DATE] = DateTime.Now.AddYears(1).ToString("yyyy-MM-dd"),

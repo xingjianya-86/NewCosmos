@@ -5,7 +5,7 @@
              x:DataType="ViewModels.AssetVerification.MonthlyAssetAuditViewModel"
              Title="月度审核"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,*" RowSpacing="0">
 
@@ -25,56 +25,56 @@
                 <!-- 报表周期 -->
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="报表周期" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                        <Label Text="报表周期" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                         <Grid ColumnDefinitions="*,Auto,*,Auto" ColumnSpacing="8">
                             <Picker Grid.Column="0" MinimumHeightRequest="48" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding SelectedYear}" FontSize="15"/>
-                            <Label Grid.Column="1" Text="年" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="1" Text="年" FontSize="16" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                             <Picker Grid.Column="2" MinimumHeightRequest="48" ItemsSource="{Binding MonthOptions}" SelectedItem="{Binding SelectedMonth}" FontSize="15"/>
-                            <Label Grid.Column="3" Text="月" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="3" Text="月" FontSize="16" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                         </Grid>
-                        <Label Text="{Binding PeriodText}" FontSize="15" TextColor="{StaticResource Primary}"/>
+                        <Label Text="{Binding PeriodText}" FontSize="15" TextColor="{StaticResource MobilePrimary}"/>
                     </VerticalStackLayout>
                 </Border>
 
                 <!-- 核对概览统计 -->
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="核对概览" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                        <Label Text="核对概览" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10" RowSpacing="10">
                             <!-- 已提交 -->
                             <Border Grid.Column="0" Grid.Row="0" StrokeShape="RoundRectangle 10"
-                                    BackgroundColor="{StaticResource InfoSoft}" StrokeThickness="0" Padding="12,10">
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" StrokeThickness="0" Padding="12,10">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Text="已提交" FontSize="14" TextColor="{StaticResource PrimaryDark}"/>
-                                    <Label Text="{Binding SubmittedCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource PrimaryDark}"/>
+                                    <Label Text="已提交" FontSize="14" TextColor="{StaticResource MobilePrimaryDark}"/>
+                                    <Label Text="{Binding SubmittedCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource MobilePrimaryDark}"/>
                                 </VerticalStackLayout>
                             </Border>
                             <!-- 有报告 -->
                             <Border Grid.Column="1" Grid.Row="0" StrokeShape="RoundRectangle 10"
-                                    BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0" Padding="12,10">
+                                    BackgroundColor="{StaticResource MobileWarningSoft}" StrokeThickness="0" Padding="12,10">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Text="有报告" FontSize="14" TextColor="{StaticResource WarningDark}"/>
-                                    <Label Text="{Binding HasReportCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
+                                    <Label Text="有报告" FontSize="14" TextColor="{StaticResource MobileWarningText}"/>
+                                    <Label Text="{Binding HasReportCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource MobileWarningText}"/>
                                 </VerticalStackLayout>
                             </Border>
                             <!-- 已完成 -->
                             <Border Grid.Column="0" Grid.Row="1" StrokeShape="RoundRectangle 10"
-                                    BackgroundColor="{StaticResource SuccessSoft}" StrokeThickness="0" Padding="12,10">
+                                    BackgroundColor="{StaticResource MobileSuccessSoft}" StrokeThickness="0" Padding="12,10">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Text="已完成" FontSize="14" TextColor="{StaticResource SecondaryDark}"/>
-                                    <Label Text="{Binding ArchivedCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource SecondaryDark}"/>
+                                    <Label Text="已完成" FontSize="14" TextColor="{StaticResource MobileTextPrimary}"/>
+                                    <Label Text="{Binding ArchivedCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                                 </VerticalStackLayout>
                             </Border>
                             <!-- 已拒绝 -->
                             <Border Grid.Column="1" Grid.Row="1" StrokeShape="RoundRectangle 10"
-                                    BackgroundColor="{StaticResource DangerSoft}" StrokeThickness="0" Padding="12,10">
+                                    BackgroundColor="{StaticResource MobileDangerSoft}" StrokeThickness="0" Padding="12,10">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Text="已拒绝" FontSize="14" TextColor="{StaticResource Error}"/>
-                                    <Label Text="{Binding RejectedCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Error}"/>
+                                    <Label Text="已拒绝" FontSize="14" TextColor="{StaticResource MobileDanger}"/>
+                                    <Label Text="{Binding RejectedCount}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource MobileDanger}"/>
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
-                        <Label HorizontalOptions="End" TextColor="{StaticResource TextSecondary}" FontSize="14"
+                        <Label HorizontalOptions="End" TextColor="{StaticResource MobileTextSecondary}" FontSize="14"
                                Text="{Binding TotalCount, StringFormat='总计 {0} 条'}"/>
                     </VerticalStackLayout>
                 </Border>
@@ -83,9 +83,9 @@
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16">
                     <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Text="待核对人员" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
-                            <Border Grid.Column="1" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource InfoSoft}" StrokeThickness="0" Padding="10,4" VerticalOptions="Center">
-                                <Label Text="{Binding MatchTasks.Count}" FontSize="15" TextColor="{StaticResource PrimaryDark}" FontAttributes="Bold"/>
+                            <Label Text="待核对人员" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center"/>
+                            <Border Grid.Column="1" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobilePrimarySoft}" StrokeThickness="0" Padding="10,4" VerticalOptions="Center">
+                                <Label Text="{Binding MatchTasks.Count}" FontSize="15" TextColor="{StaticResource MobilePrimaryDark}" FontAttributes="Bold"/>
                             </Border>
                         </Grid>
 
@@ -94,7 +94,7 @@
                             <Entry Grid.Column="0" Placeholder="搜索姓名/身份证号" Text="{Binding SearchKeyword}"
                                    MinimumHeightRequest="48" FontSize="15"/>
                             <Button Grid.Column="1" Text="搜索" FontSize="14" Padding="14,0" HeightRequest="38"
-                                    BackgroundColor="{StaticResource Primary}" TextColor="White" CornerRadius="6"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White" CornerRadius="6"
                                     Command="{Binding SearchCommand}"/>
                         </Grid>
 
@@ -103,19 +103,19 @@
                             <CollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="AssetVerificationTask">
                                     <Border Padding="12" Margin="0,4" StrokeShape="RoundRectangle 10"
-                                            BackgroundColor="{StaticResource Background}" StrokeThickness="0">
+                                            BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0">
                                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4">
                                             <Label Grid.Column="0" Grid.Row="0" Text="{Binding ArchiveName}" FontSize="16"
-                                                   FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                                                   FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center"/>
                                             <Border Grid.Column="1" Grid.Row="0" StrokeShape="RoundRectangle 8"
-                                                    BackgroundColor="{StaticResource InfoSoft}" StrokeThickness="0" Padding="8,2" VerticalOptions="Center">
-                                                <Label Text="{Binding StatusDisplay}" FontSize="14" TextColor="{StaticResource PrimaryDark}"/>
+                                                    BackgroundColor="{StaticResource MobilePrimarySoft}" StrokeThickness="0" Padding="8,2" VerticalOptions="Center">
+                                                <Label Text="{Binding StatusDisplay}" FontSize="14" TextColor="{StaticResource MobilePrimaryDark}"/>
                                             </Border>
                                             <Label Grid.Column="0" Grid.Row="1" Text="{Binding ArchiveIdCard}" FontSize="14"
-                                                   TextColor="{StaticResource TextTertiary}" Margin="0,2,0,0"/>
+                                                   TextColor="{StaticResource MobileTextTertiary}" Margin="0,2,0,0"/>
                                             <Button Grid.Column="1" Grid.Row="1" Text="不予认定" FontSize="14"
                                                     Padding="10,2" HeightRequest="28" CornerRadius="6"
-                                                    BackgroundColor="{StaticResource DangerSoft}" TextColor="{StaticResource Error}"
+                                                    BackgroundColor="{StaticResource MobileDangerSoft}" TextColor="{StaticResource MobileDanger}"
                                                     IsVisible="{Binding CanReject}"
                                                     Command="{Binding Source={RelativeSource AncestorType={x:Type ViewModels.AssetVerification.MonthlyAssetAuditViewModel}}, Path=RejectCheckCommand}"
                                                     CommandParameter="{Binding .}"/>
@@ -124,7 +124,7 @@
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
                             <CollectionView.EmptyView>
-                                <Label Text="暂无待核对人员" TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center" Margin="0,24"/>
+                                <Label Text="暂无待核对人员" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,24"/>
                             </CollectionView.EmptyView>
                         </CollectionView>
                     </VerticalStackLayout>
@@ -133,28 +133,28 @@
                 <!-- 批量上传 -->
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="批量上传" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                        <Label Text="批量上传" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                            <Border Grid.Column="0" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0" Padding="12,8">
+                            <Border Grid.Column="0" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileWarningSoft}" StrokeThickness="0" Padding="12,8">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Text="待上传" FontSize="14" TextColor="{StaticResource WarningDark}"/>
-                                    <Label Text="{Binding UploadPendingCount}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource WarningDark}"/>
+                                    <Label Text="待上传" FontSize="14" TextColor="{StaticResource MobileWarningText}"/>
+                                    <Label Text="{Binding UploadPendingCount}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource MobileWarningText}"/>
                                 </VerticalStackLayout>
                             </Border>
-                            <Border Grid.Column="1" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource DangerSoft}" StrokeThickness="0" Padding="12,8">
+                            <Border Grid.Column="1" StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileDangerSoft}" StrokeThickness="0" Padding="12,8">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Text="失败" FontSize="14" TextColor="{StaticResource Error}"/>
-                                    <Label Text="{Binding UploadErrorCount}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource Error}"/>
+                                    <Label Text="失败" FontSize="14" TextColor="{StaticResource MobileDanger}"/>
+                                    <Label Text="{Binding UploadErrorCount}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource MobileDanger}"/>
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
                         <Button Text="选择文件夹并批量上传" HeightRequest="48" FontSize="16" CornerRadius="10"
-                                BackgroundColor="{StaticResource Primary}" TextColor="White"
+                                BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                                 Command="{Binding BatchUploadCommand}"
                                 IsEnabled="{Binding IsUploading, Converter={StaticResource BoolToInverseConverter}}"/>
                         <Grid IsVisible="{Binding IsUploading}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <ProgressBar Grid.Column="0" Progress="{Binding UploadProgressPercent}" HeightRequest="14"/>
-                            <Label Grid.Column="1" Text="{Binding UploadProgressText}" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                            <Label Grid.Column="1" Text="{Binding UploadProgressText}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -163,8 +163,8 @@
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16"
                         IsVisible="{Binding HasSelectedMatchTask}">
                     <VerticalStackLayout Spacing="6">
-                        <Label Text="比对信息" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
-                        <Label Text="{Binding MatchInfoText}" FontSize="15" TextColor="{StaticResource TextPrimary}"/>
+                        <Label Text="比对信息" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobilePrimary}"/>
+                        <Label Text="{Binding MatchInfoText}" FontSize="15" TextColor="{StaticResource MobileTextPrimary}"/>
                     </VerticalStackLayout>
                 </Border>
 

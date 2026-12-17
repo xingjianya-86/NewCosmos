@@ -111,6 +111,7 @@
         return askIntent().then(function (mode) {
           if (mode === 'skip') { requestSkip(); return null }
           return A.scenes.verify.stepLoop(rt)
+            .then(function () { return A.scenes.stardust.play(rt) })
             .then(function () { return A.scenes.finale.play(rt) })
         })
       })

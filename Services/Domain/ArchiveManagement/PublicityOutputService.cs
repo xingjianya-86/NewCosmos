@@ -504,7 +504,9 @@ public class PublicityOutputService : BaseService, IPublicityOutputService
                         ELSE COALESCE(classification_result, '')
                     END AS category,
                     applicant_name, applicant_id_card, COALESCE(applicant_phone, '') AS phone,
-                    COALESCE(address, '') AS address, COALESCE(community, '') AS community,
+                    -- 公示按户籍地址归村：现住 address/community 会把人归到海林市等居住地
+                    COALESCE(NULLIF(a.hukou_address, ''), address, '') AS address,
+                    COALESCE(NULLIF(v.village_name, ''), community, '') AS community,
                     COALESCE(NULLIF(confirmed_family_size, 0), family_size, 0) AS guarantee_size,
                     COALESCE(household_monthly_guarantee_amount, 0) AS base_amount,
                     COALESCE(classified_subsidy_amount, 0) AS family_classified,
@@ -512,7 +514,8 @@ public class PublicityOutputService : BaseService, IPublicityOutputService
                     COALESCE(caregiver_subsidy_amount, 0) AS care_cost,
                     COALESCE(total_guarantee_amount, 0) AS total_amount,
                     COALESCE(application_reason, '') AS remark
-                  FROM nc_biz_applications
+                  FROM nc_biz_applications a
+                  LEFT JOIN nc_regions_villages v ON v.id = a.hukou_village_id
                  WHERE status = $2
                    AND (stop_date IS NULL OR stop_date >= $1::date)
                    AND deleted_at IS NULL";
@@ -538,14 +541,15 @@ public class PublicityOutputService : BaseService, IPublicityOutputService
             SELECT '一事一议' AS category,
                    a.applicant_name, a.applicant_id_card,
                    COALESCE(a.applicant_phone, '') AS phone,
-                   COALESCE(a.address, '') AS address,
-                   COALESCE(a.community, '') AS community,
+                   COALESCE(NULLIF(a.hukou_address, ''), a.address, '') AS address,
+                   COALESCE(NULLIF(v.village_name, ''), a.community, '') AS community,
                    COALESCE(NULLIF(a.confirmed_family_size, 0), a.family_size, 0) AS guarantee_size,
                    0 AS base_amount, 0 AS family_classified, 0 AS person_classified,
                    0 AS care_cost, 0 AS total_amount,
                    '一事一议长期公示' AS remark
               FROM nc_biz_special_approval_forms f
               JOIN nc_biz_applications a ON a.id = f.application_id
+               LEFT JOIN nc_regions_villages v ON v.id = a.hukou_village_id
              WHERE f.is_long_term_publicized = TRUE
                AND f.deleted_at IS NULL
                AND a.deleted_at IS NULL

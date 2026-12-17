@@ -1,5 +1,6 @@
 using NewCosmos.Constants;
 using NewCosmos.Helpers;
+using NewCosmos.Services.Domain.ChangeManagement;
 using NewCosmos.Services.System;
 using Globalization = global::System.Globalization;
 using ApplicationEntity = NewCosmos.Models.Entities.Application;
@@ -10,6 +11,8 @@ namespace NewCosmos.Services.Domain.SocialAssistance;
 /// 特困供养人员取消（停止）情况表字段构建器：把被停止的特困档案转换为模板 FieldData 字典。
 /// 仿 <see cref="ElderlyBenefits.ElderlyPrintDataBuilder"/>（纯静态）：姓名/性别/年龄/身份证/住址复用通用键，
 /// 保障类型复用 DESTITUTE_SUPPORT_TYPE，年保障金额/停发原因/停发时间/业务审批时间走 DESTITUTE_CANCEL_* 新键。
+/// 2026-12-17 起：停发时间输出整句（于{日期}停止其特困{分散|集中}供养待遇。），
+/// 停发原因输出详细文本（app.StopReason，户主死亡补死亡原因），不再输出 5 行 ☑/□ 勾选。
 /// 年保障金额 = 特困供养标准(月)×12（§9 一次舍入）在本类单点计算，供退出直出服务与档案制作中心复用，避免双实现。
 /// </summary>
 public static class DestitutePrintDataBuilder
@@ -17,12 +20,63 @@ public static class DestitutePrintDataBuilder
     /// <summary>
     /// 装配取消备案表字段（含年保障金额计算）：从 nc_config_standards 取特困供养标准（城乡×集中/分散）×12。
     /// 标准缺失/异常时年保障金额留空（不打印推测值），其余字段照常装配。供制作中心/退出直出共用。
+    /// deathReason：最近一次户主死亡整户停止记录的死亡原因（仅停发原因为空或「户主死亡」时用于补全，可为 null）。
     /// </summary>
     public static async Task<Dictionary<string, string>> BuildSingleFieldsAsync(
-        IStandardConfigService standardConfig, ApplicationEntity app, string? stopReasonKey, CancellationToken ct = default)
+        IStandardConfigService standardConfig, ApplicationEntity app,
+        string? deathReason = null, string? stopReasonFallback = null, CancellationToken ct = default)
     {
         var annual = await ComputeAnnualGuaranteeAmountAsync(standardConfig, app, ct);
-        return BuildSingleFields(app, stopReasonKey, annual);
+        return BuildSingleFields(app, deathReason, stopReasonFallback, annual);
+    }
+
+    /// <summary>
+    /// 仅在停发原因为空或「户主死亡」时查询最近一条户主死亡整户停止记录的死亡原因（death_reason），
+    /// 供停发原因补全为「户主死亡（因病自然死亡）」；其他停保原因不查库。查询失败只告警，不阻断出表。
+    /// </summary>
+    public static async Task<string?> ResolveDeathReasonIfNeededAsync(
+        IChangeService changeService, ApplicationEntity app, CancellationToken ct = default)
+    {
+        var reason = (app.StopReason ?? string.Empty).Trim();
+        var needDeath = reason.Length == 0
+            || string.Equals(reason, ChangeReasonTypeConstants.HeadDeceased, StringComparison.Ordinal);
+        if (!needDeath)
+            return null;
+
+        try
+        {
+            var res = await changeService.GetLatestHouseholdDeathStopRecordAsync(app.Id, ct);
+            return res.IsSuccess && res.Value != null ? res.Value.DeathReason : null;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex,
+                "[DestitutePrintDataBuilder] 查询户主死亡记录失败，停发原因按停保原因输出: ApplicationId={Id}", app.Id);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 停发原因为空时的兜底：取最近一条触发停保的变更记录原因（change_reason）；有停发原因不查库。
+    /// 查询失败只告警，最终由 BuildReasonText 回退「其他」。
+    /// </summary>
+    public static async Task<string?> ResolveStopReasonFallbackAsync(
+        IChangeService changeService, ApplicationEntity app, CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(app.StopReason))
+            return null;
+
+        try
+        {
+            var res = await changeService.GetLatestTriggeredStopReasonAsync(app.Id, ct);
+            return res.IsSuccess ? res.Value : null;
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex,
+                "[DestitutePrintDataBuilder] 查询停保变更记录原因失败，停发原因按「其他」输出: ApplicationId={Id}", app.Id);
+            return null;
+        }
     }
 
     /// <summary>
@@ -30,7 +84,7 @@ public static class DestitutePrintDataBuilder
     /// 传 null（如标准配置缺失）时年保障金额留空，不打印推测值。
     /// </summary>
     public static Dictionary<string, string> BuildSingleFields(
-        ApplicationEntity app, string? stopReasonKey, decimal? annualGuaranteeAmount)
+        ApplicationEntity app, string? deathReason, string? stopReasonFallback, decimal? annualGuaranteeAmount)
     {
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -41,8 +95,9 @@ public static class DestitutePrintDataBuilder
             [FieldKeys.FAMILY_ADDRESS] = AddressResolver.BuildAddressFromText(app.District, app.Town, app.Community, app.Address),
             [FieldKeys.DESTITUTE_SUPPORT_TYPE] = BuildDestituteSupportTypeDisplay(app),
             [FieldKeys.DESTITUTE_CANCEL_ANNUAL_AMOUNT] = annualGuaranteeAmount.HasValue ? FormatAmount(annualGuaranteeAmount.Value) : string.Empty,
-            [FieldKeys.DESTITUTE_CANCEL_STOP_REASON] = DestituteStopReason.BuildCheckText(stopReasonKey),
-            [FieldKeys.DESTITUTE_CANCEL_STOP_TIME] = FormatDate(app.StopDate),
+            [FieldKeys.DESTITUTE_CANCEL_STOP_REASON] = DestituteStopReason.BuildReasonText(app.StopReason, deathReason, stopReasonFallback),
+            [FieldKeys.DESTITUTE_CANCEL_STOP_TIME] = DestituteStopReason.BuildStopTimeSentence(
+                app.StopDate, app.DestituteSupportType, app.ClassificationResult),
             [FieldKeys.DESTITUTE_CANCEL_APPROVAL_DATE] = FormatDate(app.StopDate)
         };
     }

@@ -103,6 +103,8 @@ public class TemplateFieldBuilder
             [FieldKeys.APPLICATION_DATE] = applicationDate != default ? applicationDate.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd"), // 业务锚点（=调查日新口径），见 BuildFieldsAsync
             [FieldKeys.CONTACT_PHONE] = data.ContactPhone ?? "",
             [FieldKeys.FAMILY_ADDRESS] = "",  // 统一由 ResolveAddresses 填充
+            [FieldKeys.HUKOU_ADDRESS] = data.HukouAddress ?? "",
+            [FieldKeys.RESIDENCE_ADDRESS] = data.ResidenceAddress ?? "",
             // 批D2 清理：原 FAMILY_VILLAGE 供给已删（全库 config 读取 0；同源同值 COMMUNITY 保留）
             [FieldKeys.COMMUNITY] = data.Community ?? "",
             [FieldKeys.FAMILY_DETAIL_ADDRESS] = data.DetailAddress ?? "",
@@ -154,6 +156,8 @@ public class TemplateFieldBuilder
     {
         // 主地址
         fields[FieldKeys.FAMILY_ADDRESS] = _addressResolver.BuildAddress(data.Community, data.DetailAddress);
+
+        // 户籍/居住地址按数据源显式提供，不做回退（2026-12-12 口径：老数据由迁移更正）
 
         // 编号成员地址
         if (data.FamilyMembers != null)
@@ -262,6 +266,8 @@ public class RawFieldData
     // 地址（原始值，由 AddressResolver 统一解析）
     public string? Community { get; set; }      // village_code
     public string? DetailAddress { get; set; }   // 门牌号
+    public string? HukouAddress { get; set; }    // 户籍地址（显式提供，不回退）
+    public string? ResidenceAddress { get; set; } // 居住地址（显式提供，不回退）
 
     // 组织
     public string? OperatorName { get; set; }

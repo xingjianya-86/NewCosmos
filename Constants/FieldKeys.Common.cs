@@ -84,6 +84,13 @@ public static partial class FieldKeys
     // 入户调查
     public const string SURVEY_DATE = "SURVEY_DATE";
     public const string HUKOU_ADDRESS = "HUKOU_ADDRESS";
+
+    /// <summary>户籍县（公示/土地证明等“所在区”必须取户籍侧，禁止用现住 community）。</summary>
+    public const string HUKOU_DISTRICT = "HUKOU_DISTRICT";
+    /// <summary>户籍镇（同上）。</summary>
+    public const string HUKOU_TOWN = "HUKOU_TOWN";
+    /// <summary>户籍村/社区（公示“所在社区”、土地证明“所在村”用）。</summary>
+    public const string HUKOU_COMMUNITY = "HUKOU_COMMUNITY";
     // 批5 net-new（2026-10-16）：近亲属域/变更域/临救域目标键合并落点（此前代码零常量/零供给，
     // 含 config 既存孤儿读者 REPORT_UNIT、APPLICANT_AGE；需先建常量再双写）
     public const string RESIDENCE_ADDRESS = "RESIDENCE_ADDRESS";                    // 居住地
@@ -387,8 +394,8 @@ public static partial class FieldKeys
     // 特困供养人员取消（停止）情况表（退出/停发专用；姓名/性别/年龄/身份证/住址复用 APPLICANT_*/FAMILY_ADDRESS、
     // 保障类型复用 DESTITUTE_SUPPORT_TYPE，此处仅新增退出专属 4 键）
     public const string DESTITUTE_CANCEL_ANNUAL_AMOUNT = "DESTITUTE_CANCEL_ANNUAL_AMOUNT"; // 年保障金额 = 特困供养标准(月)×12，一次舍入（§9 口径）
-    public const string DESTITUTE_CANCEL_STOP_REASON = "DESTITUTE_CANCEL_STOP_REASON";     // 取消（停止）原因（☑/□ 勾选文本）
-    public const string DESTITUTE_CANCEL_STOP_TIME = "DESTITUTE_CANCEL_STOP_TIME";         // 取消（停止）时间
+    public const string DESTITUTE_CANCEL_STOP_REASON = "DESTITUTE_CANCEL_STOP_REASON";     // 取消（停止）原因：详细文本（app.StopReason，户主死亡补死亡原因；禁 ☑/□ 勾选）
+    public const string DESTITUTE_CANCEL_STOP_TIME = "DESTITUTE_CANCEL_STOP_TIME";         // 取消（停止）时间：整句「于{yyyy年M月d日}停止其特困{分散|集中}供养待遇。」
     public const string DESTITUTE_CANCEL_APPROVAL_DATE = "DESTITUTE_CANCEL_APPROVAL_DATE"; // 业务审批时间（村委会/乡镇两处共用同键）= 停发办理日 StopDate（非纳入时间）
 
     // 能力鉴定（六项考核指标）

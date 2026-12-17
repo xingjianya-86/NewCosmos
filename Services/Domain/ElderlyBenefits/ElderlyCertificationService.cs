@@ -185,8 +185,9 @@ public class ElderlyCertificationService : BaseService, IElderlyCertificationSer
                        NULL::varchar(20) AS identity_flag,
                        h.subsidy_amount AS issue_amount,
                        NULL::integer AS hukou_city_id, NULL::integer AS hukou_county_id,
-                       NULL::integer AS hukou_town_id, NULL::integer AS hukou_village_id,
-                       NULL::varchar(100) AS hukou_village, LEFT(h.address, 200) AS hukou_address,
+                       tw.id AS hukou_town_id, vv.id AS hukou_village_id,
+                       LEFT(NULLIF(split_part(h.address, '|', 5), ''), 100) AS hukou_village,
+                       LEFT(h.address, 200) AS hukou_address,
                        NULL::integer AS family_city_id, NULL::integer AS family_county_id,
                        NULL::integer AS family_town_id, NULL::integer AS family_village_id,
                        NULL::varchar(200) AS family_address,
@@ -194,6 +195,14 @@ public class ElderlyCertificationService : BaseService, IElderlyCertificationSer
                        NULL::varchar(50) AS agent_name, NULL::varchar(50) AS agent_relation,
                        'History'::varchar(20) AS source_kind
                 FROM nc_biz_elderly_subsidy_history h
+                LEFT JOIN nc_regions_counties c ON position('|' in COALESCE(h.address, '')) > 0
+                     AND c.city_name = split_part(h.address, '|', 2)
+                     AND c.county_name = split_part(h.address, '|', 3)
+                LEFT JOIN nc_regions_towns tw ON tw.county_id = c.id
+                     AND tw.town_name = split_part(h.address, '|', 4)
+                LEFT JOIN nc_regions_villages vv ON vv.town_id = tw.id
+                     AND replace(replace(replace(replace(replace(vv.village_name, '村民委员会', ''), '村委会', ''), '居委会', ''), '社区', ''), '村', '')
+                       = replace(replace(replace(replace(replace(split_part(h.address, '|', 5), '村民委员会', ''), '村委会', ''), '居委会', ''), '社区', ''), '村', '')
                 WHERE h.status = $4
                   AND NOT EXISTS (
                       SELECT 1 FROM nc_biz_elderly_applications a2
@@ -254,6 +263,32 @@ public class ElderlyCertificationService : BaseService, IElderlyCertificationSer
 
             if (insertResult.IsFailure)
                 return Result.Failure<int>(insertResult.ErrorCode!, insertResult.Message!);
+
+            // 历史名册行的 category 原本为 NULL：按 年龄 + 月标准 回填（CAT1 标准取 nc_config_standards）。
+            const string fillCategorySql = @"
+                UPDATE nc_biz_elderly_cert_tasks
+                SET category = CASE
+                        WHEN age_snapshot >= 100 THEN 'CAT4'
+                        WHEN age_snapshot >= 90 THEN 'CAT3'
+                        WHEN age_snapshot >= 80 AND issue_amount >= (
+                            SELECT standard_value FROM nc_config_standards
+                            WHERE standard_type = $2 AND hukou_type = $3 AND is_active
+                            ORDER BY effective_start_date DESC NULLS LAST
+                            LIMIT 1) THEN 'CAT1'
+                        WHEN age_snapshot >= 80 THEN 'CAT2'
+                    END,
+                    updated_at = NOW()
+                WHERE campaign_id = $1
+                  AND deleted_at IS NULL
+                  AND (category IS NULL OR category = '')
+                  AND age_snapshot >= 80
+                  AND issue_amount > 0";
+            var fillCategoryResult = await _db.ExecuteNonQueryAsync(fillCategorySql, ct,
+                campaignId,
+                ElderlyBenefitConstants.StandardType,
+                ElderlyBenefitConstants.CatLowSubsidy);
+            if (fillCategoryResult.IsFailure)
+                return Result.Failure<int>(fillCategoryResult.ErrorCode!, fillCategoryResult.Message!);
 
             const string updateSql = @"
                 UPDATE nc_biz_elderly_cert_campaigns

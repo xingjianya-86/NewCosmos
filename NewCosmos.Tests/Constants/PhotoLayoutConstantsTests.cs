@@ -13,6 +13,7 @@ public class PhotoLayoutConstantsTests
     [InlineData("整页", PhotoLayoutConstants.FULL_PAGE)]
     [InlineData("半页", PhotoLayoutConstants.HALF_PAGE)]
     [InlineData("证件原寸", PhotoLayoutConstants.ID_CARD)]
+    [InlineData(PhotoLayoutConstants.CornerChoiceText, PhotoLayoutConstants.CORNER)]
     public void FromDisplayName_KnownChoice_ReturnsCode(string choice, string expected)
     {
         Assert.Equal(expected, PhotoLayoutConstants.FromDisplayName(choice));
@@ -50,5 +51,40 @@ public class PhotoLayoutConstantsTests
         Assert.Contains("整页", buttons);
         Assert.Contains("半页", buttons);
         Assert.Contains("证件原寸", buttons);
+        Assert.DoesNotContain(PhotoLayoutConstants.CornerChoiceText, buttons);
+    }
+
+    [Fact]
+    public void BuildChoiceButtons_AllowCorner_AppendsCornerAtEnd()
+    {
+        var buttons = PhotoLayoutConstants.BuildChoiceButtons(allowCorner: true);
+
+        Assert.Equal(2 + PhotoLayoutConstants.All.Length, buttons.Length);
+        Assert.Equal(PhotoLayoutConstants.CornerChoiceText, buttons[^1]);
+    }
+
+    [Theory]
+    [InlineData(PhotoLayoutConstants.CORNER, PhotoLayoutConstants.CORNER)]
+    [InlineData("corner", PhotoLayoutConstants.CORNER)]
+    [InlineData("full_page", PhotoLayoutConstants.FULL_PAGE)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void TryNormalizeLayout_KnownOrEmpty_Normalizes(string? layout, string? expected)
+    {
+        Assert.True(PhotoLayoutConstants.TryNormalizeLayout(layout, out var normalized));
+        Assert.Equal(expected, normalized);
+    }
+
+    [Fact]
+    public void TryNormalizeLayout_Unknown_ReturnsFalse()
+    {
+        Assert.False(PhotoLayoutConstants.TryNormalizeLayout("UNKNOWN", out _));
+    }
+
+    [Fact]
+    public void GetDisplayName_Corner_ReturnsCornerChoiceText()
+    {
+        Assert.Equal(PhotoLayoutConstants.CornerChoiceText,
+            PhotoLayoutConstants.GetDisplayName(PhotoLayoutConstants.CORNER));
     }
 }

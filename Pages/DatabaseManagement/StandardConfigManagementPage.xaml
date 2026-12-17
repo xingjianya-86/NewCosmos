@@ -114,7 +114,7 @@
                                 Padding="12,10"
                                 Margin="16,0">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="🧮 照料护理费计算方法公示"
+                                <Label Text="照料护理费计算方法公示"
                                        FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" FontAttributes="Bold"
                                        TextColor="{StaticResource PrimaryDark}"/>
                                 <Label Text="{Binding CareAllowanceFormulaText}"

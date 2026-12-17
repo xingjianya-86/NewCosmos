@@ -62,7 +62,7 @@ public partial class ChangeService
 
             // 3. 停止旧档案（状态写入统一走 ApplicationStatusService：状态机校验 + stop_reason/stop_date 落库 +
             //    审计留痕 + 其他困难人员台账联动）。stop_reason 保持纯理由文本——月报停保汇总理由列、
-            //    特困取消备案表句式归一（ResolveKeyFromText → "其他"）、渐退审批表退出分支 D 均按自由文本消费。
+            //    特困取消备案表停发原因（2026-12-17 起直接输出 stop_reason 详细文本，不再按 key 勾选）、渐退审批表退出分支 D 均按自由文本消费。
             var stopResult = await _statusService.StopAsync(
                 context.ApplicationId, "拒绝配合核验工作", context.StopDate,
                 context.OperatorName, allowSubmittedOverride: true, ct: ct);

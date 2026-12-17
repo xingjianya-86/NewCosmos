@@ -18,6 +18,17 @@ public interface IElderlyCertificationImportService
         CancellationToken ct = default);
 
     /// <summary>
+    /// 多 ZIP 分卷或图片文件夹导入（桌面端直接选文件夹；Web 端可分村多个 ZIP）。
+    /// zipPaths 与 photoDirectory 至少提供一个。
+    /// </summary>
+    Task<Result<ElderlyCertImportPreview>> PreviewAsync(
+        long campaignId,
+        string excelPath,
+        IReadOnlyList<string> zipPaths,
+        string? photoDirectory,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// 按预览结果应用导入：写认证结果、凭证、导入批次与行留痕。
     /// 应用前校验 Excel/ZIP 哈希，防止预览后文件被替换。
     /// </summary>

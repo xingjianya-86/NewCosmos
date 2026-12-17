@@ -59,17 +59,13 @@ public sealed record ApplicationArchiveParameter(long ApplicationId);
 
 /// <summary>
 /// 档案照片页导航参数：按人（身份证）+ 申请定位，采集/查阅该人的证件与核查照片。
-/// SessionQueue/SessionIndex：补传会话模式（历史档案批量补传），提供"下一位"连续采集；
-/// 从各业务表单单人进入时为 null。
-/// AssignContext：识别结果回填上下文（表单 VM 实现）；null = 只存档不识别（档案查询/补传入口）。
-/// PresetCategory：预设照片类别（补传页类别 Picker 传入，进采集页即选中）；null = 采集页保持默认身份证。
+/// AssignContext：识别结果回填上下文（表单 VM 实现）；null = 只存档不识别。
+/// PresetCategory：预设照片类别；null = 保持默认身份证。
 /// </summary>
 public sealed record ArchivePhotoParameter(
     string ApplicantIdCard,
     long? ApplicationId = null,
     string? ApplicantName = null,
-    IReadOnlyList<NewCosmos.Models.Entities.PhotoBackfillPerson>? SessionQueue = null,
-    int SessionIndex = 0,
     NewCosmos.Services.Platform.IOcrAssignContext? AssignContext = null,
     string? PresetCategory = null);
 

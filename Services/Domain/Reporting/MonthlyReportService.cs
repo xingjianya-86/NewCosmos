@@ -24,6 +24,17 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
     private readonly Services.Utilities.IBusinessTimelineService _timelineService;
     private readonly Services.Domain.UserManagement.IUserService _userService;
 
+    /// <summary>
+    /// 月报归属乡镇（户籍地优先，户籍乡镇缺失回退居住地 a.town）——须配合 alias 为 a 的应用表与 ht 连接。
+    /// 救助按户籍地乡镇办理（如陈凤林：户籍柳树镇、居住海林镇，月报须归柳树镇）；存量 hukou_town_id 为空的
+    /// 老档案由 COALESCE 回退 a.town，不丢人。下方所有月报乡镇过滤/下拉统一走本口径。
+    /// </summary>
+    private const string ReportTownJoinSql = "LEFT JOIN nc_regions_towns ht ON ht.id = a.hukou_town_id";
+    private const string ReportTownNameSql = "COALESCE(NULLIF(ht.town_name, ''), a.town)";
+    /// <summary>月报归属村/社区（户籍村优先，缺失回退居住 community）——须配合 alias 为 a 的应用表与 hv 连接。</summary>
+    private const string ReportVillageJoinSql = "LEFT JOIN nc_regions_villages hv ON hv.id = a.hukou_village_id";
+    private const string ReportCommunitySql = "COALESCE(NULLIF(hv.village_name, ''), a.community)";
+
     public MonthlyReportService(IDatabaseService db, ILoggerService logger, IStandardConfigService standardConfigService,
         Services.Utilities.IBusinessTimelineService timelineService,
         Services.Domain.UserManagement.IUserService userService) : base(logger)
@@ -56,8 +67,13 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
 
     public async Task<Result<List<string>>> GetTownOptionsAsync(CancellationToken ct = default)
     {
-        var sql = @"SELECT b.town FROM (
-                        SELECT DISTINCT town FROM nc_biz_applications WHERE deleted_at IS NULL AND town IS NOT NULL AND town <> ''
+        // 乡镇下拉与月报归属口径同源：户籍地乡镇优先、缺失回退居住地（否则只在户籍侧出现的乡镇选不到）
+        var sql = $@"SELECT b.town FROM (
+                        SELECT DISTINCT {ReportTownNameSql} AS town
+                        FROM nc_biz_applications a
+                        {ReportTownJoinSql}
+                        WHERE a.deleted_at IS NULL
+                          AND {ReportTownNameSql} IS NOT NULL AND {ReportTownNameSql} <> ''
                         UNION
                         SELECT DISTINCT town FROM nc_biz_monthly_reports WHERE town IS NOT NULL AND town <> ''
                     ) b ORDER BY b.town";
@@ -482,6 +498,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                             {MemberCountSql("a")},
                             a.classification_result, a.first_approved_at AS approval_at,
                             a.district, a.town, a.community, a.address,
+                            {ReportTownNameSql} AS report_town,
+                            {ReportCommunitySql} AS report_community,
                             a.hukou_type, a.application_reason, a.application_reason_detail,
                             a.marital_status, a.health_status, a.bank_account, a.total_family_income,
                             a.work_income_total, a.business_income_total, a.property_income_total,
@@ -491,9 +509,11 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                             a.land_income_total, a.subsidy_total,
                             a.id AS application_id
                      FROM nc_biz_applications a
+                     {ReportTownJoinSql}
+                     {ReportVillageJoinSql}
                      WHERE a.status = $4 AND a.first_approved_at >= $1 AND a.first_approved_at < $2 AND a.deleted_at IS NULL
                        {NewArchiveFilter.ExcludeRebuildContinuationSql("a")}
-                       AND ($3 = '' OR a.town = $3)
+                       AND ($3 = '' OR {ReportTownNameSql} = $3)
                        {categorySql}
                        -- 排除停旧建新接续档案（此类属于变更接续非真正新增）；户内单人保（SingleRescue）放行——
                        -- 其旧户档案继续有效，新档案是新纳入保障的人员，属真正新增（口径单点：NewArchiveFilter）
@@ -532,6 +552,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                             cr.new_classification AS classification_result,
                             cr.change_date::timestamp AS approval_at,
                             a.district, a.town, a.community, a.address,
+                            {ReportTownNameSql} AS report_town,
+                            {ReportCommunitySql} AS report_community,
                             a.hukou_type, a.application_reason, a.application_reason_detail,
                             a.marital_status, a.health_status, a.bank_account, a.total_family_income,
                             a.work_income_total, a.business_income_total, a.property_income_total,
@@ -545,10 +567,11 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                                 ROW_NUMBER() OVER (PARTITION BY a.applicant_id_card ORDER BY cr.change_date DESC, cr.id DESC) AS rn
                          FROM nc_biz_change_records cr
                          JOIN nc_biz_applications a ON cr.application_id = a.id AND a.deleted_at IS NULL
+                         {ReportTownJoinSql}
                          WHERE cr.change_type = 'CategoryAdd'
                            AND cr.change_date >= $1::date AND cr.change_date < $2::date
                            AND cr.deleted_at IS NULL
-                           AND ($3 = '' OR a.town = $3)
+                           AND ($3 = '' OR {ReportTownNameSql} = $3)
                            -- 门①：新档案须已生效（状态码为编译期常量，字面量拼接同 StoppedArchiveFilter 先例）
                            AND a.status IN ('{ApplicationStatusCodes.APPROVED}', '{ApplicationStatusCodes.COMPLETED}')
                            -- 门②：渐退期链 = 待遇延续，不算新增（无渐退期行才计）
@@ -559,6 +582,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                      ) t
                      JOIN nc_biz_change_records cr ON cr.id = t.change_id
                      JOIN nc_biz_applications a ON cr.application_id = a.id AND a.deleted_at IS NULL
+                     {ReportTownJoinSql}
+                     {ReportVillageJoinSql}
                      WHERE t.rn = 1";
         var crossResult = await _db.QueryAsync<AddedRowData>(crossSql, ct, crossParams.ToArray());
         if (crossResult.IsFailure)
@@ -604,8 +629,10 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 IdCard = item.ApplicantIdCard ?? "",
                 Gender = item.Gender ?? "",
                 Address = JoinFullAddress(item.District, item.Town, item.Community, item.Address),
-                Town = item.Town ?? "",
-                Community = item.Community ?? "",
+                // 会议记录等文书的乡镇前缀/村名按户籍地归属（ReportTown/ReportCommunity 已在 SQL 中回退居住地）；
+                // Address 仍取实际居住地址，供新增明细住址列使用
+                Town = string.IsNullOrWhiteSpace(item.ReportTown) ? item.Town ?? "" : item.ReportTown!,
+                Community = string.IsNullOrWhiteSpace(item.ReportCommunity) ? item.Community ?? "" : item.ReportCommunity!,
                 FamilySize = (item.FamilySize ?? 0).ToString(),
                 Classification = ClassificationConstants.ConvertToMajorCategoryName(categoryCode),
                 CategoryCode = categoryCode,
@@ -880,8 +907,9 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                             COALESCE(a.stop_reason, '') AS stop_reason, a.stop_date, a.first_approved_at,
                             a.district, a.town, a.community
                      FROM nc_biz_applications a
+                     {ReportTownJoinSql}
                      WHERE a.status = $4 AND a.stop_date >= $1 AND a.stop_date < $2 AND a.deleted_at IS NULL
-                       AND ($3 = '' OR a.town = $3)
+                       AND ($3 = '' OR {ReportTownNameSql} = $3)
                        {categorySql}
                        -- 停旧建新接续（同大类继续享受，如成员变更/同类别复核/户主变更）不算停保
                        {StoppedArchiveFilter.NotRebuildContinuationSql("a")}
@@ -916,6 +944,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                             a.source_table, a.source_id
                      FROM nc_biz_change_records cr
                      JOIN nc_biz_applications a ON cr.application_id = a.id AND a.deleted_at IS NULL
+                     {ReportTownJoinSql}
                      WHERE cr.change_type = 'CategoryStop'
                        AND cr.change_date >= $1::date AND cr.change_date < $2::date
                        AND cr.deleted_at IS NULL
@@ -927,7 +956,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                            SELECT 1 FROM nc_biz_grace_periods g
                            WHERE g.application_id = cr.new_application_id
                              AND g.deleted_at IS NULL AND g.is_active = TRUE)
-                       AND ($3 = '' OR a.town = $3)
+                       AND ($3 = '' OR {ReportTownNameSql} = $3)
                        {crossCategorySql}";
         var crossResult = await _db.QueryAsync<StoppedRowData>(crossSql, ct, crossParams.ToArray());
         if (crossResult.IsFailure)
@@ -1162,7 +1191,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         if (codes == null)
             return Result.Success(new List<MemberReductionRowData>());
 
-        var sql = @"SELECT cr.id AS change_id, cr.application_id, cr.change_date, cr.old_classification,
+        var sql = $@"SELECT cr.id AS change_id, cr.application_id, cr.change_date, cr.old_classification,
                            a.applicant_name AS head_name, a.applicant_id_card AS head_id_card,
                            CASE WHEN cr.change_type = 'SingleRescueOut'
                                 THEN GREATEST(COALESCE(a.family_size, 0) - 1, 0)
@@ -1181,10 +1210,11 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                            COALESCE(cr.change_reason, '') AS fallback_reason
                     FROM nc_biz_change_records cr
                     JOIN nc_biz_applications a ON a.id = cr.application_id AND a.deleted_at IS NULL
+                    {ReportTownJoinSql}
                     WHERE cr.deleted_at IS NULL
                       AND cr.change_type IN ('MemberRemove','MemberDeath','SingleRescueOut')
                       AND cr.change_date >= $1::date AND cr.change_date < $2::date
-                      AND ($3 = '' OR a.town = $3)
+                      AND ($3 = '' OR {ReportTownNameSql} = $3)
                       AND cr.old_classification = ANY($4::text[])
                     ORDER BY cr.change_date, cr.id";
         // string[] 必须包一层 object[]，否则会被 params object[] 展开（同 LoadApprovalDateMapAsync 注释）
@@ -1308,6 +1338,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                         n.household_monthly_guarantee_amount AS new_household_monthly
                      FROM nc_biz_change_records cr
                      JOIN nc_biz_applications a ON cr.application_id = a.id
+                     {ReportTownJoinSql}
                      LEFT JOIN nc_biz_applications n ON n.id = cr.new_application_id AND n.deleted_at IS NULL
                      WHERE cr.change_type = 'FundChange'
                        AND cr.old_guarantee_amount IS DISTINCT FROM cr.new_guarantee_amount
@@ -1318,7 +1349,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                        AND cr.old_classification IS NOT DISTINCT FROM cr.new_classification
                        AND ({directionSql})
                        {dedupSql}
-                       AND ($3 = '' OR a.town = $3)
+                       AND ($3 = '' OR {ReportTownNameSql} = $3)
                        {categorySql}
                      ORDER BY cr.changed_at ASC";
 

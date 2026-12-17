@@ -293,9 +293,6 @@ public static class ErrorCodes
     /// <summary>网络错误</summary>
     public const string NETWORK_ERROR = "NETWORK_ERROR";
 
-    /// <summary>ZeroTier 管理令牌无读权限（需一次性管理员授权）</summary>
-    public const string ZEROTIER_TOKEN_DENIED = "ZEROTIER_TOKEN_DENIED";
-
     #endregion
 
     #region 证件 OCR 识别 (OCR_xxx)

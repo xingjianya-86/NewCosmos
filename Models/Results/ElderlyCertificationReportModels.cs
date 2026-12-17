@@ -132,6 +132,7 @@ public sealed class ElderlyCertificationUnverifiedSourceRow
     public int? AgeSnapshot { get; set; }
     public string? TownName { get; set; }
     public string? VillageName { get; set; }
+    public string? HukouAddress { get; set; }
     public string? Phone { get; set; }
     public string CertStatus { get; set; } = string.Empty;
     public string EvidenceStatus { get; set; } = string.Empty;

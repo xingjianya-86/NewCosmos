@@ -11,6 +11,6 @@ public interface IDestituteCancelFilingService
     /// 成功返回 true（调用方随后导航到 ArchiveOutputPage）；取数失败返回 false（已记日志，不导航）。
     /// </summary>
     /// <param name="applicationId">被停止的特困档案 id</param>
-    /// <param name="stopReasonKey">停发原因 key（见 <see cref="Constants.DestituteStopReason"/>）</param>
+    /// <param name="stopReasonKey">仅保留签名兼容，不再作为输出值；停发原因取档案 app.StopReason 详细文本</param>
     Task<bool> PrepareNavigationAsync(long applicationId, string? stopReasonKey, CancellationToken ct = default);
 }

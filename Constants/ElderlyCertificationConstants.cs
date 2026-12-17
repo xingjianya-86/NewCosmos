@@ -244,10 +244,38 @@ public static class ElderlyCertificationConstants
 
     #endregion
 
+    #region 四要素核对
+
+    /// <summary>核对通过（可用于自动认证）。</summary>
+    public const string CheckStatusPass = "Pass";
+
+    /// <summary>有提示但可应用；结果保留待核查。</summary>
+    public const string CheckStatusWarn = "Warn";
+
+    /// <summary>硬性不通过（身份证无效/名单外），不可应用。</summary>
+    public const string CheckStatusFail = "Fail";
+
+    public static string GetCheckStatusName(string? status) => status switch
+    {
+        CheckStatusPass => "通过",
+        CheckStatusWarn => "有提示",
+        CheckStatusFail => "不通过",
+        _ => status ?? string.Empty
+    };
+
+    /// <summary>
+    /// 表单型收集表（无“认证结果/认证方式”列）的默认结果：
+    /// 姓名/身份证/照片三项全过 → 已通过（照片核查）；否则保留待核查。
+    /// </summary>
+    public static string ResolveDefaultCertStatus(string? checkStatus) =>
+        checkStatus == CheckStatusPass ? CertStatusVerified : CertStatusPending;
+
+    #endregion
+
     #region 限制与默认值
 
-    /// <summary>一人最多接收的凭证数，防止异常 ZIP 把单人名下塞爆。</summary>
-    public const int MaxEvidencePerTask = 20;
+    /// <summary>一人只保留一份认证照片（2026-12 起）。</summary>
+    public const int MaxEvidencePerTask = 1;
 
     /// <summary>单张凭证最大字节数（10 MB）。</summary>
     public const long MaxEvidenceFileSizeBytes = 10 * 1024 * 1024;

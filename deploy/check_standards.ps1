@@ -159,7 +159,7 @@ foreach ($f in $files) {
         # OUT2: 输出分类目录名字面量直拼（目录名单一来源 = Constants\OutputCategories；
         #   命中说明有人绕过常量自拼路径。多行 Path.Combine 本规则查不到，靠评审把关）
         if ($Category -in 'ALL','OUT' -and
-            $t -match 'Path\.Combine\([^)]*"(月报表|高龄月报|核查报告|公示文件|档案照片|彩票预测)"') {
+            $t -match 'Path\.Combine\([^)]*"(月报表|高龄月报|核查报告|公示文件|档案照片|彩票预测|认证报告单)"') {
             Hit 'OUT2' $f $n $t
         }
 

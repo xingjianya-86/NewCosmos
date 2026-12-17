@@ -25,7 +25,7 @@
         <components:PageHeaderView Grid.Row="0"
                                    Glyph="{OnPlatform WinUI='&#xE713;', Android='&#x2699;&#xFE0F;'}"
                                    Title="系统配置向导"
-                                   Subtitle="完成配置与网络接入后即可启动系统">
+                                   Subtitle="完成配置后即可启动系统">
         </components:PageHeaderView>
 
         <ScrollView Grid.Row="1">
@@ -91,9 +91,6 @@
                         <FlexLayout Direction="Row" Wrap="Wrap" JustifyContent="Start">
                             <Button Text="生成默认配置" Style="{StaticResource ButtonPrimary}"
                                     Command="{Binding GenerateDefaultConfigCommand}" Margin="0,0,10,10" MinimumWidthRequest="150"/>
-                            <Button Text="网络接入" Style="{StaticResource ButtonOutline}"
-                                    Command="{Binding OpenNetworkAccessCommand}" Margin="0,0,10,10" MinimumWidthRequest="120"
-                                    IsVisible="{Binding IsNotAndroid}"/>
                             <Button Text="打开配置目录" Style="{StaticResource ButtonOutline}"
                                     Command="{Binding OpenConfigDirectoryCommand}" Margin="0,0,10,10" MinimumWidthRequest="130"/>
                             <Button Text="重新检查" Style="{StaticResource ButtonOutline}"
@@ -101,7 +98,7 @@
                         </FlexLayout>
                         <Label Text="说明：一键生成默认配置（数据库为默认连接，密码首次连接后自动加密为 DPAPI 密文）；" 
                                FontSize="14" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
-                        <Label Text="异地组网请先点「网络接入」安装/加入 ZeroTier，并在服务器网页端授权本机节点。"
+                        <Label Text="数据库/内网识别地址可在 config 目录的 network.ini 中修改；异网组网请在独立的 ZT 管理台完成接入与授权。"
                                FontSize="14" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
                     </VerticalStackLayout>
                 </Border>

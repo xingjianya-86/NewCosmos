@@ -22,7 +22,7 @@
                             <Label.FormattedText>
                                 <FormattedString>
                                     <Span Text="{Binding RelationshipToHead, Converter={StaticResource RelationshipDisplayConverter}}"/>
-                                    <Span Text=" · "/>
+                                    <Span Text="·"/>
                                     <Span Text="{Binding Gender}"/>
                                     <Span Text=" "/>
                                     <Span Text="{Binding Age, StringFormat='{0}岁'}"/>
@@ -46,7 +46,7 @@
                             <Label.FormattedText>
                                 <FormattedString>
                                     <Span Text="{Binding RelationshipToHead, Converter={StaticResource RelationshipDisplayConverter}}"/>
-                                    <Span Text=" · "/>
+                                    <Span Text="·"/>
                                     <Span Text="{Binding Gender}"/>
                                     <Span Text=" "/>
                                     <Span Text="{Binding Age, StringFormat='{0}岁'}"/>

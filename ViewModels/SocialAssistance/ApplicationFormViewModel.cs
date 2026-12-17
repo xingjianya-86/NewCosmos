@@ -63,6 +63,10 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private static readonly SemaphoreSlim _documentBuildGate = new(1, 1);
 
     private long _applicationId;
+    /// <summary>复核模式：旧档 ID（入口、最终提交目标）；_applicationId 此时指向独立工作草稿 ID。</summary>
+    private long _reviewSourceApplicationId;
+    /// <summary>复核模式工作草稿 ID（&gt;0 表示当前读写均落在草稿）。</summary>
+    private long _workingDraftId;
     private bool _isLoadingDefaults;
 
 
@@ -71,6 +75,12 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     /// 保存时随实体传给 UpdateAsync（WHERE updated_at 守卫），null 表示尚未加载（跳过检查）。
     /// </summary>
     private DateTime? _loadedUpdatedAt;
+
+    /// <summary>
+    /// 数据载体行的 updated_at（复核工作草稿模式下为草稿行，其余同 _loadedUpdatedAt）。
+    /// 保存时作为乐观并发令牌传给 UpdateAsync；_loadedUpdatedAt 在复核模式下保留旧档版本用于新旧对比。
+    /// </summary>
+    private DateTime? _loadedDataUpdatedAt;
 
     /// <summary>
     /// 加载时数据库中的 current_step。
@@ -249,10 +259,56 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private int _familySize = 1;
 
     /// <summary>
-    /// 申请表家庭人口变化 → 下发给全部赡养人（年费乘数，2026-11-12 口径）：
-    /// 增删共同生活成员会改 FamilySize，赡养年费 = 月费×月数×本值，必须联动重算。
+    /// 计赡养费人口（与 Web 共用 nc_biz_applications.alimony_family_size）。
+    /// 0 = 未单独核定，年费乘数回退申请表 FamilySize；Step3 卡片「家庭人口」可人工核定（正整数落库）。
     /// </summary>
-    partial void OnFamilySizeChanged(int value) => ApplyCalcFamilySizeToSupporters();
+    [ObservableProperty]
+    private int _alimonyFamilySize;
+
+    /// <summary>
+    /// 实际年赡养费乘数：计赡养费人口优先，未核定回退申请表家庭人口。
+    /// </summary>
+    public int CalcAlimonyFamilySize => AlimonyFamilySize > 0 ? AlimonyFamilySize : (FamilySize > 0 ? FamilySize : 1);
+
+    /// <summary>
+    /// Step3「家庭人口」输入框绑定文本（全表统一乘数）：显示有效值 CalcAlimonyFamilySize；
+    /// 输入正整数写入 AlimonyFamilySize（保存落库并联动全部赡养人年费），空/非法输入还原显示。
+    /// </summary>
+    public string AlimonyFamilySizeInput
+    {
+        get => CalcAlimonyFamilySize.ToString();
+        set
+        {
+            var text = value?.Trim();
+            if (int.TryParse(text, out var size) && size > 0)
+            {
+                if (AlimonyFamilySize != size)
+                {
+                    AlimonyFamilySize = size;
+                    return;
+                }
+            }
+            // 空值/非法值/未变化：还原显示为当前有效值（绝不写入非法数）
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 申请表家庭人口变化 → 全部赡养人年费联动重算；计赡养费人口未单独核定时乘数随之变化。
+    /// </summary>
+    partial void OnFamilySizeChanged(int value)
+    {
+        OnPropertyChanged(nameof(CalcAlimonyFamilySize));
+        OnPropertyChanged(nameof(AlimonyFamilySizeInput));
+        ApplyCalcFamilySizeToSupporters();
+    }
+
+    partial void OnAlimonyFamilySizeChanged(int value)
+    {
+        OnPropertyChanged(nameof(CalcAlimonyFamilySize));
+        OnPropertyChanged(nameof(AlimonyFamilySizeInput));
+        ApplyCalcFamilySizeToSupporters();
+    }
 
     [ObservableProperty]
     private string _applicationReason = string.Empty;
@@ -260,6 +316,10 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ApplicationReasonDetailLength))]
     private string _applicationReasonDetail = string.Empty;
+
+    /// <summary>家庭成员变更模式独立「本次变更原因」：不覆盖原调查表原因详情。</summary>
+    [ObservableProperty]
+    private string _memberChangeReason = string.Empty;
 
     /// <summary>申请理由详情字数（Step4 字数统计绑定使用）</summary>
     public int ApplicationReasonDetailLength => ApplicationReasonDetail?.Length ?? 0;
@@ -303,6 +363,21 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         {
             ApplicationReasonDetail = GenerateApplicationReasonDetail(value.Display);
         }
+    }
+
+    /// <summary>
+    /// Step4「按当前表单重新生成」原因详情：先按当前成员/赡养人/经济数据同步重算收入，
+    /// 再按 FamilySituationTextBuilder 生成（成员变更模式/普通编辑均可用；未选申请理由则忽略）。
+    /// </summary>
+    [RelayCommand]
+    private void RegenerateApplicationReasonDetail()
+    {
+        var reason = SelectedApplicationReasonObj?.Display;
+        if (string.IsNullOrWhiteSpace(reason))
+            return;
+
+        RecalculateIncome();
+        ApplicationReasonDetail = GenerateApplicationReasonDetail(reason);
     }
 
     /// <summary>
@@ -694,7 +769,11 @@ public partial class ApplicationFormViewModel : FormViewModelBase
             // 改期推进了 updated_at → 重载乐观并发令牌，防本表单下次保存报并发冲突
             var reload = await _applicationService.GetByIdAsync(_applicationId, CancellationToken);
             if (reload.HasValue)
-                _loadedUpdatedAt = reload.Value.UpdatedAt == default ? null : reload.Value.UpdatedAt;
+            {
+                _loadedDataUpdatedAt = reload.Value.UpdatedAt == default ? null : reload.Value.UpdatedAt;
+                if (_workingDraftId == 0)
+                    _loadedUpdatedAt = reload.Value.UpdatedAt == default ? null : reload.Value.UpdatedAt;
+            }
 
             _applicationDateBase = newDay;
             OnPropertyChanged(nameof(ApplicationDateText));
@@ -778,7 +857,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private bool _isSurveyDateLocked;
 
     /// <summary>入户调查日期是否可编辑（补全模式锁定）</summary>
-    public bool IsSurveyDateEditable => !IsSurveyDateLocked;
+    public bool IsSurveyDateEditable => !IsSurveyDateLocked && IsSurveyEditable;
 
     [ObservableProperty]
     private string _surveyorName = string.Empty;
@@ -1192,6 +1271,8 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         OnPropertyChanged(nameof(IsFamilyCorrectionMode));
         OnPropertyChanged(nameof(IsEditFamilyInfoMode));
         OnPropertyChanged(nameof(IsMemberChangeMode));
+        OnPropertyChanged(nameof(IsSurveyEditable));
+        OnPropertyChanged(nameof(IsSurveyDateEditable));
         OnPropertyChanged(nameof(IsViewMode));
         OnPropertyChanged(nameof(IsEditable));
         OnPropertyChanged(nameof(IsSavable));
@@ -1298,6 +1379,11 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     /// 经济状况是否可编辑（草稿状态或补全/复核/家庭修正/编辑家庭信息/成员变更模式可编辑，其他状态锁定）
     /// </summary>
     public bool IsEconomyEditable => (ApplicationStatus == ApplicationStatusCodes.DRAFT || IsCompletionMode || IsReviewMode || IsFamilyCorrectionMode || IsEditFamilyInfoMode || IsMemberChangeMode || IsRemoteAssistance) && !IsSingleRescueApplication && !IsViewMode;
+
+    /// <summary>
+    /// Step4 调查字段是否可编辑：成员变更模式同样放开（保存时写工作草稿、旧档不动），仅查看模式只读。
+    /// </summary>
+    public bool IsSurveyEditable => !IsViewMode;
 
     #endregion
 
@@ -2381,7 +2467,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         FormOperationMode.ReviewWithFamilyCorrection => "家庭信息修正模式\n可修正家庭信息并重新认定（户主姓名/身份证锁定）",
         FormOperationMode.EditFamilyInfo => "编辑家庭信息模式\n可编辑家庭信息（户主姓名/身份证锁定）",
         FormOperationMode.MemberChange => "家庭成员变更模式\n可增减家庭成员并调整经济，重新认定后旧档案停用、生成新档案",
-        FormOperationMode.RemoteAssistance => "异地协助模式\n填写基本信息与入户调查，办结后只出《入户调查表》《邻里访问调查表》",
+        FormOperationMode.RemoteAssistance => "异地协助模式\n填写基本信息与入户调查；保存后点右上角「出文书」进入档案制作（只出《入户调查表》《邻里访问调查表》），办结后只读",
         _ => string.Empty
     };
 

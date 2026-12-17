@@ -16,19 +16,19 @@
          ============================================================================ -->
     <ContentPage.Resources>
         <ResourceDictionary>
-            <Color x:Key="Ink">#171310</Color>
-            <Color x:Key="InkSoft">#4c4237</Color>
-            <Color x:Key="Muted">#8b7f6c</Color>
-            <Color x:Key="Hair">#29171310</Color>
-            <Color x:Key="HairSoft">#14171310</Color>
-            <Color x:Key="PanelFill">#f8f3e9</Color>
-            <Color x:Key="PanelFillSoft">#f2ece1</Color>
-            <Color x:Key="ArchiveBar">#dfd5c2</Color>
+            <Color x:Key="Ink">#111827</Color>
+            <Color x:Key="InkSoft">#374151</Color>
+            <Color x:Key="Muted">#6B7280</Color>
+            <Color x:Key="Hair">#E5E7EB</Color>
+            <Color x:Key="HairSoft">#F3F4F6</Color>
+            <Color x:Key="PanelFill">#FFFFFF</Color>
+            <Color x:Key="PanelFillSoft">#F5F6F8</Color>
+            <Color x:Key="ArchiveBar">#E5E7EB</Color>
             <Color x:Key="FieldFill">#ffffff</Color>
 
             <LinearGradientBrush x:Key="Plate" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#f2ece1" Offset="0" />
-                <GradientStop Color="#e9e1d1" Offset="1" />
+                <GradientStop Color="#F5F6F8" Offset="0" />
+                <GradientStop Color="#EEF0F4" Offset="1" />
             </LinearGradientBrush>
 
             <!-- 等宽小字（技术读数 / 字段标签）· DM Mono -->
@@ -42,7 +42,7 @@
 
             <!-- 标题字（思源宋体，纸墨档案风的灵魂） -->
             <Style x:Key="DinTitle" TargetType="Label">
-                <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}" />
+                <Setter Property="FontFamily" Value="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}" />
                 <Setter Property="TextColor" Value="{StaticResource Ink}" />
                 <Setter Property="FontAttributes" Value="Bold" />
             </Style>
@@ -142,9 +142,9 @@
                                  TranslationX="-90" InputTransparent="True">
                             <BoxView.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#00AB3227" Offset="0" />
-                                    <GradientStop Color="#33AB3227" Offset="0.5" />
-                                    <GradientStop Color="#00AB3227" Offset="1" />
+                                    <GradientStop Color="#002563EB" Offset="0" />
+                                    <GradientStop Color="#332563EB" Offset="0.5" />
+                                    <GradientStop Color="#002563EB" Offset="1" />
                                 </LinearGradientBrush>
                             </BoxView.Background>
                         </BoxView>

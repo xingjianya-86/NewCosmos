@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NewCosmos.Constants;
+using NewCosmos.Helpers;
 using NewCosmos.Models.Entities;
 using NewCosmos.Models.NavigationData;
 using NewCosmos.Models.Results;
@@ -120,8 +121,14 @@ public partial class ElderlyApplicationFormViewModel
 
     #region 户籍地区级联（遵循低收入认定流程）
 
-    /// <summary>级联抑制标志：默认值设置时抑制 OnChanged 异步级联，避免与手动 await 交错产生竞态</summary>
-    private bool _suppressRegionCascade;
+    /// <summary>
+    /// 级联抑制（深度计数，替代原非重入 bool）：默认值/编辑回显设置期间，
+    /// 抑制 OnChanged 的异步级联，避免与手动 await 交错产生竞态；并发释放后深度必然归零。
+    /// </summary>
+    private readonly RegionCascadeSuppressor _regionCascade = new();
+
+    /// <summary>进入抑制范围；抑制期间的程序化赋值/回显由调用方显式 await 负责，变更直接忽略。</summary>
+    private IDisposable BeginRegionCascadeSuppress() => _regionCascade.Suppress();
 
     // ── 2026-10-27 五级化 + 管辖范围限制 ──
     // 户籍组（受限）：账号绑定级别及以上锁定置灰、只留本单位一项；以下级开放。
@@ -142,6 +149,9 @@ public partial class ElderlyApplicationFormViewModel
 
     /// <summary>省名 → 省ID（按省筛市；省表缺失时为空 → 市回退全量）</summary>
     private readonly Dictionary<string, int> _provinceIdMap = new();
+
+    /// <summary>省码(2位) → 省名：城市缓存缺 province_id 时的兜底（city_code 前 2 位即省码）</summary>
+    private readonly Dictionary<string, string> _provinceCodeMap = new(StringComparer.Ordinal);
 
     /// <summary>户籍级锁定（账号绑定级别及以上 → Picker 置灰禁点）。
     /// 信息变更模式同样锁死户籍整块 —— 合同 §1：hukou_* 不允许走信息变更。</summary>
@@ -209,6 +219,7 @@ public partial class ElderlyApplicationFormViewModel
         HukouProvinceOptions.Clear();
         FamilyProvinceOptions.Clear();
         _provinceIdMap.Clear();
+        _provinceCodeMap.Clear();
 
         if (result.IsSuccess && result.Value is { Count: > 0 })
         {
@@ -217,6 +228,8 @@ public partial class ElderlyApplicationFormViewModel
                 HukouProvinceOptions.Add(p.ProvinceName);
                 FamilyProvinceOptions.Add(p.ProvinceName);
                 _provinceIdMap[p.ProvinceName] = p.Id;
+                if (!string.IsNullOrEmpty(p.ProvinceCode))
+                    _provinceCodeMap[p.ProvinceCode] = p.ProvinceName;
             }
 
             var preferred = _addressScope?.ProvinceName;
@@ -225,16 +238,10 @@ public partial class ElderlyApplicationFormViewModel
             {
                 // 抑制 Setter 的 fire-and-forget 级联：调用方随后会显式加载城市，
                 // 否则默认值设置会与显式加载交错（旧请求晚到覆盖新结果）。
-                var previousSuppress = _suppressRegionCascade;
-                _suppressRegionCascade = true;
-                try
+                using (BeginRegionCascadeSuppress())
                 {
                     SelectedHukouProvince = preferred;
                     SelectedFamilyProvince = preferred;
-                }
-                finally
-                {
-                    _suppressRegionCascade = previousSuppress;
                 }
             }
         }
@@ -248,16 +255,18 @@ public partial class ElderlyApplicationFormViewModel
 
     partial void OnSelectedHukouProvinceChanged(string value)
     {
-        if (_suppressRegionCascade) return;
         if (value is null) return;
-        SafeFireAndForget(async () => await LoadHukouCitiesAsync());
+        if (_regionCascade.IsSuppressed) return;
+        _logger.Info($"户籍省份变更，重载城市: {value}");
+        SafeFireAndForget(LoadHukouCitiesAsync);
     }
 
     partial void OnSelectedFamilyProvinceChanged(string value)
     {
-        if (_suppressRegionCascade) return;
         if (value is null) return;
-        SafeFireAndForget(async () => await LoadFamilyCitiesAsync());
+        if (_regionCascade.IsSuppressed) return;
+        _logger.Info($"家庭住址省份变更，重载城市: {value}");
+        SafeFireAndForget(LoadFamilyCitiesAsync);
     }
 
     [ObservableProperty]
@@ -289,20 +298,23 @@ public partial class ElderlyApplicationFormViewModel
 
     partial void OnSelectedHukouCityChanged(string value)
     {
-        if (_suppressRegionCascade) return;
-        SafeFireAndForget(async () => await LoadHukouCountiesAsync());
+        if (value is null) return;
+        if (_regionCascade.IsSuppressed) return;
+        SafeFireAndForget(LoadHukouCountiesAsync);
     }
 
     partial void OnSelectedHukouCountyChanged(string value)
     {
-        if (_suppressRegionCascade) return;
-        SafeFireAndForget(async () => await LoadHukouTownsAsync());
+        if (value is null) return;
+        if (_regionCascade.IsSuppressed) return;
+        SafeFireAndForget(LoadHukouTownsAsync);
     }
 
     partial void OnSelectedHukouTownChanged(string value)
     {
-        if (_suppressRegionCascade) return;
-        SafeFireAndForget(async () => await LoadHukouVillagesAsync());
+        if (value is null) return;
+        if (_regionCascade.IsSuppressed) return;
+        SafeFireAndForget(LoadHukouVillagesAsync);
     }
 
     /// <summary>
@@ -331,9 +343,19 @@ public partial class ElderlyApplicationFormViewModel
         if (!string.IsNullOrEmpty(SelectedHukouProvince))
             _provinceIdMap.TryGetValue(SelectedHukouProvince, out provinceId);
 
-        var result = provinceId > 0
-            ? await _regionService.GetCitiesByProvinceIdAsync(provinceId, CancellationToken)
-            : await _regionService.GetCitiesAsync(CancellationToken);
+        if (provinceId <= 0)
+        {
+            _logger.Warn($"户籍城市加载跳过：省份未解析（{SelectedHukouProvince}），已清空下级避免跨省串档");
+            using (BeginRegionCascadeSuppress())
+            {
+                ReplaceOptions(HukouCityOptions, Array.Empty<string>());
+                SelectedHukouCity = string.Empty;
+                ClearHukouTownsAndBelow();
+            }
+            return;
+        }
+
+        var result = await _regionService.GetCitiesByProvinceIdAsync(provinceId, CancellationToken);
         if (result.IsFailure || result.Value == null)
         {
             _logger.Warn($"户籍城市加载失败（保留原选项与已选值）: {result.Message}");
@@ -346,20 +368,17 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedHukouCity;
             ReplaceOptions(HukouCityOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedHukouCity) || !allowed.Contains(SelectedHukouCity))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedHukouCity = current;
+            else
                 SelectedHukouCity = PickDefaultHukouCity(allowed);
 
             await LoadHukouCountiesAsync();
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -367,17 +386,11 @@ public partial class ElderlyApplicationFormViewModel
     {
         if (string.IsNullOrEmpty(SelectedHukouCity))
         {
-            var resetSuppress = _suppressRegionCascade;
-            _suppressRegionCascade = true;
-            try
+            using (BeginRegionCascadeSuppress())
             {
                 ReplaceOptions(HukouCountyOptions, Array.Empty<string>());
                 SelectedHukouCounty = string.Empty;
                 ClearHukouTownsAndBelow();
-            }
-            finally
-            {
-                _suppressRegionCascade = resetSuppress;
             }
             return;
         }
@@ -395,20 +408,17 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedHukouCounty;
             ReplaceOptions(HukouCountyOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedHukouCounty) || !allowed.Contains(SelectedHukouCounty))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedHukouCounty = current;
+            else
                 SelectedHukouCounty = PickDefaultHukouCounty(allowed);
 
             await LoadHukouTownsAsync();
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -448,20 +458,17 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedHukouTown;
             ReplaceOptions(HukouTownOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedHukouTown) || !allowed.Contains(SelectedHukouTown))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedHukouTown = current;
+            else
                 SelectedHukouTown = PickDefaultHukouTown(allowed);
 
             await LoadHukouVillagesAsync();
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -515,18 +522,15 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedHukouVillage;
             ReplaceOptions(HukouVillageOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedHukouVillage) || !allowed.Contains(SelectedHukouVillage))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedHukouVillage = current;
+            else
                 SelectedHukouVillage = PickDefaultHukouVillage(allowed);
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -559,33 +563,21 @@ public partial class ElderlyApplicationFormViewModel
     /// <summary>父级失效：确定性清空乡镇与村（不是查询失败，不能保留旧值）</summary>
     private void ClearHukouTownsAndBelow()
     {
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
             ReplaceOptions(HukouTownOptions, Array.Empty<string>());
             SelectedHukouTown = string.Empty;
             ReplaceOptions(HukouVillageOptions, Array.Empty<string>());
             SelectedHukouVillage = string.Empty;
         }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
-        }
     }
 
     private void ClearHukouVillages()
     {
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
             ReplaceOptions(HukouVillageOptions, Array.Empty<string>());
             SelectedHukouVillage = string.Empty;
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -622,20 +614,23 @@ public partial class ElderlyApplicationFormViewModel
 
     partial void OnSelectedFamilyCityChanged(string value)
     {
-        if (_suppressRegionCascade) return;
-        SafeFireAndForget(async () => await LoadFamilyCountiesAsync());
+        if (value is null) return;
+        if (_regionCascade.IsSuppressed) return;
+        SafeFireAndForget(LoadFamilyCountiesAsync);
     }
 
     partial void OnSelectedFamilyCountyChanged(string value)
     {
-        if (_suppressRegionCascade) return;
-        SafeFireAndForget(async () => await LoadFamilyTownsAsync());
+        if (value is null) return;
+        if (_regionCascade.IsSuppressed) return;
+        SafeFireAndForget(LoadFamilyTownsAsync);
     }
 
     partial void OnSelectedFamilyTownChanged(string value)
     {
-        if (_suppressRegionCascade) return;
-        SafeFireAndForget(async () => await LoadFamilyVillagesAsync());
+        if (value is null) return;
+        if (_regionCascade.IsSuppressed) return;
+        SafeFireAndForget(LoadFamilyVillagesAsync);
     }
 
     /// <summary>
@@ -648,9 +643,19 @@ public partial class ElderlyApplicationFormViewModel
         if (!string.IsNullOrEmpty(SelectedFamilyProvince))
             _provinceIdMap.TryGetValue(SelectedFamilyProvince, out provinceId);
 
-        var result = provinceId > 0
-            ? await _regionService.GetCitiesByProvinceIdAsync(provinceId, CancellationToken)
-            : await _regionService.GetCitiesAsync(CancellationToken);
+        if (provinceId <= 0)
+        {
+            _logger.Warn($"家庭城市加载跳过：省份未解析（{SelectedFamilyProvince}），已清空下级避免跨省串档");
+            using (BeginRegionCascadeSuppress())
+            {
+                ReplaceOptions(FamilyCityOptions, Array.Empty<string>());
+                SelectedFamilyCity = string.Empty;
+                ClearFamilyTownsAndBelow();
+            }
+            return;
+        }
+
+        var result = await _regionService.GetCitiesByProvinceIdAsync(provinceId, CancellationToken);
         if (result.IsFailure || result.Value == null)
         {
             _logger.Warn($"家庭城市加载失败（保留原选项与已选值）: {result.Message}");
@@ -662,20 +667,17 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedFamilyCity;
             ReplaceOptions(FamilyCityOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedFamilyCity) || !allowed.Contains(SelectedFamilyCity))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedFamilyCity = current;
+            else
                 SelectedFamilyCity = allowed.Count > 0 ? allowed[0] : string.Empty;
 
             await LoadFamilyCountiesAsync();
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -683,17 +685,11 @@ public partial class ElderlyApplicationFormViewModel
     {
         if (string.IsNullOrEmpty(SelectedFamilyCity))
         {
-            var resetSuppress = _suppressRegionCascade;
-            _suppressRegionCascade = true;
-            try
+            using (BeginRegionCascadeSuppress())
             {
                 ReplaceOptions(FamilyCountyOptions, Array.Empty<string>());
                 SelectedFamilyCounty = string.Empty;
                 ClearFamilyTownsAndBelow();
-            }
-            finally
-            {
-                _suppressRegionCascade = resetSuppress;
             }
             return;
         }
@@ -710,20 +706,17 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedFamilyCounty;
             ReplaceOptions(FamilyCountyOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedFamilyCounty) || !allowed.Contains(SelectedFamilyCounty))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedFamilyCounty = current;
+            else
                 SelectedFamilyCounty = allowed.Count > 0 ? allowed[0] : string.Empty;
 
             await LoadFamilyTownsAsync();
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -761,20 +754,17 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedFamilyTown;
             ReplaceOptions(FamilyTownOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedFamilyTown) || !allowed.Contains(SelectedFamilyTown))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedFamilyTown = current;
+            else
                 SelectedFamilyTown = allowed.Count > 0 ? allowed[0] : string.Empty;
 
             await LoadFamilyVillagesAsync();
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -827,51 +817,36 @@ public partial class ElderlyApplicationFormViewModel
             .Where(n => !string.IsNullOrEmpty(n))
             .ToList();
 
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
+            var current = SelectedFamilyVillage;
             ReplaceOptions(FamilyVillageOptions, allowed);
 
-            if (string.IsNullOrEmpty(SelectedFamilyVillage) || !allowed.Contains(SelectedFamilyVillage))
+            if (!string.IsNullOrEmpty(current) && allowed.Contains(current))
+                SelectedFamilyVillage = current;
+            else
                 SelectedFamilyVillage = allowed.Count > 0 ? allowed[0] : string.Empty;
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
     /// <summary>父级失效：确定性清空乡镇与村（不是查询失败，不能保留旧值）</summary>
     private void ClearFamilyTownsAndBelow()
     {
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
             ReplaceOptions(FamilyTownOptions, Array.Empty<string>());
             SelectedFamilyTown = string.Empty;
             ReplaceOptions(FamilyVillageOptions, Array.Empty<string>());
             SelectedFamilyVillage = string.Empty;
         }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
-        }
     }
 
     private void ClearFamilyVillages()
     {
-        var previousSuppress = _suppressRegionCascade;
-        _suppressRegionCascade = true;
-        try
+        using (BeginRegionCascadeSuppress())
         {
             ReplaceOptions(FamilyVillageOptions, Array.Empty<string>());
             SelectedFamilyVillage = string.Empty;
-        }
-        finally
-        {
-            _suppressRegionCascade = previousSuppress;
         }
     }
 
@@ -948,6 +923,10 @@ public partial class ElderlyApplicationFormViewModel
 
     [ObservableProperty]
     private string _identitySource = string.Empty;
+
+    /// <summary>身份生效月（yyyy-MM）：该月起按命中身份高补贴档，之前补发按普通档分段</summary>
+    [ObservableProperty]
+    private string _identityEffectiveMonth = string.Empty;
 
     [ObservableProperty]
     private bool _hasEvaluateResult;
@@ -1127,6 +1106,11 @@ public partial class ElderlyApplicationFormViewModel
     partial void OnPaybackStartMonthChanged(string value) => ScheduleManualPaybackSync();
 
     partial void OnPaybackEndMonthChanged(string value) => ScheduleManualPaybackSync();
+
+    /// <summary>
+    /// 特殊情况下手动改动身份生效月：立即按新生效月重算分段（与补发起止月同联动口径）
+    /// </summary>
+    partial void OnIdentityEffectiveMonthChanged(string value) => ScheduleManualPaybackSync();
 
     /// <summary>
     /// 仅特殊情况且非批量回填期间才触发手动同步（编辑加载由 _suppressEvaluate 抑制，避免覆盖库中已存分段）

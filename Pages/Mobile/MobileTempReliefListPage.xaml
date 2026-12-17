@@ -6,7 +6,7 @@
              x:DataType="TempReliefListViewModel"
              Title="临时救助"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <ContentPage.Resources>
         <DataTemplate x:Key="TempCardTemplate" x:DataType="ent:TempReliefApplication">
@@ -15,35 +15,35 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <HorizontalStackLayout Grid.Column="0" Spacing="8">
                             <Label Text="{Binding ApplicantName}" FontSize="16" FontAttributes="Bold"
-                                   TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
-                            <Border Style="{StaticResource ChipDanger}" VerticalOptions="Center"
+                                   TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center"/>
+                            <Border Style="{StaticResource MobileChipDanger}" VerticalOptions="Center"
                                     IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab0Selected}">
-                                <Label Text="草稿" Style="{StaticResource ChipDangerText}"/>
+                                <Label Text="草稿" Style="{StaticResource MobileChipDangerText}"/>
                             </Border>
-                            <Border Style="{StaticResource ChipSuccess}" VerticalOptions="Center"
+                            <Border Style="{StaticResource MobileChipSuccess}" VerticalOptions="Center"
                                     IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab1Selected}">
-                                <Label Text="已确认" Style="{StaticResource ChipSuccessText}"/>
+                                <Label Text="已确认" Style="{StaticResource MobileChipSuccessText}"/>
                             </Border>
-                            <Border Style="{StaticResource ChipDanger}" VerticalOptions="Center"
+                            <Border Style="{StaticResource MobileChipDanger}" VerticalOptions="Center"
                                     IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab2Selected}">
-                                <Label Text="已终止" Style="{StaticResource ChipDangerText}"/>
+                                <Label Text="已终止" Style="{StaticResource MobileChipDangerText}"/>
                             </Border>
                         </HorizontalStackLayout>
                         <Label Grid.Column="1" Text="{Binding ApplicationNo, StringFormat='编号: {0}'}" FontSize="14"
-                               TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                               TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                     </Grid>
-                    <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                    <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
 
                     <!-- 草稿明细 -->
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12"
                           IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab0Selected}">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="救助类型" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                            <Label Text="{Binding ReliefTypeName}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                            <Label Text="救助类型" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="{Binding ReliefTypeName}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1" Spacing="2">
-                            <Label Text="申请日期" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                            <Label Text="{Binding ApplyDate, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                            <Label Text="申请日期" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="{Binding ApplyDate, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                         </VerticalStackLayout>
                     </Grid>
 
@@ -51,12 +51,12 @@
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12"
                           IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab1Selected}">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="救助类型" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                            <Label Text="{Binding ReliefTypeName}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                            <Label Text="救助类型" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="{Binding ReliefTypeName}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1" Spacing="2">
-                            <Label Text="确定金额" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                            <Label Text="{Binding ConfirmAmountDisplay}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                            <Label Text="确定金额" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="{Binding ConfirmAmountDisplay}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                         </VerticalStackLayout>
                     </Grid>
 
@@ -64,12 +64,12 @@
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12"
                           IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab2Selected}">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="终止时间" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                            <Label Text="{Binding StoppedAt, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                            <Label Text="终止时间" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="{Binding StoppedAt, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                         </VerticalStackLayout>
                         <VerticalStackLayout Grid.Column="1" Spacing="2">
-                            <Label Text="终止原因" FontSize="12" TextColor="{StaticResource TextTertiary}"/>
-                            <Label Text="{Binding StopReason}" FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="TailTruncation"/>
+                            <Label Text="终止原因" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="{Binding StopReason}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="TailTruncation"/>
                         </VerticalStackLayout>
                     </Grid>
 
@@ -77,19 +77,19 @@
                     <HorizontalStackLayout Spacing="8" HorizontalOptions="End"
                                            IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab0Selected}">
                         <Button Text="确认" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                BackgroundColor="{StaticResource Success}" TextColor="White"
+                                BackgroundColor="{StaticResource MobileSuccess}" TextColor="White"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=ConfirmCommand}"
                                 CommandParameter="{Binding .}"/>
                         <Button Text="编辑" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                BackgroundColor="{StaticResource Warning}" TextColor="White"
+                                BackgroundColor="{StaticResource MobileWarning}" TextColor="White"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=EditCommand}"
                                 CommandParameter="{Binding .}"/>
                         <Button Text="删除" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                BackgroundColor="{StaticResource DangerSoft}" TextColor="{StaticResource Error}"
+                                BackgroundColor="{StaticResource MobileDangerSoft}" TextColor="{StaticResource MobileDanger}"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=DeleteCommand}"
                                 CommandParameter="{Binding .}"/>
                         <Button Text="照片" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                BackgroundColor="{StaticResource InfoSoft}" TextColor="{StaticResource PrimaryDark}"
+                                BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=OpenPhotosCommand}"
                                 CommandParameter="{Binding .}"/>
                     </HorizontalStackLayout>
@@ -98,15 +98,15 @@
                     <HorizontalStackLayout Spacing="8" HorizontalOptions="End"
                                            IsVisible="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=IsTab1Selected}">
                         <Button Text="推送打印" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                BackgroundColor="{StaticResource Info}" TextColor="White"
+                                BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=PushPrintCommand}"
                                 CommandParameter="{Binding .}"/>
                         <Button Text="终止" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                BackgroundColor="{StaticResource Warning}" TextColor="White"
+                                BackgroundColor="{StaticResource MobileWarning}" TextColor="White"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=StopCommand}"
                                 CommandParameter="{Binding .}"/>
                         <Button Text="照片" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="8"
-                                BackgroundColor="{StaticResource InfoSoft}" TextColor="{StaticResource PrimaryDark}"
+                                BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type TempReliefListViewModel}}, Path=OpenPhotosCommand}"
                                 CommandParameter="{Binding .}"/>
                     </HorizontalStackLayout>
@@ -137,33 +137,33 @@
         <!-- Tab 胶囊 -->
         <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8" Padding="12,10" BackgroundColor="White">
             <Border Grid.Column="0" StrokeShape="RoundRectangle 16" Padding="10,8"
-                    BackgroundColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#EA580C|#EEF2F7'}">
+                    BackgroundColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563EB|#EEF2F7'}">
                 <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="0"/></Border.GestureRecognizers>
                 <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
                     <Label Text="草稿" FontSize="14" VerticalOptions="Center"
                            TextColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                     <Label Text="{Binding DraftCount}" FontSize="14" FontAttributes="Bold" VerticalOptions="Center"
-                           TextColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#EA580C'}"/>
+                           TextColor="{Binding IsTab0Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#2563EB'}"/>
                 </HorizontalStackLayout>
             </Border>
             <Border Grid.Column="1" StrokeShape="RoundRectangle 16" Padding="10,8"
-                    BackgroundColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#EA580C|#EEF2F7'}">
+                    BackgroundColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563EB|#EEF2F7'}">
                 <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="1"/></Border.GestureRecognizers>
                 <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
                     <Label Text="已确认" FontSize="14" VerticalOptions="Center"
                            TextColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                     <Label Text="{Binding ConfirmedCount}" FontSize="14" FontAttributes="Bold" VerticalOptions="Center"
-                           TextColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#EA580C'}"/>
+                           TextColor="{Binding IsTab1Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#2563EB'}"/>
                 </HorizontalStackLayout>
             </Border>
             <Border Grid.Column="2" StrokeShape="RoundRectangle 16" Padding="10,8"
-                    BackgroundColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#EA580C|#EEF2F7'}">
+                    BackgroundColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#2563EB|#EEF2F7'}">
                 <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding SwitchTabCommand}" CommandParameter="2"/></Border.GestureRecognizers>
                 <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
                     <Label Text="已终止" FontSize="14" VerticalOptions="Center"
                            TextColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#475569'}"/>
                     <Label Text="{Binding StoppedCount}" FontSize="14" FontAttributes="Bold" VerticalOptions="Center"
-                           TextColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#EA580C'}"/>
+                           TextColor="{Binding IsTab2Selected, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#FFFFFF|#2563EB'}"/>
                 </HorizontalStackLayout>
             </Border>
         </Grid>
@@ -173,14 +173,14 @@
             <Entry Grid.Column="0" Placeholder="搜索姓名、身份证号..." Text="{Binding SearchText}"
                    MinimumHeightRequest="48" FontSize="15" ReturnCommand="{Binding SearchCommand}"/>
             <Button Grid.Column="1" Text="搜索" FontSize="14" Padding="14,0" HeightRequest="40"
-                    BackgroundColor="{StaticResource Primary}" TextColor="White" CornerRadius="8"
+                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White" CornerRadius="8"
                     Command="{Binding SearchCommand}"/>
         </Grid>
 
         <!-- 新增入口（复用桌面 CreateNewCommand，Android 自动跳手机表单页） -->
         <Grid Grid.Row="3" Padding="12,6" BackgroundColor="White">
             <Button Text="&#x2795; 新增申请" HeightRequest="42" FontSize="15" CornerRadius="10"
-                    BackgroundColor="{StaticResource Primary}" TextColor="White"
+                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                     Command="{Binding CreateNewCommand}"/>
         </Grid>
 
@@ -189,19 +189,19 @@
             <CollectionView ItemsSource="{Binding DraftApps}" ItemTemplate="{StaticResource TempCardTemplate}"
                             IsVisible="{Binding IsTab0Selected}" Margin="12,8" SelectionMode="None">
                 <CollectionView.EmptyView>
-                    <Label Text="暂无草稿记录" TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
+                    <Label Text="暂无草稿记录" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
                 </CollectionView.EmptyView>
             </CollectionView>
             <CollectionView ItemsSource="{Binding ConfirmedApps}" ItemTemplate="{StaticResource TempCardTemplate}"
                             IsVisible="{Binding IsTab1Selected}" Margin="12,8" SelectionMode="None">
                 <CollectionView.EmptyView>
-                    <Label Text="暂无已确认记录" TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
+                    <Label Text="暂无已确认记录" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
                 </CollectionView.EmptyView>
             </CollectionView>
             <CollectionView ItemsSource="{Binding StoppedApps}" ItemTemplate="{StaticResource TempCardTemplate}"
                             IsVisible="{Binding IsTab2Selected}" Margin="12,8" SelectionMode="None">
                 <CollectionView.EmptyView>
-                    <Label Text="暂无已终止记录" TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
+                    <Label Text="暂无已终止记录" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,32"/>
                 </CollectionView.EmptyView>
             </CollectionView>
         </Grid>
@@ -210,13 +210,13 @@
         <Border Grid.Row="5" BackgroundColor="White" StrokeThickness="0" Padding="12,8,12,14">
             <HorizontalStackLayout HorizontalOptions="Center" Spacing="12">
                 <Button Text="上一页" FontSize="14" Padding="14,0" HeightRequest="38" CornerRadius="8"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}"/>
-                <Label Text="{Binding PageStatusText}" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                <Label Text="{Binding PageStatusText}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
                 <Button Text="下一页" FontSize="14" Padding="14,0" HeightRequest="38" CornerRadius="8"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}"/>
             </HorizontalStackLayout>
         </Border>

@@ -243,7 +243,7 @@ public partial class PrintService
     /// 打印普惠高龄新增/停止明细表（渲染源文件后走 Office COM 打印；超 13 人按页打印）
     /// categoryCode: 享受类别代码（CAT1-CAT4），空 = 全部分类
     /// </summary>
-    public async Task<Result<bool>> PrintElderlyMonthlyFormAsync(int year, int month, bool isStop, string categoryCode, string printerName, int copies = 1, CancellationToken ct = default)
+    public async Task<Result<bool>> PrintElderlyMonthlyFormAsync(int year, int month, bool isStop, string categoryCode, string printerName, int copies = 1, CancellationToken ct = default, bool isDuplex = false)
     {
         LogInfo($"打印普惠高龄{(isStop ? "停止" : "新增")}明细表: {year}年{month}月 分类={categoryCode} 打印机={printerName}");
 
@@ -263,6 +263,7 @@ public partial class PrintService
             {
                 using var engine = await _engineFactory.CreateFromTemplateIdAsync(templateId, ct);
                 engine.PrinterName = printerName;
+                engine.IsDuplex = isDuplex;
                 var fillResult = await FillTemplateEngineAsync(engine, templateId, fields, new List<Dictionary<string, string>>(), ct);
                 if (fillResult.IsFailure)
                     return Result.Failure<bool>(fillResult.ErrorCode!, fillResult.Message!);
@@ -376,7 +377,7 @@ public partial class PrintService
     }
 
     /// <summary>打印《普惠高龄津贴调整备案表》（满90周岁，逐人一页）</summary>
-    public async Task<Result<bool>> PrintElderlyAge90FormAsync(int year, int month, string printerName, int copies = 1, CancellationToken ct = default)
+    public async Task<Result<bool>> PrintElderlyAge90FormAsync(int year, int month, string printerName, int copies = 1, CancellationToken ct = default, bool isDuplex = false)
     {
         LogInfo($"打印满90周岁调整备案表: {year}年{month}月 打印机={printerName}");
 
@@ -395,6 +396,7 @@ public partial class PrintService
             {
                 using var engine = await _engineFactory.CreateFromTemplateIdAsync(templateResult.Value, ct);
                 engine.PrinterName = printerName;
+                engine.IsDuplex = isDuplex;
                 var fillResult = await FillTemplateEngineAsync(engine, templateResult.Value, fields, new List<Dictionary<string, string>>(), ct);
                 if (fillResult.IsFailure)
                     return Result.Failure<bool>(fillResult.ErrorCode!, fillResult.Message!);

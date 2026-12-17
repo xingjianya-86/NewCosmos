@@ -22,7 +22,6 @@ public partial class LoginViewModel : ViewModelBase
     private readonly IDialogService _dialogService;
     private readonly IWindowTitleService _windowTitleService;
     private readonly IUpdateService _updateService;
-    private readonly INetworkAccessService _networkAccessService;
     private readonly INavigationService _navigationService;
     private readonly IUserSessionService _sessionService;
     private readonly ISessionLifecycleService _sessionLifecycle;
@@ -58,7 +57,6 @@ public partial class LoginViewModel : ViewModelBase
         IDialogService dialogService,
         IWindowTitleService windowTitleService,
         IUpdateService updateService,
-        INetworkAccessService networkAccessService,
         INavigationService navigationService,
         IUserSessionService sessionService,
         ISessionLifecycleService sessionLifecycle,
@@ -71,7 +69,6 @@ public partial class LoginViewModel : ViewModelBase
         _dialogService = dialogService;
         _windowTitleService = windowTitleService;
         _updateService = updateService;
-        _networkAccessService = networkAccessService;
         _navigationService = navigationService;
         _sessionService = sessionService;
         _sessionLifecycle = sessionLifecycle;
@@ -317,7 +314,7 @@ public partial class LoginViewModel : ViewModelBase
                 ErrorMessage = result.Message ?? "登录失败";
                 _logger.LogSecurity("登录失败", ("UserName", Username), ("Reason", ErrorMessage));
 
-                // 连接类失败：自动诊断 ZeroTier 地址不一致/未授权等原因并提示修复
+                // 连接类失败：给出通用数据库/网络检查提示（ZeroTier 管理已独立为 ZTManager，不再由 Cosmos 探测）
                 if (result.ErrorCode == ErrorCodes.DB_CONNECTION_FAILED
                     || result.ErrorCode == ErrorCodes.NETWORK_ERROR)
                 {
@@ -354,15 +351,13 @@ public partial class LoginViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// 连接失败自动诊断：识别"数据库地址与 ZeroTier 私有网络不一致 / 未接入 / 未授权"等原因，
-    /// 地址不一致时提供一键切换并重启；其余情况给出针对性指引。
+    /// 连接失败提示：只给出通用数据库/网络检查建议。
+    /// ZeroTier 客户端管理已独立为 ZTManager，Cosmos 不再探测组网状态或修改数据库地址。
     /// </summary>
     private async Task HandleConnectionFailureAsync()
     {
         try
         {
-            var network = _configService.GetNetworkOptions();
-
             var dbHost = "—";
             var dbPort = 0;
             try
@@ -373,106 +368,15 @@ public partial class LoginViewModel : ViewModelBase
             }
             catch { /* 配置缺失时保持占位 */ }
 
-            var statusResult = await _networkAccessService.GetStatusAsync();
-            var status = statusResult.IsSuccess ? statusResult.Value : null;
-            var netState = status?.Networks.FirstOrDefault(n =>
-                string.Equals(n.Nwid, network.EffectiveNetworkId, StringComparison.OrdinalIgnoreCase));
-            var joined = netState != null;
-            var authorized = netState?.IsOk == true;
-            var assignedIp = netState?.AssignedAddresses.FirstOrDefault() ?? "—";
-
-            // 数据库地址是否属于 ZeroTier 私有网络（不再写死 "10.110." 网段——自建控制器可任意规划）：
-            // ① 与 network.ini 配置的私有化数据库地址一致；
-            // ② 命中本机已获分配的任一 ZeroTier 地址；
-            // ③ 私有化模式已配置网络ID，且地址是回环以外的内网地址（该部署形态下基本即 ZT 段）。
-            var isZeroTierAddress =
-                IsConfiguredZeroTierHost(network, dbHost)
-                || IsAssignedZeroTierAddress(status, dbHost)
-                || (network.IsPublic == false
-                    && !string.IsNullOrWhiteSpace(network.EffectiveNetworkId)
-                    && IsPrivateNonLoopbackAddress(dbHost));
-
-            // 1) 私有化模式、已接入但 database.ini 地址与网络地址不一致 → 一键切换并重启
-            if (!network.IsPublic && joined
-                && !string.IsNullOrWhiteSpace(network.DbHost)
-                && !string.Equals(dbHost?.Trim(), network.DbHost.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                var fix = await _dialogService.DisplayAlertAsync("数据库地址不一致",
-                    $"当前数据库地址：{dbHost}:{dbPort}\n" +
-                    $"私有化网络地址：{network.DbHost}:{network.DbPort}\n\n" +
-                    $"点击“确定”自动切换为 {network.DbHost}:{network.DbPort} 并重启应用。",
-                    "确定", "取消");
-                if (fix)
-                {
-                    _configService.UpdateDatabaseEndpoint(network.DbHost.Trim(), network.DbPort);
-                    Helpers.AppRestartHelper.Restart();
-                    Application.Current?.Quit();
-                }
-                return;
-            }
-
-            // 2) 已接入但未授权（无分配 IP / 网络状态非 OK）
-            if (!network.IsPublic && joined && !authorized)
-            {
-                await _dialogService.DisplayAlertAsync("等待服务器授权",
-                    $"ZeroTier 已接入（节点 IP：{assignedIp}），但尚未获得服务器授权，数据网络不通。\n\n" +
-                    $"请登录 {network.WebControllerUrl} 授权本机节点后重试。", "确定");
-                return;
-            }
-
-            // 3) 地址是 ZeroTier 地址但未接入 → 引导去网络接入页
-            if (!network.IsPublic && !joined && isZeroTierAddress)
-            {
-                await _dialogService.DisplayAlertAsync("数据库连接失败",
-                    "当前数据库地址是 ZeroTier 私有网络地址，但本机尚未接入该网络。\n\n" +
-                    "请到“配置向导 → 网络接入”完成接入并授权。", "确定");
-                return;
-            }
-
             await _dialogService.DisplayAlertAsync("数据库连接失败",
-                $"无法连接数据库 {dbHost}:{dbPort}。\n\n请检查服务器运行状态与网络连接后重试。", "确定");
+                $"无法连接数据库 {dbHost}:{dbPort}。\n\n" +
+                "请检查服务器运行状态与网络连接后重试；如使用 ZeroTier 等组网工具，请先在对应的组网管理工具中确认本机已接入并获得授权。",
+                "确定");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "数据库连接失败自动诊断异常");
+            _logger.LogError(ex, "数据库连接失败提示异常");
         }
-    }
-
-    /// <summary>数据库地址是否就是 network.ini 中配置的私有化 ZeroTier 地址</summary>
-    private static bool IsConfiguredZeroTierHost(NetworkOptions network, string? dbHost) =>
-        !string.IsNullOrWhiteSpace(network.DbHost)
-        && !string.IsNullOrWhiteSpace(dbHost)
-        && string.Equals(dbHost.Trim(), network.DbHost.Trim(), StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>数据库地址是否落在本机已获 ZeroTier 分配的任一地址上</summary>
-    private static bool IsAssignedZeroTierAddress(ZeroTierStatus? status, string? dbHost)
-    {
-        if (string.IsNullOrWhiteSpace(dbHost) || status?.Networks == null) return false;
-        var target = dbHost.Trim();
-        return status.Networks
-            .Where(n => n.AssignedAddresses != null)
-            .SelectMany(n => n.AssignedAddresses)
-            .Any(a => string.Equals(a?.Trim(), target, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>回环以外的内网地址（10./172.16-31./192.168.）——私有化部署下基本即 ZeroTier 段</summary>
-    private static bool IsPrivateNonLoopbackAddress(string? host)
-    {
-        if (string.IsNullOrWhiteSpace(host)) return false;
-        var h = host.Trim();
-        if (h.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
-            || h.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-            || h.Equals("::1", StringComparison.OrdinalIgnoreCase)
-            || h.Equals("0.0.0.0", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var parts = h.Split('.');
-        if (parts.Length != 4) return false;
-        if (!byte.TryParse(parts[0], out var first) || !byte.TryParse(parts[1], out var second)) return false;
-
-        return first == 10
-            || (first == 192 && second == 168)
-            || (first == 172 && second >= 16 && second <= 31);
     }
 
     [RelayCommand]

@@ -69,7 +69,16 @@ foreach ($fw in $fwFiles) {
         [void]$whitelist.Add($m.Groups[1].Value)
     }
 }
-Write-Host ("  文件 {0} 个，白名单常量值 {1} 个" -f $fwFiles.Count, $whitelist.Count)
+# 行字段/索引槽基础键（HEAD_NAME_1..N 等）：与 FieldKeys 合并成模板键白名单。
+# 编号槽位只登记 BASE，_N 在分类阶段按 SlotIndexed 处理。
+$rowKeyFile = Join-Path (Join-Path $RepoRoot "Constants") "TemplateRowFieldKeys.cs"
+if (Test-Path -LiteralPath $rowKeyFile) {
+    $rowPattern = '"(?<v>[A-Z][A-Z0-9_]*)"'
+    foreach ($m in [regex]::Matches((Get-Content -LiteralPath $rowKeyFile -Raw -Encoding UTF8), $rowPattern)) {
+        [void]$whitelist.Add($m.Groups['v'].Value)
+    }
+}
+Write-Host ("  文件 {0} 个，白名单常量值 {1} 个（含行字段基础键）" -f $fwFiles.Count, $whitelist.Count)
 
 # -- 连接检查 --
 if (-not (Test-Path -LiteralPath $PsqlPath)) { throw "找不到 psql: $PsqlPath（用 -PsqlPath 指定）" }

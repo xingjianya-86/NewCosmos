@@ -64,7 +64,7 @@ public sealed class RemoteAiJudgeClient : IAiJudgeClient
         catch (Exception ex)
         {
             _logger.Warn($"AI 判定服务健康检查失败: {ex.Message}");
-            return Result.Failure(ErrorCodes.AI_SERVICE_UNREACHABLE, "判定服务未连接（请确认内网/ZeroTier 在线或联系管理员）");
+            return Result.Failure(ErrorCodes.AI_SERVICE_UNREACHABLE, "判定服务未连接（请确认内网连接正常或联系管理员）");
         }
     }
 
@@ -135,7 +135,7 @@ public sealed class RemoteAiJudgeClient : IAiJudgeClient
         {
             _logger.LogError(ex, "AI 判定请求失败");
             return Result.Failure<SevereDiseaseJudgment>(ErrorCodes.AI_SERVICE_UNREACHABLE,
-                "判定服务未连接（请确认内网/ZeroTier 在线或联系管理员）");
+                "判定服务未连接（请确认内网连接正常或联系管理员）");
         }
     }
 

@@ -753,9 +753,35 @@ public partial class ApplicationFormViewModel
         }
     }
 
+    /// <summary>
+    /// 复核模式解析/创建工作新档：同一旧档只保留一个复核草稿（复用已有，不重复创建）。
+    /// </summary>
+    private async Task<Result<long>> EnsureReviewWorkingDraftAsync(
+        long sourceApplicationId, string operatorName, CancellationToken ct)
+    {
+        var existing = await _changeService.FindWorkingDraftAsync(
+            sourceApplicationId, ChainTypeConstants.CATEGORY_REBUILD, ct);
+        if (existing.IsFailure)
+        {
+            return Result.Failure<long>(
+                existing.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                existing.Message ?? "查询复核工作新档失败");
+        }
+
+        if (existing.Value is > 0)
+        {
+            return Result.Success(existing.Value.Value);
+        }
+
+        return await _changeService.CreateWorkingDraftAsync(
+            sourceApplicationId, ChainTypeConstants.CATEGORY_REBUILD, operatorName, ct);
+    }
+
     public async Task LoadApplicationAsync(long applicationId)
     {
         _applicationId = applicationId;
+        _reviewSourceApplicationId = 0;
+        _workingDraftId = 0;
         // 保留调用方设置的 OperationMode（Edit/View/Completion/Review），
         // 仅防御性兜底：Create 误入加载路径时改为 Edit
         if (OperationMode == FormOperationMode.Create)
@@ -766,21 +792,49 @@ public partial class ApplicationFormViewModel
         {
             _logger.LogBusiness("加载申请详情", ("ApplicationId", applicationId));
 
-            var result = await _applicationService.GetByIdAsync(applicationId, ct);
+            var sourceResult = await _applicationService.GetByIdAsync(applicationId, ct);
+            var sourceApp = sourceResult.HasValue ? sourceResult.Value : null;
+            var dataApplicationId = applicationId;
+
+            // 复核模式（非补全）：加载/编辑/分类全部落到独立工作新档，旧档保持只读；
+            // 首次进入无草稿则创建，后续进入复用同一草稿。
+            if (IsReviewMode && !IsCompletionMode && sourceApp != null
+                && (string.Equals(sourceApp.Status, ApplicationStatusCodes.APPROVED, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(sourceApp.Status, ApplicationStatusCodes.COMPLETED, StringComparison.OrdinalIgnoreCase)))
+            {
+                var operatorName = string.IsNullOrEmpty(App.CurrentUserName) ? "System" : App.CurrentUserName;
+                var draftResult = await EnsureReviewWorkingDraftAsync(applicationId, operatorName, ct);
+                if (draftResult.IsFailure)
+                {
+                    _logger.Error($"复核工作新档创建/读取失败: {draftResult.Message}");
+                    throw new BusinessException(draftResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                        draftResult.Message ?? "复核工作新档创建失败");
+                }
+
+                _reviewSourceApplicationId = applicationId;
+                _workingDraftId = draftResult.Value;
+                dataApplicationId = draftResult.Value;
+                _applicationId = dataApplicationId;
+            }
+
+            var result = dataApplicationId == applicationId
+                ? sourceResult
+                : await _applicationService.GetByIdAsync(dataApplicationId, ct);
 
             if (result.HasValue)
             {
                 var app = result.Value;
+                var snapshotApp = sourceApp ?? app;
                 // 异地协助模式加载
                 ApplicationType = app.ApplicationType ?? ApplicationTypeConstants.LOW_INCOME;
                 RemoteMarkerText = RemoteAssistanceConstants.MarkerDisplay(app.RemoteMarker) ?? string.Empty;
-                // 向导入口固化复核前快照：Step5 判定与 SaveEconomicDetailsAsync 随后会覆写本档，
-                // 此后读库不再是复核前状态（真旧值口径与 _loadedClassification 一致）
-                _entryApplicationSnapshot = app;
-                // 记录乐观并发令牌（加载时的 updated_at），保存时随实体传回做并发守卫
-                _loadedUpdatedAt = app.UpdatedAt == default ? null : app.UpdatedAt;
+                // 向导入口固化复核前快照：旧档（非草稿）的变更前状态，供最终复核新旧对比与审计口径。
+                _entryApplicationSnapshot = snapshotApp;
+                // 记录乐观并发令牌（加载时旧档的 updated_at），保存时随实体传回做并发守卫
+                _loadedUpdatedAt = snapshotApp.UpdatedAt == default ? null : snapshotApp.UpdatedAt;
+                _loadedDataUpdatedAt = app.UpdatedAt == default ? null : app.UpdatedAt;
                 // 记录库中真实步骤：变更流程模式保存时回写，防止 UI 归位步数冲掉 current_step
-                _loadedCurrentStep = app.CurrentStep;
+                _loadedCurrentStep = snapshotApp.CurrentStep;
                 // 受理锚点（申请编号内嵌日期优先）：Step4「时间排斥」校验的窗口参照
                 //（2026-10-16 起档案产出改用业务锚点=调查日，两者由周期差 {0,+1} 护栏保证同批次，
                 // 见 ArchiveAnchorHelper.ResolveBusinessAnchorDate；草稿 = null → 校验按今天锚定）
@@ -790,19 +844,21 @@ public partial class ApplicationFormViewModel
                 RefreshBatchHint();
                 // 覆写前真旧值：Step5 分类判定会覆写 classification_result/total_guarantee_amount，
                 // 变更流程的新旧对比必须用此处捕获值，否则恒判"无变化"
-                _loadedClassification = app.ClassificationResult;
-                _loadedTotalGuaranteeAmount = app.TotalGuaranteeAmount;
+                _loadedClassification = snapshotApp.ClassificationResult;
+                _loadedTotalGuaranteeAmount = snapshotApp.TotalGuaranteeAmount;
                 // 保障金变更登记/分类施保变更的口径旧值：户月保障金（不含分类施保与照料费）必须在
                 // Step5 覆写前捕获，否则登记差额会把分类施保变动重复计入保障金
-                _loadedHouseholdMonthlyGuaranteeAmount = app.HouseholdMonthlyGuaranteeAmount;
-                _loadedClassifiedSubsidyAmount = app.ClassifiedSubsidyAmount;
-                _loadedCaregiverSubsidyAmount = app.CaregiverSubsidyAmount;
+                _loadedHouseholdMonthlyGuaranteeAmount = snapshotApp.HouseholdMonthlyGuaranteeAmount;
+                _loadedClassifiedSubsidyAmount = snapshotApp.ClassifiedSubsidyAmount;
+                _loadedCaregiverSubsidyAmount = snapshotApp.CaregiverSubsidyAmount;
                 ApplicantName = app.ApplicantName;
                 ApplicantIdCard = app.ApplicantIdCard;
                 Gender = app.Gender ?? string.Empty;
                 ApplicantPhone = app.ApplicantPhone ?? string.Empty;
                 Address = app.Address ?? string.Empty;
                 HukouType = HukouTypeOptions.FirstOrDefault(o => o.Key == (string.IsNullOrEmpty(app.HukouType) ? DefaultValuesConstants.HUKOU_TYPE_KEY : app.HukouType));
+                // 计赡养费人口先于 FamilySize 赋值：FamilySize setter 会联动下发乘数，此时需已拿到独立核定值。
+                AlimonyFamilySize = app.AlimonyFamilySize ?? 0;
                 FamilySize = app.FamilySize;
                 SelectedApplicationReasonObj = ApplicationReasonOptions.FirstOrDefault(o => o.Key == (string.IsNullOrEmpty(app.ApplicationReason) ? DefaultValuesConstants.APPLICATION_REASON_KEY : app.ApplicationReason));
                 ApplicationReasonDetail = app.ApplicationReasonDetail ?? string.Empty;
@@ -1073,7 +1129,7 @@ public partial class ApplicationFormViewModel
                     : (app.CurrentStep > 0 ? app.CurrentStep : 1);
 
                 // 加载家庭成员
-                var membersResult = await _familyMemberService.GetByApplicationIdAsync(applicationId, ct);
+                var membersResult = await _familyMemberService.GetByApplicationIdAsync(dataApplicationId, ct);
                 if (membersResult.IsFailure)
                 {
                     _logger.Error($"家庭成员加载失败: {membersResult.Message}");
@@ -1121,7 +1177,7 @@ public partial class ApplicationFormViewModel
 
                 // 加载赡养人
                 var supporterService = _supporterService;
-                var supportersResult = await supporterService.GetByApplicationIdAsync(applicationId, ct);
+                var supportersResult = await supporterService.GetByApplicationIdAsync(dataApplicationId, ct);
                 if (supportersResult.IsFailure)
                 {
                     _logger.Error($"赡养人加载失败: {supportersResult.Message}");
@@ -1161,7 +1217,7 @@ public partial class ApplicationFormViewModel
 
                 // 加载照料人
                 var caregiverService = _caregiverService;
-                var caregiversResult = await caregiverService.GetByApplicationIdAsync(applicationId, ct);
+                var caregiversResult = await caregiverService.GetByApplicationIdAsync(dataApplicationId, ct);
                 if (caregiversResult.IsFailure)
                 {
                     _logger.Error($"照料人加载失败: {caregiversResult.Message}");
@@ -1186,7 +1242,7 @@ public partial class ApplicationFormViewModel
 
                 // 加载入户调查
                 var surveyService = _householdSurveyService;
-                var surveyResult = await surveyService.GetByApplicationIdAsync(applicationId, ct);
+                var surveyResult = await surveyService.GetByApplicationIdAsync(dataApplicationId, ct);
                 if (surveyResult.IsFailure)
                 {
                     _logger.Error($"入户调查加载失败: {surveyResult.Message}");
@@ -1194,14 +1250,29 @@ public partial class ApplicationFormViewModel
                 if (surveyResult.Value != null)
                 {
                     var survey = surveyResult.Value;
-                    SurveyDate = survey.SurveyDate;
-                    SurveyorName = survey.SurveyorName;
-                    SurveyorOrganization = survey.SurveyorOrganization;
-                    RespondentName = survey.RespondentName;
-                    RespondentRelation = survey.RespondentRelation;
-                    SurveyConclusion = survey.SurveyConclusion;
-                    SurveyNotes = survey.SurveyNotes;
+                    // 成员变更模式：历史档案调查行常有空值（调查员/所属机构/日期为空），
+                    // 不得用空值覆盖初始化默认值（当前用户/所属机构/默认调查日），否则 Step4 空白卡住下一步。
+                    var hasValidSurveyDate = survey.SurveyDate != default && survey.SurveyDate.Year >= 1900;
+                    SurveyDate = hasValidSurveyDate
+                        ? survey.SurveyDate
+                        : (IsMemberChangeMode ? ResolveDefaultSurveyDate() : survey.SurveyDate);
+                    SurveyorName = KeepSurveyFallbackWhenBlank(SurveyorName, survey.SurveyorName);
+                    SurveyorOrganization = KeepSurveyFallbackWhenBlank(SurveyorOrganization, survey.SurveyorOrganization);
+                    RespondentName = KeepSurveyFallbackWhenBlank(ApplicantName ?? string.Empty, survey.RespondentName);
+                    RespondentRelation = KeepSurveyFallbackWhenBlank(RespondentRelation, survey.RespondentRelation);
+                    SurveyConclusion = string.IsNullOrWhiteSpace(survey.SurveyConclusion) ? "属实" : survey.SurveyConclusion;
+                    SurveyNotes = survey.SurveyNotes ?? string.Empty;
                     _logger.LogBusiness("入户调查加载完成");
+                }
+
+                // 成员变更模式：无调查行/调查行字段缺失时补齐默认值（调查日须在 _loadedSurveyDate 快照前补齐，
+                // 未改动调查日时才能命中 ValidateSurveyDateAgainstPublicity 的"存量原值"豁免；
+                // 保存时随工作草稿写入入户调查表与新档主表）。
+                if (IsMemberChangeMode)
+                {
+                    if (!SurveyDate.HasValue) SurveyDate = ResolveDefaultSurveyDate();
+                    if (string.IsNullOrWhiteSpace(SurveyorName)) SurveyorName = App.CurrentUserFullName ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(RespondentName)) RespondentName = ApplicantName ?? string.Empty;
                 }
 
                 // 数据补全模式（导入库建档）：入户调查日期统一取纳入时间（建档时间 created_at，即纳入月份首日）
@@ -1228,7 +1299,7 @@ public partial class ApplicationFormViewModel
                 RefreshBatchHint();
 
                 // 加载经济明细
-                var economicResult = await _economicDetailService.LoadAllAsync(applicationId, ct);
+                var economicResult = await _economicDetailService.LoadAllAsync(dataApplicationId, ct);
                 if (economicResult.IsSuccess)
                 {
                     LaborIncomes.Clear();
@@ -1364,6 +1435,26 @@ public partial class ApplicationFormViewModel
 
         // 恢复收入明细中各成员的 SelectedIncomeMember 引用（从 MemberName 反查匹配）
         RestoreIncomeMemberSelection();
+
+        // 家庭成员变更模式：历史档案原因详情为空时，按已加载完的成员/赡养人/经济数据补生成一份，
+        // 避免 Step4 校验「请填写申请原因详情」卡住下一步；已有内容不覆盖，用户可点「按当前表单重新生成」。
+        if (IsMemberChangeMode
+            && string.IsNullOrWhiteSpace(ApplicationReasonDetail)
+            && SelectedApplicationReasonObj != null)
+        {
+            ApplicationReasonDetail = GenerateApplicationReasonDetail(SelectedApplicationReasonObj.Display);
+        }
+    }
+
+    /// <summary>
+    /// 入户调查字段加载：成员变更模式下 DB 空串保留已有默认值（当前用户/所属机构/申请人），非空才覆盖；
+    /// 其他模式按原值读取（空白仍显示空白）。
+    /// </summary>
+    private string KeepSurveyFallbackWhenBlank(string? fallback, string? dbValue)
+    {
+        if (!IsMemberChangeMode)
+            return dbValue ?? string.Empty;
+        return string.IsNullOrWhiteSpace(dbValue) ? fallback ?? string.Empty : dbValue;
     }
 
 

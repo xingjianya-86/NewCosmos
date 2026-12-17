@@ -6,59 +6,44 @@
              x:DataType="ApplicationFormViewModel"
              Title="低收入人口认定申请"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="0">
 
-        <!-- 蓝色英雄头部：返回 + 标题 + 模式 + 家庭概况 -->
-        <Border Grid.Row="0" Background="{StaticResource StatCardBlueGradient}" Padding="16,16,16,14">
-            <VerticalStackLayout Spacing="8">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                    <HorizontalStackLayout Grid.Column="0" Spacing="6">
-                        <HorizontalStackLayout.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding AbandonCommand}"/>
-                        </HorizontalStackLayout.GestureRecognizers>
-                        <Label Text="‹" FontSize="20" TextColor="#E6FFFFFF" VerticalOptions="Center" FontAttributes="Bold"/>
-                        <Label Text="返回" FontSize="15" TextColor="#E6FFFFFF" VerticalOptions="Center"/>
-                    </HorizontalStackLayout>
-                    <!-- 录入环节照片采集 + 身份证扫描：均按申请人身份证归档 -->
-                    <HorizontalStackLayout Grid.Column="2" Spacing="8">
-                        <Button Text="📋 来源" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="16"
-                                BackgroundColor="#33FFFFFF" TextColor="White"
-                                IsVisible="{Binding HasAssetCheckData}"
-                                Command="{Binding ToggleFieldPanelCommand}"/>
-                        <Button Text="🔍 扫描" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="16"
-                                BackgroundColor="#33FFFFFF" TextColor="White"
-                                Command="{Binding ScanIdCardCommand}"/>
-                        <Button Text="📷 照片" FontSize="14" Padding="12,0" HeightRequest="32" CornerRadius="16"
-                                BackgroundColor="#33FFFFFF" TextColor="White"
-                                Command="{Binding OpenPhotosCommand}"/>
-                    </HorizontalStackLayout>
-                </Grid>
-
-                <Label Text="低收入人口认定申请" FontSize="18" FontAttributes="Bold" TextColor="White"/>
-                <Label Text="{Binding ModeDescription}" FontSize="14" TextColor="#E6FFFFFF"/>
-
-                <HorizontalStackLayout Spacing="18">
-                    <Label FontSize="14" TextColor="#E6FFFFFF">
-                        <Label.FormattedText>
-                            <FormattedString>
-                                <Span Text="人口 "/><Span Text="{Binding FamilySize}"/><Span Text=" 人"/>
-                            </FormattedString>
-                        </Label.FormattedText>
-                    </Label>
-                    <Label FontSize="14" TextColor="#E6FFFFFF">
-                        <Label.FormattedText>
-                            <FormattedString>
-                                <Span Text="人均年收入 "/>
-                                <Span Text="{Binding PerCapitaIncomeAnnual, StringFormat='{0:N2}'}"/>
-                                <Span Text=" 元"/>
-                            </FormattedString>
-                        </Label.FormattedText>
-                    </Label>
+        <!-- 简洁页头：返回 + 标题 + 模式/家庭概况 + 录入工具（与主界面同一视觉） -->
+        <Grid Grid.Row="0" Padding="16,14,16,10" RowDefinitions="Auto,Auto,Auto" RowSpacing="2">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <components:BackButton Grid.Column="0" Command="{Binding AbandonCommand}"
+                                       IconColor="{StaticResource MobilePrimary}" VerticalOptions="Center"/>
+                <!-- 录入环节照片采集 + 身份证扫描：均按申请人身份证归档 -->
+                <HorizontalStackLayout Grid.Column="2" Spacing="8">
+                    <Button Text="来源" FontSize="13" Padding="12,0" HeightRequest="32" CornerRadius="16"
+                            BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimary}"
+                            IsVisible="{Binding HasAssetCheckData}"
+                            Command="{Binding ToggleFieldPanelCommand}"/>
+                    <Button Text="扫描" FontSize="13" Padding="12,0" HeightRequest="32" CornerRadius="16"
+                            BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimary}"
+                            Command="{Binding ScanIdCardCommand}"/>
+                    <Button Text="照片" FontSize="13" Padding="12,0" HeightRequest="32" CornerRadius="16"
+                            BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimary}"
+                            Command="{Binding OpenPhotosCommand}"/>
                 </HorizontalStackLayout>
-            </VerticalStackLayout>
-        </Border>
+            </Grid>
+
+            <Label Grid.Row="1" Text="低收入人口认定申请" FontSize="24" FontAttributes="Bold"
+                   TextColor="{StaticResource MobileTextPrimary}" Margin="0,6,0,0"/>
+            <Label Grid.Row="2" FontSize="13" TextColor="{StaticResource MobileTextTertiary}"
+                   LineBreakMode="TailTruncation">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="{Binding ModeDescription}"/>
+                        <Span Text=" · 人口 "/><Span Text="{Binding FamilySize}"/><Span Text=" 人"/>
+                        <Span Text=" · 人均年收入 "/>
+                        <Span Text="{Binding PerCapitaIncomeAnnual, StringFormat='{0:N2}'}"/><Span Text=" 元"/>
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+        </Grid>
 
         <!-- 步骤条 -->
         <components:MobileStepperBar Grid.Row="1"
@@ -78,17 +63,17 @@
         <Border Grid.Row="3" BackgroundColor="White" StrokeThickness="0" Padding="12,10,12,16">
             <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
                 <Button Grid.Column="0" Text="存草稿" HeightRequest="46" CornerRadius="10" FontSize="14"
-                        BackgroundColor="{StaticResource WarningSoft}" TextColor="{StaticResource WarningDark}"
+                        BackgroundColor="{StaticResource MobileWarningSoft}" TextColor="{StaticResource MobileWarningText}"
                         Command="{Binding SaveDraftCommand}" IsVisible="{Binding IsSaveDraftVisible}"/>
                 <Button Grid.Column="1" Text="上一步" HeightRequest="46" CornerRadius="10" FontSize="14"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding PreviousStepCommand}" IsVisible="{Binding IsNotFirstStep}"/>
                 <Button Grid.Column="2" Text="下一步" HeightRequest="46" CornerRadius="10" FontSize="14"
-                        BackgroundColor="{StaticResource Primary}" TextColor="White"
+                        BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                         Command="{Binding NextStepCommand}" IsVisible="{Binding IsNotLastStep}"/>
                 <Button Grid.Column="3" Text="提交" HeightRequest="46" CornerRadius="10" FontSize="15" FontAttributes="Bold"
-                        BackgroundColor="{StaticResource Success}" TextColor="White"
+                        BackgroundColor="{StaticResource MobileSuccess}" TextColor="White"
                         Command="{Binding SaveCommand}" IsVisible="{Binding IsSubmitVisible}"
                         IsEnabled="{Binding IsClassificationDone}"/>
             </Grid>
@@ -107,14 +92,14 @@
                     VerticalOptions="End" HeightRequest="480" MaximumHeightRequest="600" Padding="0">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- 抽屉标题 -->
-                    <Grid Grid.Row="0" Padding="16,14" ColumnDefinitions="*,Auto" BackgroundColor="{StaticResource Gray50}">
+                    <Grid Grid.Row="0" Padding="16,14" ColumnDefinitions="*,Auto" BackgroundColor="{StaticResource MobileBackground}">
                         <VerticalStackLayout Spacing="2">
-                            <Label Text="来源数据" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                            <Label Text="{Binding FieldPanelSummary}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                            <Label Text="来源数据" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                            <Label Text="{Binding FieldPanelSummary}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="✕" FontSize="16" FontAttributes="Bold"
                                 WidthRequest="36" HeightRequest="36" Padding="0" CornerRadius="18"
-                                BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}"
+                                BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
                                 Command="{Binding CloseFieldPanelCommand}"/>
                     </Grid>
 
@@ -128,22 +113,22 @@
                                     <VerticalStackLayout Grid.Column="1" Spacing="2">
                                         <HorizontalStackLayout Spacing="6">
                                             <Label Text="{Binding DisplayName}" FontSize="14" FontAttributes="Bold"
-                                                   TextColor="{StaticResource TextPrimary}"/>
-                                            <Label Text="{Binding Source}" FontSize="12" TextColor="{StaticResource Primary}"
+                                                   TextColor="{StaticResource MobileTextPrimary}"/>
+                                            <Label Text="{Binding Source}" FontSize="12" TextColor="{StaticResource MobilePrimary}"
                                                    VerticalOptions="Center"/>
                                         </HorizontalStackLayout>
-                                        <Label Text="{Binding Value}" FontSize="14" TextColor="{StaticResource TextPrimary}"
+                                        <Label Text="{Binding Value}" FontSize="14" TextColor="{StaticResource MobileTextPrimary}"
                                                LineBreakMode="TailTruncation"/>
-                                        <Label Text="{Binding MissingText}" FontSize="12" TextColor="{StaticResource WarningDark}"
+                                        <Label Text="{Binding MissingText}" FontSize="12" TextColor="{StaticResource MobileWarningText}"
                                                IsVisible="{Binding IsMissing}"/>
                                     </VerticalStackLayout>
                                     <Button Grid.Column="2" Text="填充" FontSize="14" Padding="10,4" HeightRequest="30"
-                                            BackgroundColor="{StaticResource Primary}" TextColor="White" CornerRadius="6"
+                                            BackgroundColor="{StaticResource MobilePrimary}" TextColor="White" CornerRadius="6"
                                             IsVisible="{Binding HasValue}"
                                             Command="{Binding Source={x:Reference FormPageRoot}, Path=BindingContext.FillFieldCommand}"
                                             CommandParameter="{Binding .}"/>
                                     <Button Grid.Column="2" Text="去填写" FontSize="14" Padding="10,4" HeightRequest="30"
-                                            BackgroundColor="{StaticResource WarningSoft}" TextColor="{StaticResource WarningDark}"
+                                            BackgroundColor="{StaticResource MobileWarningSoft}" TextColor="{StaticResource MobileWarningText}"
                                             CornerRadius="6" IsVisible="{Binding IsMissing}"
                                             Command="{Binding Source={x:Reference FormPageRoot}, Path=BindingContext.GoToFieldStepCommand}"
                                             CommandParameter="{Binding .}"/>
@@ -151,7 +136,7 @@
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                         <CollectionView.EmptyView>
-                            <Label Text="暂无来源数据" FontSize="15" TextColor="{StaticResource TextSecondary}"
+                            <Label Text="暂无来源数据" FontSize="15" TextColor="{StaticResource MobileTextSecondary}"
                                    HorizontalOptions="Center" Margin="0,30"/>
                         </CollectionView.EmptyView>
                     </CollectionView>
@@ -160,12 +145,12 @@
                     <VerticalStackLayout Grid.Row="2" Padding="16,10,16,18" Spacing="8">
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Button Text="全选" Command="{Binding SelectAllFieldsCommand}"
-                                    Style="{StaticResource ButtonOutline}" HeightRequest="38" FontSize="14"/>
+                                    Style="{StaticResource MobileButtonOutline}" HeightRequest="38" FontSize="14"/>
                             <Button Grid.Column="1" Text="填充选中" Command="{Binding FillSelectedFieldsCommand}"
-                                    Style="{StaticResource ButtonPrimary}" HeightRequest="38" FontSize="14"/>
+                                    Style="{StaticResource MobileButtonPrimary}" HeightRequest="38" FontSize="14"/>
                         </Grid>
                         <Button Text="导入全部家庭成员" Command="{Binding ImportAllAssetCheckMembersCommand}"
-                                Style="{StaticResource ButtonPrimary}" HeightRequest="38" FontSize="14"/>
+                                Style="{StaticResource MobileButtonPrimary}" HeightRequest="38" FontSize="14"/>
                     </VerticalStackLayout>
                 </Grid>
             </Border>

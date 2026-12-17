@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Hosting;
 using NewCosmos.Helpers;
 using NewCosmos.Models.Options;
 using NewCosmos.Services.Templates;
@@ -64,7 +65,16 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
 
         builder
-            .UseMauiApp<App>();
+            .UseMauiApp<App>()
+            .ConfigureFonts(fonts =>
+            {
+                fonts.AddFont("dmmono.ttf", "dmmono");
+                fonts.AddFont("notosansregular.ttf", "notosansregular");
+                fonts.AddFont("notosansbold.ttf", "notosansbold");
+                fonts.AddFont("notoserifregular.ttf", "notoserifregular");
+                fonts.AddFont("notoserifbold.ttf", "notoserifbold");
+                fonts.AddFont("MaterialIconsRound-Regular.ttf", "MaterialIconsRound");
+            });
 
         #region 核心服务注册
 
@@ -231,6 +241,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IElderlyApplicationService, ElderlyApplicationService>();
         builder.Services.AddSingleton<IElderlyCertificationService, ElderlyCertificationService>();
         builder.Services.AddSingleton<IElderlyCertificationImportService, ElderlyCertificationImportService>();
+        builder.Services.AddSingleton<ElderlyCertificationPersonReportService>();
         builder.Services.AddSingleton<ElderlyCertificationReportService>();
         builder.Services.AddSingleton<IElderlyInfoChangeService, ElderlyInfoChangeService>();
 
@@ -295,11 +306,6 @@ public static class MauiProgram
         builder.Services.AddSingleton<IStandardConfigService, StandardConfigService>();
         builder.Services.AddSingleton<IDictionaryService, DictionaryService>();
         builder.Services.AddSingleton<IRegionService, RegionService>();
-#if WINDOWS
-        builder.Services.AddSingleton<INetworkAccessService, NetworkAccessService>();
-#elif ANDROID
-        builder.Services.AddSingleton<INetworkAccessService, AndroidNetworkAccessService>();
-#endif
         builder.Services.AddSingleton<IHolidayManageService, HolidayManageService>();
         builder.Services.AddSingleton<IDutyService, DutyService>();
         builder.Services.AddSingleton<AddressResolver>();
@@ -459,7 +465,6 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<OrganizationEditorViewModel>();
 
         builder.Services.AddTransient<ConfigWizardViewModel>();
-        builder.Services.AddTransient<NetworkAccessViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
         builder.Services.AddTransient<UpdateLogViewModel>();
         builder.Services.AddTransient<NewCosmos.ViewModels.Shared.LoadingProgressDialogViewModel>();
@@ -565,16 +570,16 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         // P6：推送打印任务查看
         builder.Services.AddTransient<ViewModels.Mobile.MobilePrintJobsViewModel>();
         builder.Services.AddTransient<Pages.Mobile.MobilePrintJobsPage>();
-        // 档案照片采集（手机端）
-        builder.Services.AddTransient<ViewModels.Mobile.MobileArchivePhotoViewModel>();
-        builder.Services.AddTransient<Pages.Mobile.MobileArchivePhotoPage>();
-        // 历史档案照片补传（高龄/低收入/临时救助/资产核查，手工勾选后连续采集或推送打印）
-        builder.Services.AddTransient<ViewModels.Mobile.MobilePhotoBackfillViewModel>();
-        builder.Services.AddTransient<Pages.Mobile.MobilePhotoBackfillPage>();
         // P7：后补追缴手机端
         builder.Services.AddTransient<Pages.Mobile.MobileRecoverySearchPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileRecoveryFormPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileRecoveryManualPage>();
+        // P8：管理工具手机端（数据中心/用户权限/经办机构/文书模板/历史补打）
+        builder.Services.AddTransient<Pages.Mobile.MobileDatabaseManagementPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileUserManagementPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileOrganizationPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileTemplateManagementPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileUnifiedReprintPage>();
 
         // 业务域模块首页（首页布局重构）
         builder.Services.AddTransient<Pages.SocialAssistance.SocialAssistanceHomePage>();
@@ -615,6 +620,8 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         // 档案照片查询/导出（桌面端）：按身份证/备注检索 → 预览 → 导出到输出根
         builder.Services.AddTransient<ViewModels.ArchiveManagement.ArchivePhotoQueryViewModel>();
         builder.Services.AddTransient<Pages.ArchiveManagement.ArchivePhotoQueryPage>();
+        // 手机端专用布局：PageResolver 在 Android 自动优先 Mobile + 桌面页名（MobileArchivePhotoQueryPage）。
+        builder.Services.AddTransient<Pages.Mobile.MobileArchivePhotoQueryPage>();
 builder.Services.AddTransient<ViewModels.ArchiveManagement.PendingPhotosViewModel>();
 builder.Services.AddTransient<Pages.ArchiveManagement.PendingPhotosPage>();
         builder.Services.AddTransient<Pages.ArchiveManagement.ProofUnitTemplateManagePage>();
@@ -628,7 +635,6 @@ builder.Services.AddTransient<Pages.ArchiveManagement.PendingPhotosPage>();
         builder.Services.AddTransient<Pages.SocialAssistance.SelectMembersPopup>();
         
         builder.Services.AddTransient<ConfigWizardPage>();
-        builder.Services.AddTransient<Pages.Config.NetworkAccessPage>();
         builder.Services.AddTransient<Pages.Config.SettingsPage>();
         builder.Services.AddTransient<Pages.Config.UpdateLogPage>();
 

@@ -356,13 +356,14 @@ public partial class ApplicationFormViewModel
     }
 
     /// <summary>
-    /// 申请表家庭人口 → 全部赡养人的年费乘数下发（2026-11-12 口径：赡养费年值 =
-    /// 月费 × 月数 × 申请表家庭人口，与赡养人自己家的人口无关）。
-    /// 触发点：FamilySize 变化（OnFamilySizeChanged）、赡养人加载完成后、新增/构建赡养人时。
+    /// 计赡养费人口 → 全部赡养人的年费乘数下发（与 Web 共用 alimony_family_size：
+    /// 赡养费年值 = 月费 × 月数 × 计赡养费人口；未单独核定时回退申请表家庭人口，
+    /// 与赡养人自己家的人口无关）。
+    /// 触发点：AlimonyFamilySize / FamilySize 变化、赡养人加载完成后、新增/构建赡养人时。
     /// </summary>
     private void ApplyCalcFamilySizeToSupporters()
     {
-        var size = FamilySize > 0 ? FamilySize : 1;
+        var size = CalcAlimonyFamilySize;
         foreach (var supporter in Supporters)
             supporter.CalcFamilySize = size;   // 值未变不触发事件；变化时实体内自动重算年费
     }
@@ -492,8 +493,8 @@ public partial class ApplicationFormViewModel
             // 原硬编码 1 会把 Step2 输入覆盖回 1——family_size 与 Supporter 同列，
             // 保存顺序 SaveFamilyMembers → SaveSupporters，后者后写覆盖前者。
             SupporterFamilySize = member.FamilySize ?? 1,
-            // 年费乘数 = 申请表家庭人口（2026-11-12 口径：赡养人自家人口不参与计算）
-            CalcFamilySize = FamilySize > 0 ? FamilySize : 1,
+            // 年费乘数 = 计赡养费人口（为空回退申请表家庭人口；赡养人自家人口不参与计算）
+            CalcFamilySize = CalcAlimonyFamilySize,
             IsSupportAbility = hasSupportAbility,
             Gender = member.Gender,
             Age = member.Age,
@@ -643,7 +644,7 @@ public partial class ApplicationFormViewModel
             MonthlySupportFee = defaultMonthlyFee,
             SupportMonths = 12,
             SupporterFamilySize = 1,
-            CalcFamilySize = FamilySize > 0 ? FamilySize : 1, // 年费乘数 = 申请表家庭人口（2026-11-12 口径）
+            CalcFamilySize = CalcAlimonyFamilySize, // 年费乘数 = 计赡养费人口（为空回退申请表家庭人口）
             IsSupportAbility = true,
             Relationship = "",
             SelectedRelationship = null

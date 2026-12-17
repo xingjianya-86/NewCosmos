@@ -20,20 +20,9 @@ public partial class MobileMainPage : ContentPage
         await _viewModel.InitializeAsync();
     }
 
-    /// <summary>右上角「北斗终端」：打开随包内嵌的终端序列页（系统浏览器）。</summary>
-    private async void OnTerminalButtonClicked(object? sender, EventArgs e)
+    /// <summary>「我的 → 关于 → 北斗终端」：打开随包内嵌的终端序列页（系统浏览器）。</summary>
+    private async void OnTerminalButtonClicked(object? sender, TappedEventArgs e)
     {
-        if (sender is Button button)
-            button.IsEnabled = false;
-
-        try
-        {
-            await TerminalPageLauncher.OpenAsync();
-        }
-        finally
-        {
-            if (sender is Button target)
-                target.IsEnabled = true;
-        }
+        await TerminalPageLauncher.OpenAsync();
     }
 }

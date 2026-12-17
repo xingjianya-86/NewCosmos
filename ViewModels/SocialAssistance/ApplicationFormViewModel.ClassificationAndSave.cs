@@ -347,8 +347,14 @@ public partial class ApplicationFormViewModel
                 // 通知特困分类属性变更
                 OnPropertyChanged(nameof(IsDestituteClassification));
 
-                // 立即保存分类结果到数据库
-                await SaveClassificationResultAsync();
+                // 立即保存分类结果到数据库。
+                // 补充设计：成员变更 / 经济复核模式只做内存试算不落库——旧档在最终提交事务前保持原貌，
+                // 避免用户判定后放弃/刷新留下“分类金额已变但无停旧建新/无变更记录”的脏档案；
+                // 提交时由 Core 在事务内重新认定并一次落库。
+                if (!IsMemberChangeMode && !IsReviewMode)
+                {
+                    await SaveClassificationResultAsync();
+                }
 
                 _logger.LogBusiness("分类判定完成",
                     ("Classification", ClassificationResult),
@@ -617,7 +623,11 @@ public partial class ApplicationFormViewModel
                 // 本次更新改变了 updated_at，刷新并发令牌，避免后续保存误报冲突
                 var refreshed = await _applicationService.GetByIdAsync(_applicationId, CancellationToken);
                 if (refreshed.HasValue && refreshed.Value.UpdatedAt != default)
-                    _loadedUpdatedAt = refreshed.Value.UpdatedAt;
+                {
+                    _loadedDataUpdatedAt = refreshed.Value.UpdatedAt;
+                    if (_workingDraftId == 0)
+                        _loadedUpdatedAt = refreshed.Value.UpdatedAt;
+                }
 
                 _logger.LogBusiness("分类结果已保存到数据库",
                     ("ApplicationId", _applicationId),
@@ -774,8 +784,11 @@ public partial class ApplicationFormViewModel
         // 重新执行分类判定
         await DetermineClassificationAsync();
 
-        // 保存到数据库
-        await SaveClassificationResultAsync();
+        // 保存到数据库（成员变更 / 经济复核模式只试算不落旧档）
+        if (!IsMemberChangeMode && !IsReviewMode)
+        {
+            await SaveClassificationResultAsync();
+        }
     }
 
     /// <summary>
@@ -869,12 +882,22 @@ public partial class ApplicationFormViewModel
         // 异地协助：跳过特困校验（不适用），保存状态用 RemoteAssistanceDraft
         if (IsRemoteAssistance)
         {
-            await ExecuteAsync(async ct =>
+            var dialog = _serviceProvider.GetRequiredService<IDialogService>();
+            var result = await ExecuteAsync(async () =>
             {
                 _logger.LogBusiness("异地协助保存");
-                await SaveApplicationInternalAsync(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, ct);
-                await ShowSnackBarAsync("异地协助已保存");
+                await SaveApplicationInternalAsync(ApplicationStatusCodes.REMOTE_ASSISTANCE_DRAFT, CancellationToken);
+                return Result.Success();
             }, "保存中...");
+
+            if (result.IsFailure)
+            {
+                // 异地协助准入/校验失败必须弹窗说明；历史上这里只写 ErrorMessage，用户会误以为已保存。
+                await dialog.DisplayAlertAsync("保存失败", result.Message ?? "未知错误", "确定");
+                return;
+            }
+
+            await ShowSnackBarAsync("异地协助已保存，可在异地协助列表点「出文书」进入档案制作");
             return;
         }
 
@@ -1088,7 +1111,11 @@ public partial class ApplicationFormViewModel
         var refreshedResult = await _applicationService.GetByIdAsync(_applicationId, ct);
         refreshedResult.ThrowIfFailure("读取保存结果");
         if (refreshedResult.Value != null && refreshedResult.Value.UpdatedAt != default)
-            _loadedUpdatedAt = refreshedResult.Value.UpdatedAt;
+        {
+            _loadedDataUpdatedAt = refreshedResult.Value.UpdatedAt;
+            if (_workingDraftId == 0)
+                _loadedUpdatedAt = refreshedResult.Value.UpdatedAt;
+        }
     }
 
     /// <summary>
@@ -1185,31 +1212,12 @@ public partial class ApplicationFormViewModel
     {
         // 入户调查无数据时仅跳过调查表本身；照料人必须无条件保存
         // （此前早退连带跳过照料人，特困申请只填照料人时会静默丢失）
-        if (SurveyDate.HasValue || !string.IsNullOrWhiteSpace(SurveyorName))
+        var surveyResult = await SaveHouseholdSurveyForApplicationAsync(_applicationId, ct);
+        if (surveyResult.IsFailure)
         {
-            var surveyService = _householdSurveyService;
-            var survey = new HouseholdSurvey
-            {
-                ApplicationId = _applicationId,
-                // 补全模式：入户调查日期强制取纳入时间（锁定值），防止绕过 UI 改动
-                SurveyDate = _lockedSurveyDate ?? SurveyDate ?? DateTime.Today,
-                SurveyorName = SurveyorName,
-                SurveyorOrganization = SurveyorOrganization,
-                RespondentName = RespondentName,
-                RespondentRelation = RespondentRelation,
-                ApplicationReason = SelectedApplicationReasonObj?.Key ?? "",
-                ApplicationReasonDetail = ApplicationReasonDetail,
-                SurveyConclusion = SurveyConclusion,
-                SurveyNotes = SurveyNotes
-            };
-            var surveyResult = await surveyService.SaveAsync(_applicationId, survey, ct);
-            if (!surveyResult.IsSuccess)
-            {
-                _logger.Error($"入户调查保存失败: {surveyResult.Message}");
-                throw new BusinessException(
-                    string.IsNullOrEmpty(surveyResult.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : surveyResult.ErrorCode,
-                    $"入户调查保存失败: {surveyResult.Message}");
-            }
+            throw new BusinessException(
+                string.IsNullOrEmpty(surveyResult.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : surveyResult.ErrorCode,
+                surveyResult.Message ?? "入户调查保存失败");
         }
 
         // 保存照料人
@@ -1220,6 +1228,41 @@ public partial class ApplicationFormViewModel
         caregiverResult.ThrowIfFailure("照料人保存");
 
         _logger.LogBusiness("入户调查+照料人保存完成");
+    }
+
+    /// <summary>
+    /// 按指定申请ID保存入户调查（成员变更保存工作草稿时复用；不写照料人）。
+    /// 入户调查无数据（无日期且无调查员）时跳过返回成功。
+    /// </summary>
+    private async Task<Result> SaveHouseholdSurveyForApplicationAsync(long applicationId, CancellationToken ct)
+    {
+        if (!SurveyDate.HasValue && string.IsNullOrWhiteSpace(SurveyorName))
+            return Result.Success();
+
+        var survey = new HouseholdSurvey
+        {
+            ApplicationId = applicationId,
+            // 补全模式：入户调查日期强制取纳入时间（锁定值），防止绕过 UI 改动
+            SurveyDate = _lockedSurveyDate ?? SurveyDate ?? DateTime.Today,
+            SurveyorName = SurveyorName,
+            SurveyorOrganization = SurveyorOrganization,
+            RespondentName = RespondentName,
+            RespondentRelation = RespondentRelation,
+            ApplicationReason = SelectedApplicationReasonObj?.Key ?? "",
+            ApplicationReasonDetail = ApplicationReasonDetail,
+            SurveyConclusion = SurveyConclusion,
+            SurveyNotes = SurveyNotes
+        };
+        var surveyResult = await _householdSurveyService.SaveAsync(applicationId, survey, ct);
+        if (surveyResult.IsFailure)
+        {
+            _logger.Error($"入户调查保存失败: {surveyResult.Message}");
+            return Result.Failure(
+                string.IsNullOrEmpty(surveyResult.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : surveyResult.ErrorCode,
+                $"入户调查保存失败: {surveyResult.Message}");
+        }
+
+        return Result.Success();
     }
 
     /// <summary>

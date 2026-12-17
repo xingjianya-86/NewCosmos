@@ -67,6 +67,15 @@ public interface IBusinessTimelineService
     TimelineResult GetTimelineForApplicationDate(DateTime applicationDate, TimelineType type);
 
     /// <summary>
+    /// 档案文书时间轴（B 线）：
+    /// · 普通申请（reviewArchive=false）：按 <see cref="GetTimelineForApplicationDate"/>，晚于当月会议日顺延下一周期；
+    /// · 停旧建新复核归档（reviewArchive=true，original_application_id &gt; 0：经济复核/成员变更/户主死亡等）：
+    ///   属于档案所在 B 线周期的“当月工单”，不按赶会议顺延，只在超过周期结算日时才滚入下月
+    ///   （与 <see cref="GetTimelineForDate"/> 同口径）。PC/Web/手机推送必须共用本方法，禁止各自写分支。
+    /// </summary>
+    TimelineResult GetArchiveTimeline(DateTime anchorDate, bool reviewArchive);
+
+    /// <summary>
     /// C线（临时救助验收线）：按年月直算，仅用于<b>月度批次标签与补打窗口</b>：
     /// 验收日锚点 = 每月13号（非工作日顺延至其后最近工作日）。
     /// 2026-11-13 起公示/验收不再取本方法窗口（改逐笔 5 天曲线，见 <see cref="BuildTempReliefCurve"/>）；
@@ -176,6 +185,12 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
 
         return line;
     }
+
+    /// <inheritdoc />
+    public TimelineResult GetArchiveTimeline(DateTime anchorDate, bool reviewArchive)
+        => reviewArchive
+            ? GetForDateCore(anchorDate, TimelineType.BusinessProcess)
+            : GetTimelineForApplicationDate(anchorDate, TimelineType.BusinessProcess);
 
     public Task<TimelineResult> CalculateTempReliefAsync(int year, int month)
     {

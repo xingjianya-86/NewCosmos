@@ -66,7 +66,7 @@ public sealed class RemoteOcrRecognizeClient : IOcrRecognizeClient
         catch (Exception ex)
         {
             _logger.Warn($"OCR 健康检查失败: {ex.Message}");
-            return Result.Failure(ErrorCodes.OCR_SERVICE_UNREACHABLE, "识别服务未连接（请确认内网/ZeroTier 在线或联系管理员）");
+            return Result.Failure(ErrorCodes.OCR_SERVICE_UNREACHABLE, "识别服务未连接（请确认内网连接正常或联系管理员）");
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class RemoteOcrRecognizeClient : IOcrRecognizeClient
         catch (Exception ex)
         {
             _logger.LogError(ex, "OCR 识别请求失败");
-            return Result.Failure<OcrRecognizeResult>(ErrorCodes.OCR_SERVICE_UNREACHABLE, "识别服务未连接（请确认内网/ZeroTier 在线或联系管理员）");
+            return Result.Failure<OcrRecognizeResult>(ErrorCodes.OCR_SERVICE_UNREACHABLE, "识别服务未连接（请确认内网连接正常或联系管理员）");
         }
     }
 

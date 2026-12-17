@@ -187,22 +187,6 @@ public partial class ConfigWizardViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task OpenNetworkAccessAsync()
-    {
-        try
-        {
-            var page = App.Services!.GetRequiredService<Pages.Config.NetworkAccessPage>();
-            if (Helpers.WindowNavigator.CurrentPage?.Navigation != null)
-                await Helpers.WindowNavigator.CurrentPage.Navigation.PushAsync(page);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "打开网络接入页面失败");
-            await _dialogService.DisplayAlertAsync("错误", $"打开网络接入失败: {ex.Message}", "确定");
-        }
-    }
-
-    [RelayCommand]
     private async Task RecheckConfig()
     {
         try

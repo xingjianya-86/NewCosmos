@@ -13,6 +13,7 @@ public class AssetVerificationDetail
     public bool IsHead { get; set; }
     public string HeadIdCard { get; set; } = string.Empty;
     public string FamilyAddress { get; set; } = string.Empty;
+    public string ResidenceAddress { get; set; } = string.Empty;
     public string Community { get; set; } = string.Empty;
     public string ApplicationReason { get; set; } = string.Empty;
     public DateTime ApplicationDate { get; set; }

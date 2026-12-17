@@ -71,6 +71,10 @@ public partial class ElderlyReportViewModel : ViewModelBase
     [ObservableProperty]
     private int _copies = 1;
 
+    /// <summary>是否双面打印（默认开，与档案输出/月报统一）。</summary>
+    [ObservableProperty]
+    private bool _isDuplex = true;
+
     // PDF 预览
     [ObservableProperty]
     private string _pdfPreviewUrl = string.Empty;
@@ -235,8 +239,8 @@ public partial class ElderlyReportViewModel : ViewModelBase
                 var isStop = ElderlyBenefitConstants.IsStopForm(key);
                 var categoryCode = ElderlyBenefitConstants.GetCategoryCodeFromFormKey(key);
                 var result = isAge90
-                    ? await _printService.PrintElderlyAge90FormAsync(SelectedYear, SelectedMonth, printer, copies, ct)
-                    : await _printService.PrintElderlyMonthlyFormAsync(SelectedYear, SelectedMonth, isStop, categoryCode, printer, copies, ct);
+                    ? await _printService.PrintElderlyAge90FormAsync(SelectedYear, SelectedMonth, printer, copies, ct, IsDuplex)
+                    : await _printService.PrintElderlyMonthlyFormAsync(SelectedYear, SelectedMonth, isStop, categoryCode, printer, copies, ct, IsDuplex);
                 if (result.IsFailure)
                 {
                     if (result.ErrorCode == ErrorCodes.NOT_FOUND && result.Message?.Contains("无数据") == true)

@@ -17,7 +17,7 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
 
     /// <summary>
     /// 46 列全量 INSERT（登记建档/自动草稿两处共用——原实现全文抄两遍，改列只改一处必漏另一处）。
-    /// 参数顺序 = 列顺序（$1..$46），created_at/updated_at 由 SQL 自填。
+    /// 参数顺序 = 列顺序（$1..$47），created_at/updated_at 由 SQL 自填。
     /// </summary>
     private const string InsertApplicationSql = @"
                 INSERT INTO nc_biz_elderly_applications
@@ -28,13 +28,13 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
                  bank_name, bank_account, agent_name, agent_relation,
                  agent_receive_name, agent_receive_relation, agent_receive_bank_name, agent_receive_bank_account, agent_receive_reason,
                  issue_start_month, issue_amount,
-                 category, identity_flag, identity_source, is_category_manual,
+                 category, identity_flag, identity_source, identity_effective_month, is_category_manual,
                  payback_start_month, payback_end_month, auto_start_month, auto_end_month,
                  payback_months, payback_amount, is_special_case, special_reason, payback_reason,
                  status, apply_date, created_by, created_at, updated_at)
                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
                         $20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,
-                        $37,$38,$39,$40,$41,$42,$43,$44,$45,$46,
+                        $37,$38,$39,$40,$41,$42,$43,$44,$45,$46,$47,
                         NOW(), NOW())
                 RETURNING id";
 
@@ -106,6 +106,7 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
 
         var identityFlag = identityResult.Value.IdentityFlag;
         var identitySource = identityResult.Value.SourceTable;
+        var identityEffectiveMonth = identityResult.Value.IdentityEffectiveMonth;
 
         var category = age >= ElderlyBenefitConstants.Threshold100 ? ElderlyBenefitConstants.Cat100Plus
             : age >= ElderlyBenefitConstants.Threshold90 ? ElderlyBenefitConstants.Cat90To99
@@ -135,7 +136,7 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
         }
 
         var payback = ElderlyPaybackCalculator.Calculate(birthDate.Value, identityFlag, endMonth,
-            cat => standardMap.GetValueOrDefault(cat));
+            cat => standardMap.GetValueOrDefault(cat), identityEffectiveMonth);
 
         // 校验各段标准均有配置（避免标准缺失时静默算出0元）
         if (payback.TotalMonths > 0 && payback.Segments.Any(s => s.MonthlyAmount <= 0))
@@ -153,6 +154,7 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
             MonthlyAmount = amountResult.Value,
             IdentityFlag = identityFlag,
             IdentitySource = identitySource,
+            IdentityEffectiveMonth = identityEffectiveMonth,
             IssueStartMonth = issueStartMonth,
             IssueAmount = amountResult.Value,
             Payback = payback
@@ -290,7 +292,7 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
             if (appNoResult.IsFailure)
                 return Result.Failure<long>(appNoResult.ErrorCode!, appNoResult.Message!);
 
-            var sql = InsertApplicationSql; // 46 列全量 INSERT 单点（登记建档与自动草稿共用）
+            var sql = InsertApplicationSql; // 47 列全量 INSERT 单点（登记建档与自动草稿共用）
 
             var insertResult = await _db.ExecuteScalarAsync(sql, ct,
                 appNoResult.Value,
@@ -310,7 +312,8 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
                 application.AgentReceiveBankName ?? "", application.AgentReceiveBankAccount ?? "",
                 application.AgentReceiveReason ?? "",
                 application.IssueStartMonth ?? "", application.IssueAmount,
-                application.Category ?? "", application.IdentityFlag ?? "", application.IdentitySource ?? "", application.IsCategoryManual,
+                application.Category ?? "", application.IdentityFlag ?? "", application.IdentitySource ?? "",
+                application.IdentityEffectiveMonth ?? "", application.IsCategoryManual,
                 application.PaybackStartMonth ?? "", application.PaybackEndMonth ?? "",
                 application.AutoStartMonth ?? "", application.AutoEndMonth ?? "",
                 application.PaybackMonths, application.PaybackAmount,
@@ -372,13 +375,14 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
                  agent_receive_name = $23, agent_receive_relation = $24,
                  agent_receive_bank_name = $25, agent_receive_bank_account = $26, agent_receive_reason = $27,
                  issue_start_month = $28, issue_amount = $29,
-                 category = $30, identity_flag = $31, identity_source = $32, is_category_manual = $33,
-                 payback_start_month = $34, payback_end_month = $35,
-                 auto_start_month = $36, auto_end_month = $37,
-                 payback_months = $38, payback_amount = $39,
-                 is_special_case = $40, special_reason = $41, payback_reason = $42,
-                 updated_by = $43, updated_at = NOW()
-                WHERE id = $44 AND deleted_at IS NULL";
+                 category = $30, identity_flag = $31, identity_source = $32,
+                 identity_effective_month = $33, is_category_manual = $34,
+                 payback_start_month = $35, payback_end_month = $36,
+                 auto_start_month = $37, auto_end_month = $38,
+                 payback_months = $39, payback_amount = $40,
+                 is_special_case = $41, special_reason = $42, payback_reason = $43,
+                 updated_by = $44, updated_at = NOW()
+                WHERE id = $45 AND deleted_at IS NULL";
 
             var updateResult = await _db.ExecuteNonQueryAsync(sql, ct,
                 application.Name, application.IdCard, application.Gender ?? "",
@@ -397,7 +401,8 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
                 application.AgentReceiveBankName ?? "", application.AgentReceiveBankAccount ?? "",
                 application.AgentReceiveReason ?? "",
                 application.IssueStartMonth ?? "", application.IssueAmount,
-                application.Category ?? "", application.IdentityFlag ?? "", application.IdentitySource ?? "", application.IsCategoryManual,
+                application.Category ?? "", application.IdentityFlag ?? "", application.IdentitySource ?? "",
+                application.IdentityEffectiveMonth ?? "", application.IsCategoryManual,
                 application.PaybackStartMonth ?? "", application.PaybackEndMonth ?? "",
                 application.AutoStartMonth ?? "", application.AutoEndMonth ?? "",
                 application.PaybackMonths, application.PaybackAmount,
@@ -785,7 +790,7 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
             if (appNoResult.IsFailure)
                 return Result.Failure<long>(appNoResult.ErrorCode!, appNoResult.Message!);
 
-            var sql = InsertApplicationSql; // 46 列全量 INSERT 单点（登记建档与自动草稿共用）
+            var sql = InsertApplicationSql; // 47 列全量 INSERT 单点（登记建档与自动草稿共用）
 
             var insertResult = await _db.ExecuteScalarAsync(sql, ct,
                 appNoResult.Value,
@@ -796,7 +801,8 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
                 string.Empty, string.Empty, string.Empty, string.Empty,
                 string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
                 eval.IssueStartMonth ?? string.Empty, eval.IssueAmount,
-                eval.Category ?? string.Empty, eval.IdentityFlag ?? string.Empty, eval.IdentitySource ?? string.Empty, false,
+                eval.Category ?? string.Empty, eval.IdentityFlag ?? string.Empty, eval.IdentitySource ?? string.Empty,
+                eval.IdentityEffectiveMonth ?? string.Empty, false,
                 eval.Payback.StartMonth ?? string.Empty, eval.Payback.EndMonth ?? string.Empty,
                 eval.Payback.StartMonth ?? string.Empty, eval.Payback.EndMonth ?? string.Empty,
                 eval.Payback.TotalMonths, eval.Payback.TotalAmount, false, string.Empty, string.Empty,
@@ -909,11 +915,13 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
                 var updateSql = @"
                     UPDATE nc_biz_elderly_applications SET
                         category = $1, identity_flag = $2, identity_source = $3,
-                        issue_start_month = $4, issue_amount = $5,
+                        identity_effective_month = $4,
+                        issue_start_month = $5, issue_amount = $6,
                         updated_at = NOW()
-                    WHERE id = $6 AND deleted_at IS NULL";
+                    WHERE id = $7 AND deleted_at IS NULL";
                 var updateResult = await _db.ExecuteNonQueryAsync(updateSql, ct,
                     eval.Category, eval.IdentityFlag, eval.IdentitySource,
+                    eval.IdentityEffectiveMonth,
                     eval.IssueStartMonth, eval.IssueAmount,
                     newAppId);
                 if (updateResult.IsFailure)

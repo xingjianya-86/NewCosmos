@@ -252,7 +252,7 @@ public partial class App : Application
 
             // 会话恢复改真异步：原实现在 UI 线程用 GetAwaiter().GetResult() 同步阻塞
             // SecureStorage 读取与 DB 用户校验。现立即返回窗口（过渡页），后台恢复完成后再换页。
-            // 启动首屏：启用动画时用 SplashPage，与下面的后台会话恢复并行；
+            // 启动首屏：闸门启用动画时（仅 Windows；安卓端恒不播）用 SplashPage，与下面的后台会话恢复并行；
             // 会话恢复的所有出口都先 await ISplashGate，两边就绪即切真实页面。
             var splashGate = Services.GetRequiredService<ISplashGate>();
             var window = new Window(CreateStartupPage(splashGate)) { Title = appOptions.WindowTitle };
@@ -343,7 +343,8 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 启动首屏：SplashEnabled=1 时用启动动画页，否则沿用白底"正在启动…"过渡页。
+    /// 启动首屏：闸门启用动画时（Windows 且 SplashEnabled=1）用启动动画页，
+    /// 否则（SplashEnabled=0 或安卓端恒不播）沿用白底"正在启动…"过渡页。
     /// 动画页创建失败时回落过渡页并立即放行闸门，绝不阻塞启动。
     /// </summary>
     private static Page CreateStartupPage(ISplashGate splashGate)
@@ -586,7 +587,7 @@ public partial class App : Application
                         new Label { Text = "暂时无法连接服务器", FontSize = DeviceInfo.Platform == DevicePlatform.Android ? 18 : 20, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center },
                         new Label
                         {
-                            Text = "登录状态已保留。请检查网络（ZeroTier / 4G）后点击重试，无需重新输入密码。",
+                            Text = "登录状态已保留。请检查网络连接（Wi-Fi / 4G 或组网工具）后点击重试，无需重新输入密码。",
                             FontSize = DeviceInfo.Platform == DevicePlatform.Android ? 12 : 13,
                             TextColor = Colors.Gray,
                             HorizontalTextAlignment = TextAlignment.Center

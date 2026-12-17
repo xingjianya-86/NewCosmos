@@ -173,6 +173,14 @@ public interface IApplicationService
     Task<Result<long>> CreateSingleRescueDraftAsync(long sourceApplicationId, FamilyMember member, CancellationToken ct = default);
 
     /// <summary>
+    /// 成员变更流程：定向更新主表表单字段（申请理由 / 原因详情 / 计赡养费人口）。
+    /// 供 ExecuteMemberChangeSaveAsync 在工作草稿上落 Step3/Step4 修改，旧档案保持原样。
+    /// </summary>
+    Task<Result> UpdateDraftFormFieldsAsync(
+        long applicationId, string applicationReason, string applicationReasonDetail,
+        int? alimonyFamilySize, CancellationToken ct = default);
+
+    /// <summary>
     /// 在数据库事务中执行工作单元：正常完成提交，异常自动回滚。
     /// 供 ViewModel 编排多服务保存流程使用（子服务经 HasTransaction 自动加入本事务）。
     /// </summary>

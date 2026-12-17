@@ -83,7 +83,7 @@ tables:
       - name: photo_layout
         type: character varying(20)
         nullable: true
-        comment: 照片打印版式（FULL_PAGE整页/HALF_PAGE半页/ID_CARD证件原寸）
+        comment: 照片打印版式（FULL_PAGE整页/HALF_PAGE半页/ID_CARD证件原寸/CORNER特殊位置）
       - name: photo_category
         type: character varying(30)
         nullable: true

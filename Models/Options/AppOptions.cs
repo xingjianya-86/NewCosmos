@@ -39,6 +39,8 @@ public class AppOptions
 
     /// <summary>
     /// 启动动画总开关（app.ini SplashEnabled，默认开）：关闭后直接进登录页，不播动画。
+    /// 仅 Windows 生效；安卓端（手机端）启动动画始终跳过（见 <c>SplashGate</c>），
+    /// 不受此项影响，登录页序列登录动画也不受影响。
     /// </summary>
     public bool SplashEnabled { get; set; } = true;
 
@@ -47,6 +49,12 @@ public class AppOptions
     /// 现场嫌吵或需要静音分发时可一键关闭。
     /// </summary>
     public bool SplashSound { get; set; } = true;
+
+    /// <summary>
+    /// 终幕前奏「星尘闭眼」视频开关（app.ini SplashVideo，默认开）：
+    /// 关闭后五步验证走完直接进终幕 WELCOME，不播这段约 8 秒的视频过场。
+    /// </summary>
+    public bool SplashVideo { get; set; } = true;
 
     /// <summary>
     /// 启动动画速度倍率（app.ini SplashSpeed，有效范围 0.35–3，默认 1 = 原速）。

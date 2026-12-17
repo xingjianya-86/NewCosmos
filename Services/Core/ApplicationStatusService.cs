@@ -734,7 +734,8 @@ public class ApplicationStatusService : BaseService, IApplicationStatusService
         try
         {
             var rowResult = await _db.QuerySingleAsync<TimelineCheckRow>(
-                @"SELECT application_no, created_at, first_approved_at, data_completed_at, updated_at
+                @"SELECT application_no, created_at, first_approved_at, data_completed_at, updated_at,
+                         original_application_id
                   FROM nc_biz_applications WHERE id = $1 AND deleted_at IS NULL", ct, applicationId);
             var row = rowResult.IsSuccess ? rowResult.Value : null;
             if (row == null) return;
@@ -742,7 +743,8 @@ public class ApplicationStatusService : BaseService, IApplicationStatusService
             // 窗口锚点 = 申请日期（申请编号内嵌日期优先，与文书产出同源）
             var applicationDate = ArchiveAnchorHelper.ResolveApplicationDate(
                 row.ApplicationNo, row.CreatedAt, row.FirstApprovedAt, row.DataCompletedAt, row.UpdatedAt);
-            var tl = _timelineService.GetTimelineForApplicationDate(applicationDate, TimelineType.BusinessProcess);
+            // 停旧建新复核归档按所在 B 线周期当月工单算，避免把“复核变更日在会议后”误报成先归档后公示
+            var tl = _timelineService.GetArchiveTimeline(applicationDate, row.OriginalApplicationId > 0);
 
             var warnings = new List<string>();
             if (row.CreatedAt != default && row.CreatedAt.Date > tl.AcceptanceDeadline.Date)
@@ -772,6 +774,7 @@ public class ApplicationStatusService : BaseService, IApplicationStatusService
         public DateTime? FirstApprovedAt { get; set; }
         public DateTime? DataCompletedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
+        public long OriginalApplicationId { get; set; }
     }
 
     /// <summary>状态流转读取行</summary>

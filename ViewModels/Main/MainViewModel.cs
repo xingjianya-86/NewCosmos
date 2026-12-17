@@ -172,43 +172,43 @@ public partial class MainViewModel : ViewModelBase
             {
                 (Card("低收入人口救助帮扶", "认定审核确认 · 动态管理",
                     "覆盖救助申请、保障对象动态管理、临时救助、月报表与渐退期管理",
-                    "\uE765", "#EBF5FF", "#ab3227", "进入模块", NavigateCommand, "SocialAssistance"), CanAccessSocialAssistance),
+                    "\uE765", "#EFF6FF", "#2563EB", "进入模块", NavigateCommand, "SocialAssistance"), CanAccessSocialAssistance),
                 (Card("高龄津贴发放", "申请登记 · 停发管理 · 类别复核",
                     "覆盖高龄津贴申请登记、停发办理、类别复核与月度报表",
-                    "\uE7B8", "#F5F3FF", "#5a4a72", "进入模块", NavigateCommand, "Elderly"), CanAccessElderlyBenefit),
+                    "\uE7B8", "#F5F3FF", "#7C3AED", "进入模块", NavigateCommand, "Elderly"), CanAccessElderlyBenefit),
                 (Card("家庭经济状况核对", "经济核对 · 报告审核",
                     "覆盖快速核对、报告上传月度审核与核对月报表",
-                    "\uE721", "#FFFBEB", "#96681c", "进入模块", NavigateCommand, "AssetVerification"), CanAccessAssetVerification),
+                    "\uE721", "#FFFBEB", "#D97706", "进入模块", NavigateCommand, "AssetVerification"), CanAccessAssetVerification),
                 (Card("救助档案管理", "历史档案检索查阅",
                     "现存低收入人口历史档案查询",
-                    "\uE8F1", "#ECFDF5", "#2e4738", "进入模块", NavigateCommand, "Archive"), CanAccessArchiveQuery),
+                    "\uE8F1", "#ECFDF5", "#059669", "进入模块", NavigateCommand, "Archive"), CanAccessArchiveQuery),
                 // 死亡情况说明：紧随救助档案管理，入口在中间业务模块（侧栏不放）
                 (Card("死亡情况说明", "死亡申报 · 身份聚合 · 文书出具",
                     "覆盖村内死亡申报、在库身份聚合、数据提醒与情况说明出具",
-                    "\uE7BA", "#F1F0FB", "#6D28D9", "进入模块", NavigateCommand, "DeathStatement"), CanAccessArchiveQuery),
+                    "\uE7BA", "#F5F3FF", "#6D28D9", "进入模块", NavigateCommand, "DeathStatement"), CanAccessArchiveQuery),
                 // 后补追缴：独立模块卡（权限 RECOVERY_VIEW，与侧栏同源门控），紧随死亡情况说明
                 (Card("后补追缴", "停止人员追缴 · 手工录入",
                     "覆盖低保、刚性支出、临时救助与高龄停止人员的追缴办理与台账",
-                    "\uE8D1", "#FFF3E0", "#7a5315", "进入模块", NavigateCommand, "Recovery"), CanAccessRecovery),
-                // 照片补传：历史档案照片按人补传（入口跟随档案查看权，与死亡情况说明同口径）
-                (Card("照片补传", "按人检索 · 连续采集 · 推送打印",
-                    "跨低收入/高龄/临时救助/资产核查检索人员已传照片数，勾选后连续采集证件照并可推送打印",
-                    "", "#ECFDF5", "#2e4738", "进入模块", NavigateCommand, "PhotoBackfill"), CanAccessArchiveQuery)
+                    "\uE8D1", "#FFF7ED", "#D97706", "进入模块", NavigateCommand, "Recovery"), CanAccessRecovery),
+                // 档案照片：统一查询/采集/打印入口（入口跟随档案查看权，与死亡情况说明同口径）
+                (Card("档案照片", "查询 · 采集 · 打印",
+                    "按人检索照片，支持拍照/相册/扫描识别、待归属、推送打印与导出",
+                    "", "#ECFDF5", "#059669", "进入模块", NavigateCommand, "PhotoBackfill"), CanAccessArchiveQuery)
             }),
             (ModuleCategoryConstants.TOOLS, new()
             {
                 (Card("数据中心", "备份恢复 · 数据导入导出",
                     "数据库管理、数据字典、标准配置、数据导入与区域数据维护",
-                    "\uE88E", "#F8FAFC", "#6d6354", "进入模块", NavigateCommand, "Database"), CanAccessDatabaseManagement),
+                    "\uE88E", "#F0F9FF", "#0284C7", "进入模块", NavigateCommand, "Database"), CanAccessDatabaseManagement),
                 (Card("用户与权限管理", "账户 · 角色 · 权限配置",
                     "系统用户、角色权限与经办机构信息维护（经办机构亦可从左侧菜单进入）",
-                    "\uE77B", "#FDF2F8", "#7f231b", "进入模块", NavigateCommand, "User"), CanAccessUserManagement),
+                    "\uE77B", "#FDF2F8", "#DB2777", "进入模块", NavigateCommand, "User"), CanAccessUserManagement),
                 (Card("值班管理", "月度值班表 · 班务调整",
                     "值班表轮转生成、请假/串班/代班调整、节假日维护与政务值班表导出",
-                    "\uE8C0", "#ECFDF5", "#2e4738", "进入模块", NavigateCommand, "Duty"), CanAccessDuty),
+                    "\uE8C0", "#ECFDF5", "#059669", "进入模块", NavigateCommand, "Duty"), CanAccessDuty),
                 (Card("历史补打中心", "按人检索 · 批量补打",
                     "跨域按人检索低保/临时救助/普惠高龄/资产核查/动态管理档案，支持留痕原样补打与按月批量打印",
-                    "\uE749", "#F0F9FF", "#6d6354", "进入模块", NavigateCommand, "ReprintCenter"), CanAccessReprint)
+                    "\uE749", "#F0F9FF", "#0284C7", "进入模块", NavigateCommand, "ReprintCenter"), CanAccessReprint)
             }),
             (ModuleCategoryConstants.ENTERTAINMENT, new()
             {
@@ -220,10 +220,10 @@ public partial class MainViewModel : ViewModelBase
             {
                 (Card("作者官网", "软件更新 · 通告",
                     "用于软件更新以及通告",
-                    "\uE774", "#EBF5FF", "#ab3227", "访问网站", OpenWebsite1Command), true),
+                    "\uE774", "#EFF6FF", "#2563EB", "访问网站", OpenWebsite1Command), true),
                 (Card("黑龙江民政官网", "黑龙江省民政厅",
                     "访问黑龙江省民政厅网上办事大厅",
-                    "\uE774", "#ECFDF5", "#2e4738", "访问网站", OpenWebsite2Command), true)
+                    "\uE774", "#ECFDF5", "#059669", "访问网站", OpenWebsite2Command), true)
             })
         };
 
@@ -1107,10 +1107,11 @@ public partial class MainViewModel : ViewModelBase
                     await NavigateToAsync<Pages.Config.UpdateLogPage>("更新日志");
                     break;
 
-                // 照片补传：入口跟随档案查看权（与死亡情况说明同口径，不新增权限种子）
+                // 照片管理（统一页）：入口跟随档案查看权（与死亡情况说明同口径，不新增权限种子）
                 case "PhotoBackfill":
                     if (!CanAccessArchiveQuery) { await ShowNoPermissionAlertAsync(); return; }
-                    await NavigateToAsync<Pages.Mobile.MobilePhotoBackfillPage>("照片补传");
+                    await NavigateToPageAsync<Pages.ArchiveManagement.ArchivePhotoQueryPage, Models.Requests.ArchivePhotoQueryParameter>(
+                        new Models.Requests.ArchivePhotoQueryParameter(AutoSearch: false));
                     break;
 
                 case "Database":

@@ -30,12 +30,12 @@
 
         <!-- 顶部检索工具条（code.html .toolbar：DM Mono 小标 + 发丝下划线输入 + 方角墨线按钮） -->
         <Border Grid.Row="1"
-                BackgroundColor="{StaticResource Paper}"
+                BackgroundColor="{StaticResource CardBackground}"
                 StrokeThickness="0"
                 Padding="24,14">
             <Grid ColumnDefinitions="*" ColumnSpacing="16">
                 <VerticalStackLayout Spacing="2">
-                    <Label Text="检 索 · SEARCH" FontFamily="{OnPlatform WinUI='DM Mono', Android='dmmono', Default='DM Mono'}"
+                    <Label Text="检索" 
                            FontSize="12" CharacterSpacing="2.4" TextColor="{StaticResource Muted}"/>
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <Label Text="{OnPlatform WinUI='&#xE721;', Android='&#x1F50D;'}"
@@ -58,9 +58,9 @@
                         <Button Grid.Column="2"
                                 Text="检 索"
                                 Style="{StaticResource ButtonSmall}"
-                                BackgroundColor="{StaticResource Ink}"
-                                TextColor="{StaticResource Paper}"
-                                BorderColor="{StaticResource Ink}"
+                                BackgroundColor="{StaticResource Primary}"
+                                TextColor="{StaticResource White}"
+                                BorderColor="{StaticResource Primary}"
                                 BorderWidth="1"
                                 Command="{Binding SearchCommand}"
                                 VerticalOptions="Center"/>
@@ -93,7 +93,7 @@
                 <Grid Grid.Row="0" Padding="16,14,16,10" ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
                         <Label Text="备案名册" FontSize="{OnPlatform WinUI=21, Android=18, Default=21}" FontAttributes="Bold"
-                               FontFamily="{OnPlatform WinUI='Noto Serif SC', Android='notoserifregular', Default='Noto Serif SC'}"
+                               FontFamily="{OnPlatform WinUI='Noto Sans SC', Android='notosansregular', Default='Noto Sans SC'}"
                                TextColor="{StaticResource TextPrimary}"/>
                         <Label Text="{Binding StatusText}"
                                FontFamily="{OnPlatform WinUI='DM Mono', Android='dmmono', Default='DM Mono'}"
@@ -105,7 +105,7 @@
                            FontSize="12" CharacterSpacing="2.4" TextColor="{StaticResource Muted}"
                            VerticalOptions="Center"/>
                 </Grid>
-                <BoxView Grid.Row="0" VerticalOptions="End" HeightRequest="2" Color="{StaticResource Ink}"/>
+                <BoxView Grid.Row="0" VerticalOptions="End" HeightRequest="1" Color="{StaticResource Gray200}"/>
 
                 <!-- 表头（墨黑反白）
                      第 4 列为 Auto：表头若只放"操作"二字，该列宽会远小于数据行（放三个按钮），
@@ -124,7 +124,7 @@
                             <Button Text="输出档案" Style="{StaticResource ButtonSmall}"
                                     BackgroundColor="Transparent" BorderColor="{StaticResource Pine}" BorderWidth="1"/>
                             <Button Text="编辑" Style="{StaticResource ButtonSmall}"
-                                    BackgroundColor="Transparent" BorderColor="{StaticResource Ink}" BorderWidth="1"/>
+                                    BackgroundColor="Transparent" BorderColor="{StaticResource Primary}" BorderWidth="1"/>
                             <Button Text="删除" Style="{StaticResource ButtonSmall}"
                                     BackgroundColor="Transparent" BorderColor="{StaticResource Error}" BorderWidth="1"/>
                         </HorizontalStackLayout>
@@ -169,7 +169,7 @@
                                             Style="{StaticResource ButtonSmall}"
                                             BackgroundColor="Transparent"
                                             TextColor="{StaticResource Ink}"
-                                            BorderColor="{StaticResource Ink}"
+                                            BorderColor="{StaticResource Primary}"
                                             BorderWidth="1"
                                             Command="{Binding Source={RelativeSource AncestorType={x:Type NearRelativeListViewModel}}, Path=EditCommand}"
                                             CommandParameter="{Binding .}"/>

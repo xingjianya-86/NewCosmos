@@ -97,6 +97,15 @@
                                     Command="{Binding OpenOutputFolderCommand}"
                                     Style="{StaticResource ButtonOutline}" HeightRequest="40"
                                     Margin="0,0,8,8"/>
+                            <Button Text="个人报告单"
+                                    Command="{Binding ExportPersonReportsCommand}"
+                                    IsEnabled="{Binding CanView}"
+                                    Style="{StaticResource ButtonPrimary}" HeightRequest="40"
+                                    Margin="0,0,8,8"/>
+                            <Button Text="打开报告单目录"
+                                    Command="{Binding OpenPersonReportFolderCommand}"
+                                    Style="{StaticResource ButtonOutline}" HeightRequest="40"
+                                    Margin="0,0,8,8"/>
                         </FlexLayout>
                         <Label Text="{Binding LastExportText}" FontSize="13"
                                TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"

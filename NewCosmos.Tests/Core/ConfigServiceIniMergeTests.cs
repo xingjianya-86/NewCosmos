@@ -18,20 +18,18 @@ public class ConfigServiceIniMergeTests
     public void 缺键_追加到末尾_注释与已有键原样保留()
     {
         const string input = """
-            # 网络接入配置（ZeroTier）
-            # 由「系统配置向导 - 网络接入」自动维护。
+            # 网络与连接配置
+            # 此文件仅由 Cosmos 使用。
 
             [Network]
-            Mode=Private
             DbHost=10.110.0.2
             """;
 
         var (text, changed) = ConfigService.MergeMissingIniKeys(input, Required);
 
         Assert.True(changed);
-        Assert.StartsWith("# 网络接入配置（ZeroTier）", text);
-        Assert.Contains("# 由「系统配置向导 - 网络接入」自动维护。", text);
-        Assert.Contains("Mode=Private", text);
+        Assert.StartsWith("# 网络与连接配置", text);
+        Assert.Contains("# 此文件仅由 Cosmos 使用。", text);
         Assert.Contains("DbHost=10.110.0.2", text);
         Assert.Contains($"OcrServiceUrl={AssetUrl}", text);
     }
@@ -39,7 +37,7 @@ public class ConfigServiceIniMergeTests
     [Fact]
     public void 空值_回填为assets默认值()
     {
-        const string input = "[Network]\nMode=Private\nOcrServiceUrl=\n";
+        const string input = "[Network]\nDbHost=10.110.0.2\nOcrServiceUrl=\n";
 
         var (text, changed) = ConfigService.MergeMissingIniKeys(input, Required);
 
@@ -87,18 +85,18 @@ public class ConfigServiceIniMergeTests
     [Fact]
     public void 无尾换行_追加后独立成行并以换行结尾()
     {
-        const string input = "[Network]\nMode=Private";
+        const string input = "[Network]\nDbHost=10.110.0.2";
 
         var (text, changed) = ConfigService.MergeMissingIniKeys(input, Required);
 
         Assert.True(changed);
-        Assert.Equal($"[Network]\nMode=Private\nOcrServiceUrl={AssetUrl}\n", text);
+        Assert.Equal($"[Network]\nDbHost=10.110.0.2\nOcrServiceUrl={AssetUrl}\n", text);
     }
 
     [Fact]
     public void CRLF风格_追加与回填均沿用CRLF()
     {
-        var input = "[Network]\r\nMode=Private\r\nOcrServiceUrl=\r\n";
+        var input = "[Network]\r\nDbHost=10.110.0.2\r\nOcrServiceUrl=\r\n";
 
         var (text, changed) = ConfigService.MergeMissingIniKeys(input, Required);
 
@@ -115,7 +113,7 @@ public class ConfigServiceIniMergeTests
         {
             ["OcrServiceUrl"] = ""
         };
-        const string input = "[Network]\nMode=Private\n";
+        const string input = "[Network]\nDbHost=10.110.0.2\n";
 
         var (text, changed) = ConfigService.MergeMissingIniKeys(input, required);
 

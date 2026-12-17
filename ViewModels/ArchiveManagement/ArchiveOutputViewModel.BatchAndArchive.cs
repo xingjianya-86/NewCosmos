@@ -243,7 +243,7 @@ public partial class ArchiveOutputViewModel
         // 目录模板：使用目录专属字段和行数据
         if (template.IsDirectoryTemplate)
         {
-            var tl = _timelineService.GetTimelineForApplicationDate(await ResolveApplicationDateForTimelineAsync(), TimelineType.BusinessProcess);
+            var tl = await ResolveArchiveTimelineAsync();
             fields = await BuildDirectoryFieldsAsync(fields);
             tableRows = BuildDirectoryRows(tl.MeetingDate);
         }
@@ -276,7 +276,7 @@ public partial class ArchiveOutputViewModel
             ApplicantIdCard = applicantIdCard,
             PrinterName = printToPrinter ? SelectedPrinter : null,
             Copies = actualCopies,
-            IsDuplex = IsDuplex,
+            IsDuplex = template.IsDuplex,
             Fields = fields,
             TableRows = tableRows
         };
@@ -298,7 +298,7 @@ public partial class ArchiveOutputViewModel
                 applicantIdCard,
                 printToPrinter ? SelectedPrinter : null!,
                 actualCopies,
-                IsDuplex,
+                template.IsDuplex,
                 printToPrinter: printToPrinter,
                 includePhotos: IncludePhotos,
                 ct2),
@@ -320,7 +320,7 @@ public partial class ArchiveOutputViewModel
         }
 
         var result = outcome.LocalRecord!;
-        AddOutputFiles(template.TemplateId, template.Name, template.DocType ?? string.Empty, result.FilePath, result.PdfPath);
+        AddOutputFiles(template.TemplateId, template.Name, template.DocType ?? string.Empty, result.FilePath, result.PdfPath, template.IsDuplex);
         return true;
     }
 
@@ -429,7 +429,7 @@ public partial class ArchiveOutputViewModel
             // 目录模板：使用目录专属字段和行数据（按文档类型分派，原按 TemplateName 子串）
             if (file.DocType == TemplateDocTypes.Directory)
             {
-                var tl = _timelineService.GetTimelineForApplicationDate(await ResolveApplicationDateForTimelineAsync(), TimelineType.BusinessProcess);
+                var tl = await ResolveArchiveTimelineAsync();
                 fields = await BuildDirectoryFieldsAsync(fields);
                 tableRows = BuildDirectoryRows(tl.MeetingDate);
             }
@@ -461,7 +461,7 @@ public partial class ArchiveOutputViewModel
                 ApplicantIdCard = applicantIdCard,
                 PrinterName = printToPrinter ? SelectedPrinter : null,
                 Copies = actualCopies,
-                IsDuplex = IsDuplex,
+                IsDuplex = file.IsDuplex,
                 Fields = fields,
                 TableRows = tableRows
             };
@@ -483,7 +483,7 @@ public partial class ArchiveOutputViewModel
                     applicantIdCard,
                     printToPrinter ? SelectedPrinter : null!,
                     actualCopies,
-                    IsDuplex,
+                    file.IsDuplex,
                     printToPrinter: printToPrinter,
                     includePhotos: IncludePhotos,
                     ct2),
@@ -510,7 +510,7 @@ public partial class ArchiveOutputViewModel
                     ("BatchNo", _batchNo),
                     ("Copies", actualCopies));
                 StatusText = $"{action}完成";
-                AddOutputFiles(file.TemplateId, file.TemplateName, file.DocType ?? string.Empty, result.FilePath, result.PdfPath);
+                AddOutputFiles(file.TemplateId, file.TemplateName, file.DocType ?? string.Empty, result.FilePath, result.PdfPath, file.IsDuplex);
             }
         }
         catch (Exception ex)
@@ -828,7 +828,7 @@ public partial class ArchiveOutputViewModel
             var reportPath = Path.Combine(reportDir, reportName);
             await _fileService.WriteAllBytesAsync(reportPath, reportResult.Value, CancellationToken);
 
-            AddOutputFiles(0, "核查报告", string.Empty, null, reportPath);
+            AddOutputFiles(0, "核查报告", string.Empty, null, reportPath, false);
 
             if (printToPrinter)
             {
@@ -1039,6 +1039,11 @@ public partial class ArchiveOutputViewModel
 
         // 从 FieldData 获取基础信息
         var fieldData = PrintNavigationData.FieldData ?? new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // 城乡最低生活保障边缘家庭：档案局固定 21 项目录（只改目录显示，其它分类沿用原逻辑）
+        if (IsLowIncomeEdgeClassification(fieldData))
+            return BuildLowIncomeFamilyDirectoryRows(fieldData, meetingDate);
+
         var applicantName = fieldData.TryGetValue(FieldKeys.APPLICANT_NAME, out var name) ? name : "未知";
         var appDateRaw = fieldData.TryGetValue(FieldKeys.APPLICATION_DATE, out var d) ? d : DateTime.Now.ToString("yyyy-MM-dd");
         var appDate = NormalizeDirectoryDate(appDateRaw);
@@ -1138,6 +1143,140 @@ public partial class ArchiveOutputViewModel
         return rows;
     }
 
+    /// <summary>分类是否城乡最低生活保障边缘家庭（接受分类码或已转好的分类全称）。</summary>
+    private static bool IsLowIncomeEdgeClassification(Dictionary<string, string> fieldData)
+    {
+        var fieldClassification = fieldData.TryGetValue(FieldKeys.CLASSIFICATION_RESULT, out var fc)
+            ? fc : string.Empty;
+        foreach (var code in new[] { PrintNavigationData.Classification, fieldClassification })
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                continue;
+            if (ClassificationConstants.IsCodeLowIncome(code)
+                || string.Equals(
+                    ClassificationConstants.ConvertToFullName(code), "最低生活保障边缘家庭", StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 城乡最低生活保障边缘家庭档案目录固定条目（档案局 21 项，顺序即目录顺序）。
+    /// TemplateNames 为空 = 固定常量行（与身份证同口径）；非空 = 模板对应行，份数/日期取对应模板，题名统一用本表口径。
+    /// 仅影响目录显示，不改模板库名称与导出文件名；未列入本表的模板不进本目录。
+    /// Web 端 ArchiveProductionDataService.OutputFields.cs 的 LowIncomeOfficialDirectory 须同步修改。
+    /// </summary>
+    private static readonly (string Title, string[] TemplateNames)[] LowIncomeOfficialDirectory =
+    [
+        ("城乡最低生活保障边缘家庭申请书", ["档案_最低生活保障申请书"]),
+        ("户口本", []),
+        ("身份证", []),
+        ("病例首页", []),
+        ("残疾证", []),
+        ("结婚证或离婚证、离婚协议", []),
+        ("房产证明", []),
+        ("住房情况说明", []),
+        ("黑龙江省社会救助对象认定申请授权承诺书", ["档案_授权承诺书_P1"]),
+        ("申请社会救助双向承诺书", ["通用_申请人承诺书", "通用_经办人承诺书"]),
+        ("申请社会救助待遇家庭经济状况、财产申报及声明书", ["档案_经济财产声明书"]),
+        ("申请城乡最低生活保障边缘家庭入户调查表", ["档案_入户调查表"]),
+        ("申请享受社会救助人员子女收入情况调查表", ["档案_子女收入调查表"]),
+        ("申请社会救助对象收支明细表", []),
+        ("邻里访问调查表", ["档案_邻里访问调查表"]),
+        ("居民家庭经济状况核对报告", []),
+        ("村（居）民主评议小组会议记录", []),
+        ("镇政府确认审批会议记录", []),
+        ("社会救助对象拟认定公示单", ["档案_公示文件"]),
+        ("城乡最低生活保障边缘家庭审核确认表", ["档案_最低生活保障边缘家庭审核确认表"]),
+        ("低收入人口认定告知书", ["档案_认定结果告知书"]),
+    ];
+
+    /// <summary>
+    /// 城乡最低生活保障边缘家庭目录：固定 21 行、官方题名与官方顺序、无条件显示。
+    /// 常量行：申请人 + 申请日期（“镇政府确认审批会议记录”沿用原“会议记录”：民政办 + B 线会议时间）；
+    /// 模板对应行：民政办 + 模板目录日期（未声明则申请日期），未勾选模板时仍占 1 行。
+    /// 未列入 21 项的模板（村级土地说明、遗失声明、无房产声明等）只打印、不进目录。
+    /// </summary>
+    private List<Dictionary<string, string>> BuildLowIncomeFamilyDirectoryRows(
+        Dictionary<string, string> fieldData, DateTime meetingDate)
+    {
+        var rows = new List<Dictionary<string, string>>();
+        var applicantName = fieldData.TryGetValue(FieldKeys.APPLICANT_NAME, out var name) ? name : "未知";
+        var appDateRaw = fieldData.TryGetValue(FieldKeys.APPLICATION_DATE, out var d)
+            ? d : DateTime.Now.ToString("yyyy-MM-dd");
+        var appDate = NormalizeDirectoryDate(appDateRaw);
+        var meetingDateText = NormalizeDirectoryDate(meetingDate.ToString("yyyy-MM-dd"));
+        var selectedTemplates = Templates
+            .Where(t => t.IsSelected && t.IsApplicable && !t.IsDirectoryTemplate)
+            .GroupBy(t => t.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        var currentPage = 1;
+
+        foreach (var (title, templateNames) in LowIncomeOfficialDirectory)
+        {
+            if (templateNames.Length == 0)
+            {
+                var isTownMeeting = string.Equals(title, "镇政府确认审批会议记录", StringComparison.Ordinal);
+                AddDirectoryRow(
+                    rows,
+                    isTownMeeting ? "民政办" : applicantName,
+                    title,
+                    isTownMeeting ? meetingDateText : appDate,
+                    ref currentPage,
+                    1);
+                continue;
+            }
+
+            // 同一条目可匹配多个模板（双向承诺书 = 申请人承诺书 + 经办人承诺书）：份数相加；
+            // 目录日期取首个声明了目录日期字段且有值的匹配模板，否则回退申请日期。
+            var matched = templateNames
+                .Where(selectedTemplates.ContainsKey)
+                .SelectMany(templateName => selectedTemplates[templateName])
+                .ToList();
+            var copies = 0;
+            var directoryDate = appDate;
+            var hasTemplateDate = false;
+            foreach (var template in matched)
+            {
+                copies += template.BaseCopies > 0 ? template.BaseCopies : 1;
+                if (!hasTemplateDate
+                    && !string.IsNullOrEmpty(template.DirectoryDateField)
+                    && fieldData.TryGetValue(template.DirectoryDateField, out var templateDate)
+                    && !string.IsNullOrWhiteSpace(templateDate))
+                {
+                    directoryDate = NormalizeDirectoryDate(templateDate);
+                    hasTemplateDate = true;
+                }
+            }
+
+            AddDirectoryRow(
+                rows, "民政办", title, directoryDate, ref currentPage, copies > 0 ? copies : 1);
+        }
+
+        return rows;
+    }
+
+    private static void AddDirectoryRow(
+        List<Dictionary<string, string>> rows,
+        string person,
+        string title,
+        string date,
+        ref int currentPage,
+        int copies)
+    {
+        var pageCount = copies > 0 ? copies : 1;
+        var startPage = currentPage;
+        var endPage = currentPage + pageCount - 1;
+        rows.Add(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [FieldKeys.DIRECTORY_PERSON] = person,
+            [FieldKeys.DIRECTORY_TITLE] = title,
+            [FieldKeys.DIRECTORY_DATE] = date,
+            [FieldKeys.DIRECTORY_PAGE] = $"{startPage}-{endPage}"
+        });
+        currentPage = endPage + 1;
+    }
+
     /// <summary>
     /// 临时救助目录行：7 条固定佐证材料（必要材料 + 佐证 + 公示照片），
     /// 责任人=申请人，日期=申请日期，页号逐条顺延（每条 1 页）
@@ -1206,23 +1345,32 @@ public partial class ArchiveOutputViewModel
 
     /// <summary>
     /// B线结算日的次月1日，格式 yyyy-M-d（用于档案卷号）。
-    /// 窗口按该申请的「申请日期」锚定（申请晚于会议日顺延下一周期），
+    /// 窗口按该申请的业务锚点 + 档案文书时间轴（见 <see cref="ResolveArchiveTimelineAsync"/>），
     /// 保证卷号与公示/审核确认日同一批次，且补打时卷号稳定、不随当天漂移。
     /// </summary>
     private async Task<string> CalculateBLineVolumeDateAsync()
     {
-        var applicationDate = await ResolveApplicationDateForTimelineAsync();
-        var tl = _timelineService.GetTimelineForApplicationDate(applicationDate, TimelineType.BusinessProcess);
+        var tl = await ResolveArchiveTimelineAsync();
         return new DateTime(tl.CycleEndDate.Year, tl.CycleEndDate.Month, 1).AddMonths(1).ToString("yyyy-M-d");
     }
 
     /// <summary>
-    /// 目录/卷号窗口锚定日期：申请类档案取该申请的**业务锚点**（申请日期=调查日期新口径 2026-10-16，
-    /// 调查日周期差 {0,+1} 生效，否则回退 <see cref="ArchiveAnchorHelper.ResolveApplicationDate(NewCosmos.Models.Entities.Application)"/>
+    /// 档案文书/目录 B 线窗口（PC 桌面、手机推送、重新打印/预览共用同一入口）：
+    /// 锚点取该申请的**业务锚点**（申请日期=调查日期新口径 2026-10-16，调查日周期差 {0,+1} 生效，
+    /// 否则回退 <see cref="ArchiveAnchorHelper.ResolveApplicationDate(NewCosmos.Models.Entities.Application)"/>
     /// 稳定口径：申请编号内嵌日期→创建→首次审批→补全完成→更新→今天）；其它域回退当天。
-    /// 卷号/目录窗口必须与文书公示同批次，故与档案产出同走业务锚点。
+    /// 时间轴走 <see cref="IBusinessTimelineService.GetArchiveTimeline"/>：
+    /// 普通申请按会议日顺延；停旧建新复核归档（original_application_id &gt; 0，如成员变更/经济复核/户主死亡）
+    /// 按所在 B 线周期当月工单，不按会议日顺延（与 Web ArchiveFieldBuilder 同口径）。
     /// </summary>
-    private async Task<DateTime> ResolveApplicationDateForTimelineAsync()
+    private async Task<TimelineResult> ResolveArchiveTimelineAsync()
+    {
+        var (anchorDate, reviewArchive) = await ResolveTimelineAnchorAsync();
+        return _timelineService.GetArchiveTimeline(anchorDate, reviewArchive);
+    }
+
+    /// <summary>业务锚点解析：返回（锚点日期, 是否停旧建新复核归档）；非申请域回退当天。</summary>
+    private async Task<(DateTime AnchorDate, bool ReviewArchive)> ResolveTimelineAnchorAsync()
     {
         if (PrintNavigationData.BusinessType is "FamilyApplication" or "EconomicReview"
             && PrintNavigationData.BusinessId is > 0)
@@ -1236,6 +1384,7 @@ public partial class ArchiveOutputViewModel
                 var app = result.IsSuccess ? result.Value : null;
                 if (app != null)
                 {
+                    var reviewArchive = app.OriginalApplicationId > 0;
                     var applicationDate = ArchiveAnchorHelper.ResolveApplicationDate(app);
 
                     // 读取入户调查日期（业务锚点判定用；读取失败按受理锚点计算，不阻断卷号）
@@ -1256,11 +1405,11 @@ public partial class ArchiveOutputViewModel
                     {
                         var appCycle = _timelineService.GetTimelineForDate(applicationDate, TimelineType.BusinessProcess);
                         var svCycle = _timelineService.GetTimelineForDate(surveyDate.Value.Date, TimelineType.BusinessProcess);
-                        return ArchiveAnchorHelper.ResolveBusinessAnchorDate(
+                        return (ArchiveAnchorHelper.ResolveBusinessAnchorDate(
                             applicationDate, surveyDate,
-                            (appCycle.Year, appCycle.Month), (svCycle.Year, svCycle.Month));
+                            (appCycle.Year, appCycle.Month), (svCycle.Year, svCycle.Month)), reviewArchive);
                     }
-                    return applicationDate;
+                    return (applicationDate, reviewArchive);
                 }
             }
             catch (Exception ex)
@@ -1268,6 +1417,6 @@ public partial class ArchiveOutputViewModel
                 _logger.Warn($"目录卷号锚定日期解析失败，回退当天: {ex.Message}");
             }
         }
-        return DateTime.Today;
+        return (DateTime.Today, false);
     }
 }

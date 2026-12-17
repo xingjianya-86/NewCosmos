@@ -266,6 +266,7 @@
     return Promise.resolve()
       .then(function () { return A.scenes.plate.play(rt, { skipFadeIn: true }) })
       .then(function () { return playWithRetries(0) })
+      .then(function () { return A.scenes.stardust.play(rt) })   // 终幕前奏：星尘闭眼（SplashVideo）
       .then(function () { return A.scenes.finale.play(rt) })   // finish → done → 宿主导航
       .catch(function (err) {
         try { console.warn('[login] 序列登录异常，回落经典登录：', err) } catch (e2) {}

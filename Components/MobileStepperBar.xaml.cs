@@ -9,7 +9,7 @@ namespace NewCosmos.Components;
 /// </summary>
 public partial class MobileStepperBar : ContentView
 {
-    private static readonly Color ActiveColor = Color.FromArgb("#1a73e8");
+    private static readonly Color ActiveColor = Color.FromArgb("#2563EB");
     private static readonly Color InactiveBg = Color.FromArgb("#E5E7EB");
     private static readonly Color InactiveText = Color.FromArgb("#9CA3AF");
     private static readonly Color LineInactive = Color.FromArgb("#E5E7EB");

@@ -21,52 +21,44 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="0">
 
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- 顶部标题栏 - 蓝色渐变背景 -->
+        <!-- 顶部标题栏 - 扁平白底（与移动端页头一致） -->
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <Border Grid.Row="0" Padding="20" BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
-            <Border.Shadow>
-                <Shadow Brush="{StaticResource PrimaryDark}" Offset="0,4" Radius="8" Opacity="0.3"/>
-            </Border.Shadow>
-            <Border.StrokeShape>
-                <RoundRectangle CornerRadius="0"/>
-            </Border.StrokeShape>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Border Grid.Row="0" Padding="16,12" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
                 <!-- 放弃申请：第一步原本无任何退出途径，此处为全程可用的带确认退出入口 -->
-                <components:BackButton Grid.Column="0" Command="{Binding AbandonCommand}" IconColor="White" VerticalOptions="Center"/>
-                <HorizontalStackLayout Grid.Column="1" Spacing="16" VerticalOptions="Center">
-                    <Label Text="{OnPlatform WinUI='&#xE8A5;', Android='&#x1F9FE;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="34" TextColor="{StaticResource White}"/>
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="{Binding HeaderTitle}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource White}"/>
-                        <Label Text="{Binding HeaderSubtitle}" FontSize="18" TextColor="{StaticResource PrimarySoft}" Opacity="0.9"/>
-                    </VerticalStackLayout>
-                </HorizontalStackLayout>
-                <!-- 模式提醒徽章（仅补全/复核等特殊模式显示） -->
-                <Border Grid.Column="1" BackgroundColor="{StaticResource White}" Opacity="0.95"
-                        StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="12,6"
-                        VerticalOptions="Center" IsVisible="{Binding IsModeBannerVisible}" MaximumWidthRequest="360">
-                    <Label Text="{Binding ModeBannerText}" FontSize="14" FontAttributes="Bold"
-                           TextColor="{StaticResource Primary}" VerticalOptions="Center"
-                           LineBreakMode="WordWrap"/>
-                </Border>
-                <!-- 异地协助专用：标记徽章（户籍迁出）+ 出文书（入户调查表 + 邻里访问调查表）；
-                     普通认定不占此位（无标记时徽章隐藏、按钮按 IsRemoteDocumentsVisible 隐藏） -->
-                <VerticalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center">
-                    <Border BackgroundColor="#FDF3DD" StrokeThickness="0"
-                            StrokeShape="RoundRectangle 6" Padding="10,4"
-                            HorizontalOptions="End"
+                <components:BackButton Grid.Column="0" Command="{Binding AbandonCommand}" IconColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="{Binding HeaderTitle}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                    <Label Text="{Binding HeaderSubtitle}" FontSize="13" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation"/>
+                </VerticalStackLayout>
+                <HorizontalStackLayout Grid.Column="2" Spacing="8" VerticalOptions="Center">
+                    <!-- 模式提醒徽章（仅补全/复核等特殊模式显示） -->
+                    <Border BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0"
+                            StrokeShape="RoundRectangle 999" Padding="12,5"
+                            IsVisible="{Binding IsModeBannerVisible}" MaximumWidthRequest="360">
+                        <Label Text="{Binding ModeBannerText}" FontSize="12" FontAttributes="Bold"
+                               TextColor="{StaticResource PrimaryDark}" VerticalOptions="Center"
+                               LineBreakMode="WordWrap"/>
+                    </Border>
+                    <!-- 异地协助专用：标记徽章（户籍迁出）+ 出文书 -->
+                    <Border BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0"
+                            StrokeShape="RoundRectangle 999" Padding="10,4"
                             IsVisible="{Binding RemoteMarkerText, Converter={StaticResource StringNotEmptyConverter}}">
-                        <Label Text="{Binding RemoteMarkerText}" FontSize="13" FontAttributes="Bold"
-                               TextColor="#8A5A00" VerticalOptions="Center"/>
+                        <Label Text="{Binding RemoteMarkerText}" FontSize="12" FontAttributes="Bold"
+                               TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
                     </Border>
                     <Button Text="出文书"
-                            Style="{StaticResource ButtonOutline}"
+                            Style="{StaticResource ButtonSmall}"
                             Command="{Binding OpenRemoteDocumentsCommand}"
                             IsVisible="{Binding IsRemoteDocumentsVisible}"
-                            TextColor="White" BorderColor="White"
+                            BackgroundColor="{StaticResource White}"
+                            TextColor="{StaticResource Primary}"
+                            BorderColor="{StaticResource Primary}"
                             VerticalOptions="Center"/>
-                </VerticalStackLayout>
+                </HorizontalStackLayout>
             </Grid>
         </Border>
+        <BoxView Grid.Row="0" VerticalOptions="End" HeightRequest="1" Color="{StaticResource Line}"/>
 
         <!-- ═══════════════════════════════════════════════════════════ -->
         <!-- 卡片式步骤指示器 -->
@@ -255,42 +247,42 @@
                         <HorizontalStackLayout Spacing="14">
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="务工(月) "/><Span Text="{Binding WorkIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+                                    <Span Text="务工(月)"/><Span Text="{Binding WorkIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource TextSecondary}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="经营(月) "/><Span Text="{Binding BusinessIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+                                    <Span Text="经营(月)"/><Span Text="{Binding BusinessIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource TextSecondary}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="财产(月) "/><Span Text="{Binding PropertyIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+                                    <Span Text="财产(月)"/><Span Text="{Binding PropertyIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource TextSecondary}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="转移(月) "/><Span Text="{Binding TransferIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+                                    <Span Text="转移(月)"/><Span Text="{Binding TransferIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource TextSecondary}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="其他(月) "/><Span Text="{Binding OtherIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+                                    <Span Text="其他(月)"/><Span Text="{Binding OtherIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource TextSecondary}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="赡养(月) "/><Span Text="{Binding AlimonyIncome, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+                                    <Span Text="赡养(月)"/><Span Text="{Binding AlimonyIncome, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource TextSecondary}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="补贴(年) "/><Span Text="{Binding SubsidyTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/><Span Text="{Binding SubsidyRatioNote}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                    <Span Text="补贴(年)"/><Span Text="{Binding SubsidyTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/><Span Text="{Binding SubsidyRatioNote}" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource TextSecondary}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="土地(年) "/><Span Text="{Binding LandIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
+                                    <Span Text="土地(年)"/><Span Text="{Binding LandIncomeTotal, StringFormat='{0:N2}'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                                 </FormattedString></Label.FormattedText>
                             </Label>
                         </HorizontalStackLayout>
@@ -301,27 +293,27 @@
                         <HorizontalStackLayout Spacing="14">
                             <Label FontSize="18" TextColor="{StaticResource Error}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="医疗(月) "/><Span Text="{Binding MedicalExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
+                                    <Span Text="医疗(月)"/><Span Text="{Binding MedicalExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource Error}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource Error}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="教育(月) "/><Span Text="{Binding EducationExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
+                                    <Span Text="教育(月)"/><Span Text="{Binding EducationExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource Error}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource Error}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="康复(月) "/><Span Text="{Binding DisabilityRehabExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
+                                    <Span Text="康复(月)"/><Span Text="{Binding DisabilityRehabExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource Error}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource Error}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="生活(月) "/><Span Text="{Binding LivingExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
+                                    <Span Text="生活(月)"/><Span Text="{Binding LivingExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
                                 </FormattedString></Label.FormattedText>
                             </Label><Label FontSize="18" TextColor="{StaticResource Error}" Text="|"/>
                             <Label FontSize="18" TextColor="{StaticResource Error}">
                                 <Label.FormattedText><FormattedString>
-                                    <Span Text="合计(月) "/><Span Text="{Binding RigidExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
+                                    <Span Text="合计(月)"/><Span Text="{Binding RigidExpenditure, StringFormat='{0:N2}'}" FontAttributes="Bold"/>
                                 </FormattedString></Label.FormattedText>
                             </Label>
                         </HorizontalStackLayout>
@@ -331,24 +323,24 @@
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="16">
                         <Label FontSize="18" TextColor="{StaticResource TextPrimary}">
                             <Label.FormattedText><FormattedString>
-                                <Span Text="收入小计(年): " FontAttributes="Bold"/>
+                                <Span Text="收入小计(年):" FontAttributes="Bold"/>
                                 <Span Text="{Binding IncomeSubtotal, StringFormat='{0:N2} 元'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                             </FormattedString></Label.FormattedText>
                         </Label>
                         <Label Grid.Column="1" FontSize="18" TextColor="{StaticResource TextPrimary}">
                             <Label.FormattedText><FormattedString>
-                                <Span Text="总收入(年): " FontAttributes="Bold"/>
+                                <Span Text="总收入(年):" FontAttributes="Bold"/>
                                 <Span Text="{Binding TotalFamilyIncomeAnnual, StringFormat='{0:N2} 元'}" FontAttributes="Bold" TextColor="{StaticResource Primary}"/>
                             </FormattedString></Label.FormattedText>
                         </Label>
                         <Label Grid.Column="2" FontSize="18" TextColor="{StaticResource TextPrimary}">
                             <Label.FormattedText><FormattedString>
-                                <Span Text="人口: "/><Span Text="{Binding FamilySize}"/><Span Text="人"/>
+                                <Span Text="人口:"/><Span Text="{Binding FamilySize}"/><Span Text="人"/>
                             </FormattedString></Label.FormattedText>
                         </Label>
                         <Label Grid.Column="3" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource Primary}">
                             <Label.FormattedText><FormattedString>
-                                <Span Text="人均年收入: "/><Span Text="{Binding PerCapitaIncomeAnnual, StringFormat='{0:N2} 元'}"/>
+                                <Span Text="人均年收入:"/><Span Text="{Binding PerCapitaIncomeAnnual, StringFormat='{0:N2} 元'}"/>
                             </FormattedString></Label.FormattedText>
                         </Label>
                     </Grid>
@@ -372,7 +364,7 @@
             <!-- 右侧：字段选择边栏（仅在有资产核查数据时显示） -->
             <Border Grid.Column="1"
                     BackgroundColor="White"
-                    StrokeShape="RoundRectangle 0"
+                    StrokeShape="RoundRectangle 12"
                     IsVisible="{Binding HasAssetCheckData}">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- 边栏标题 -->
@@ -498,7 +490,7 @@
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                         <Border WidthRequest="36" HeightRequest="36" StrokeShape="RoundRectangle 18"
                                                 BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0" Padding="0">
-                                            <Label Text="👤" FontSize="18"
+                                            <Label Text="&#xE77B;" FontFamily="Segoe Fluent Icons" FontSize="18"
                                                    TextColor="{StaticResource Primary}"
                                                    HorizontalOptions="Center" VerticalOptions="Center"/>
                                         </Border>
@@ -508,7 +500,7 @@
                                             <Label FontSize="18" TextColor="{StaticResource TextSecondary}">
                                                 <Label.FormattedText>
                                                     <FormattedString>
-                                                        <Span Text="身份证: "/>
+                                                        <Span Text="身份证:"/>
                                                         <Span Text="{Binding IdCard}"/>
                                                     </FormattedString>
                                                 </Label.FormattedText>
@@ -517,9 +509,9 @@
                                                 <Label.FormattedText>
                                                     <FormattedString>
                                                         <Span Text="{Binding SourceDisplay}"/>
-                                                        <Span Text=" · "/>
+                                                        <Span Text="·"/>
                                                         <Span Text="{Binding RecordDate, StringFormat='{0:yyyy-MM-dd}'}"/>
-                                                        <Span Text=" · ID:"/>
+                                                        <Span Text="· ID:"/>
                                                         <Span Text="{Binding RecordId}"/>
                                                     </FormattedString>
                                                 </Label.FormattedText>
@@ -531,7 +523,7 @@
                         </CollectionView.ItemTemplate>
                         <CollectionView.EmptyView>
                             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Padding="40">
-                                <Label Text="🔍" FontSize="50"
+                                <Label Text="&#xE721;" FontFamily="Segoe Fluent Icons" FontSize="46"
                                        TextColor="{StaticResource Gray400}" HorizontalOptions="Center"/>
                                 <Label Text="未找到匹配的记录" Style="{StaticResource EmptyStateLabel}"
                                        Margin="0,12,0,0"/>
@@ -586,9 +578,9 @@
                     <Label Padding="20,12,20,4" FontSize="17" TextColor="{StaticResource TextSecondary}">
                         <Label.FormattedText>
                             <FormattedString>
-                                <Span Text="找到 "/>
+                                <Span Text="找到"/>
                                 <Span Text="{Binding SelectableFamilyMembers.Count}" FontAttributes="Bold"/>
-                                <Span Text=" 条记录，请勾选要导入的成员"/>
+                                <Span Text="条记录，请勾选要导入的成员"/>
                             </FormattedString>
                         </Label.FormattedText>
                     </Label>
@@ -620,7 +612,7 @@
                                             <Label FontSize="16" TextColor="{StaticResource TextSecondary}">
                                                 <Label.FormattedText>
                                                     <FormattedString>
-                                                        <Span Text="身份证: "/>
+                                                        <Span Text="身份证:"/>
                                                         <Span Text="{Binding IdCard}"/>
                                                     </FormattedString>
                                                 </Label.FormattedText>
@@ -628,7 +620,7 @@
                                             <Label FontSize="16" TextColor="{StaticResource TextTertiary}">
                                                 <Label.FormattedText>
                                                     <FormattedString>
-                                                        <Span Text="关系: "/>
+                                                        <Span Text="关系:"/>
                                                         <Span Text="{Binding Relationship, Converter={StaticResource RelationshipDisplayConverter}}"/>
                                                     </FormattedString>
                                                 </Label.FormattedText>
@@ -700,11 +692,15 @@
                 <Button Grid.Column="4" Text="办结" Style="{StaticResource ButtonSuccess}"
                         Command="{Binding CompleteRemoteAssistanceCommand}"
                         IsVisible="{Binding IsCompleteVisible}" MinimumWidthRequest="100"/>
-                <!-- 灰禁原因提示：提交按钮不可用时给出可操作文案（原灰禁无说明，用户不知所措） -->
-                <Label Grid.Row="1" Grid.ColumnSpan="5"
-                       Text="{Binding SubmitDisabledReason}"
-                       FontSize="13" TextColor="{StaticResource WarningDark}"
-                       HorizontalTextAlignment="Center"/>
+                <!-- 错误条 + 灰禁原因：保存/办结失败不能只写 ViewModel，必须让用户看到 -->
+                <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="5" Spacing="2">
+                    <Label Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}"
+                           FontSize="13" TextColor="{StaticResource Error}"
+                           HorizontalTextAlignment="Center"/>
+                    <Label Text="{Binding SubmitDisabledReason}"
+                           FontSize="13" TextColor="{StaticResource WarningDark}"
+                           HorizontalTextAlignment="Center"/>
+                </VerticalStackLayout>
             </Grid>
         </Border>
 

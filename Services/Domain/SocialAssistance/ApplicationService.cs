@@ -181,13 +181,32 @@ public class ApplicationService : BaseService, IApplicationService
         var monthStart = new DateTime(year, month, 1);
         var monthEnd = monthStart.AddMonths(1);
 
-        // first_approved_at 范围比较（走索引），与名单"首次审批/新增"业务时间口径一致
+        // 普通档案按 first_approved_at 范围比较（走索引），与名单“首次审批/新增”口径一致；
+        // 户主死亡/户主变更接续新档会继承旧档 first_approved_at，需改按“建档/首次审批二者较晚者”
+        // 归月，否则新档会被归到旧月份、在当月“应出档”名单中永久缺席。
+        // 接续档案未完成审批（Draft/Submitted）不进入应出档名单。
         var conditions = new SqlConditionBuilder()
             .Add("deleted_at IS NULL")
             .Add("application_type IS DISTINCT FROM {0}", ApplicationTypeConstants.REMOTE_ASSISTANCE)
-            .Add("first_approved_at IS NOT NULL")
-            .Add("first_approved_at >= {0}", monthStart)
-            .Add("first_approved_at < {0}", monthEnd);
+            .Add(@"(
+                ((COALESCE(original_application_id, 0) = 0
+                    OR chain_type IS NULL
+                    OR chain_type NOT IN ({2}, {3}))
+                    AND first_approved_at >= {0} AND first_approved_at < {1})
+                OR
+                (original_application_id > 0
+                    AND chain_type IN ({2}, {3})
+                    AND status NOT IN ({4}, {5})
+                    AND (
+                        (created_at >= {6} AND created_at < {7})
+                        OR (first_approved_at >= {8} AND first_approved_at < {9}
+                            AND first_approved_at >= created_at)
+                    ))
+            )",
+                monthStart, monthEnd,
+                ChainTypeConstants.HOUSEHOLD_DEATH, ChainTypeConstants.HEAD_CHANGE,
+                ApplicationStatusCodes.DRAFT, ApplicationStatusCodes.SUBMITTED,
+                monthStart, monthEnd, monthStart, monthEnd);
 
         var where = conditions.ToWhereClause();
         var countSql = $"SELECT COUNT(*) FROM nc_biz_applications{where}";
@@ -198,7 +217,15 @@ public class ApplicationService : BaseService, IApplicationService
             return Result.Failure<PagedResult<ApplicationEntity>>(countResult.ErrorCode!, countResult.Message!);
 
         var offset = (pageIndex - 1) * pageSize;
-        querySql += $" ORDER BY first_approved_at DESC LIMIT ${conditions.ParamCount + 1} OFFSET ${conditions.ParamCount + 2}";
+        // 排序与 Provider 展示的业务时间同源：换户接续取建档/首次审批较晚者，其余取首次审批（兜底更新时间）。
+        // chain_type 为编译期常量，字面量拼接不涉及用户输入（同 NewArchiveFilter 的既有做法）。
+        var headChangeChainSql = $"'{ChainTypeConstants.HOUSEHOLD_DEATH}', '{ChainTypeConstants.HEAD_CHANGE}'";
+        querySql += $@" ORDER BY CASE
+                WHEN original_application_id > 0 AND chain_type IN ({headChangeChainSql})
+                    THEN GREATEST(created_at, COALESCE(first_approved_at, created_at))
+                ELSE COALESCE(first_approved_at, updated_at)
+            END DESC
+            LIMIT ${conditions.ParamCount + 1} OFFSET ${conditions.ParamCount + 2}";
         var pageParams = new List<object?>(conditions.GetParameters()) { pageSize, offset };
 
         var listResult = await _db.QueryAsync<ApplicationEntity>(querySql, ct, pageParams.ToArray());
@@ -281,7 +308,7 @@ public class ApplicationService : BaseService, IApplicationService
               is_special_approval, special_approval_id,
               application_type,
               status, current_step, created_by, created_at, updated_at, bank_name, bank_account,
-              medical_self_paid_12m, remote_marker)
+              medical_self_paid_12m, remote_marker, alimony_family_size)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
                     $11,$12,$13,$14,$15,$16,$17,$18,
                     $19,$20,$21,$22,$23,$24,$25,$26,
@@ -290,7 +317,7 @@ public class ApplicationService : BaseService, IApplicationService
                     $44,$45,$46,$47,$48,$49,$50,$51,$52,$53,
                     $54,$55,$56,$57,$58,$59,$60,$61,$62,$63,
                     $64,$65,$66,$67,$68,$69,$70,$71,$72,$73,
-                    $74,$75,$76,$77,$78,$79,$80,$81,$82,$83)
+                    $74,$75,$76,$77,$78,$79,$80,$81,$82,$83,$84)
             RETURNING id";
 
             var insertResult = await _db.ExecuteScalarAsync(sql, ct,
@@ -331,7 +358,8 @@ public class ApplicationService : BaseService, IApplicationService
                 DateTime.Now,
                 application.BankName ?? string.Empty, application.BankAccount ?? string.Empty,
                 (object?)application.MedicalSelfPaid12m,
-                (object?)application.RemoteMarker);
+                (object?)application.RemoteMarker,
+                (object?)application.AlimonyFamilySize);
 
             if (insertResult.IsFailure)
             {
@@ -563,6 +591,7 @@ public class ApplicationService : BaseService, IApplicationService
             SetIfChanged("caregiver_type", request.CaregiverType, app.CaregiverType);
             SetIfChanged("destitute_support_type", request.DestituteSupportType, app.DestituteSupportType);
             SetIfChanged("confirmed_family_size", request.ConfirmedFamilySize, app.ConfirmedFamilySize);
+            SetIfChanged("alimony_family_size", request.AlimonyFamilySize, app.AlimonyFamilySize);
             SetIfChanged("is_single_rescue", request.IsSingleRescue, app.IsSingleRescue);
             SetIfChanged("support_mode", request.SupportMode, app.SupportMode);
             SetIfChanged("support_institution_id", request.SupportInstitutionId, app.SupportInstitutionId);
@@ -702,6 +731,7 @@ public class ApplicationService : BaseService, IApplicationService
             BankName = application.BankName ?? string.Empty,
             BankAccount = application.BankAccount ?? string.Empty,
             ConfirmedFamilySize = application.ConfirmedFamilySize,
+            AlimonyFamilySize = application.AlimonyFamilySize,
             IsSingleRescue = application.IsSingleRescue,
             SupportMode = application.SupportMode,
             SupportInstitutionId = application.SupportInstitutionId,
@@ -1614,6 +1644,44 @@ public class ApplicationService : BaseService, IApplicationService
             LogException(ex, "创建单人保草稿失败");
             return Result.FromException<long>(ex);
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> UpdateDraftFormFieldsAsync(
+        long applicationId, string applicationReason, string applicationReasonDetail,
+        int? alimonyFamilySize, CancellationToken ct = default)
+    {
+        if (applicationId <= 0)
+            return Result.Failure(ErrorCodes.VALIDATION_FAILED, "无效的申请ID");
+
+        // 计赡养费人口 <=0 视为未单独核定 → 落 NULL（读取/年费按申请表家庭人口回退）
+        object? alimonyValue = alimonyFamilySize is > 0 ? alimonyFamilySize.Value : null;
+        var sql = @"UPDATE nc_biz_applications SET
+            application_reason = $1,
+            application_reason_detail = $2,
+            alimony_family_size = $3,
+            updated_at = NOW()
+            WHERE id = $4 AND deleted_at IS NULL";
+        var result = await _db.ExecuteNonQueryAsync(sql, ct,
+            applicationReason ?? string.Empty,
+            applicationReasonDetail ?? string.Empty,
+            alimonyValue,
+            applicationId);
+        if (result.IsFailure)
+        {
+            LogError($"更新草稿表单字段失败: ApplicationId={applicationId}, {result.Message}");
+            return Result.Failure(
+                string.IsNullOrEmpty(result.ErrorCode) ? ErrorCodes.DB_QUERY_ERROR : result.ErrorCode,
+                result.Message ?? "更新草稿表单字段失败");
+        }
+        if (result.Value <= 0)
+        {
+            LogWarn($"更新草稿表单字段影响 0 行: ApplicationId={applicationId}");
+            return Result.Failure(ErrorCodes.APPLICATION_NOT_FOUND, "工作草稿不存在或已删除");
+        }
+
+        LogInfo($"更新草稿表单字段成功: ApplicationId={applicationId}, HasAlimonyFamilySize={alimonyFamilySize is > 0}");
+        return Result.Success();
     }
 
     /// <summary>

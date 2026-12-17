@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,49 @@ public partial class UnifiedReprintViewModel
     [ObservableProperty]
     private ObservableCollection<TemplateSelectItem> _batchTemplates = new();
 
+    /// <summary>批量模板勾选摘要（按域模板库实时统计；整份档案模式逐户按勾选模板打印）。</summary>
+    public string BatchTemplateSelectionSummary
+    {
+        get
+        {
+            var applicable = BatchTemplates.Where(t => t.IsApplicable).ToList();
+            var selected = applicable.Count(t => t.IsSelected);
+            return $"已勾选 {selected} / {applicable.Count} 个模板";
+        }
+    }
+
+    /// <summary>全选 / 取消全选（只作用于可打印模板）</summary>
+    [RelayCommand]
+    private void BatchToggleSelectAllTemplates()
+    {
+        var applicable = BatchTemplates.Where(t => t.IsApplicable).ToList();
+        if (applicable.Count == 0) return;
+        var selectAll = applicable.Any(t => !t.IsSelected);
+        foreach (var template in applicable)
+            template.IsSelected = selectAll;
+    }
+
+    private void OnBatchTemplatePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TemplateSelectItem.IsSelected) or nameof(TemplateSelectItem.IsApplicable))
+            OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
+    }
+
+    private void AddBatchTemplate(TemplateSelectItem template)
+    {
+        template.PropertyChanged += OnBatchTemplatePropertyChanged;
+        BatchTemplates.Add(template);
+    }
+
+    private void ResetBatchTemplates()
+    {
+        foreach (var template in BatchTemplates)
+            template.PropertyChanged -= OnBatchTemplatePropertyChanged;
+        BatchTemplates.Clear();
+        SelectedBatchTemplate = null;
+        OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
+    }
+
     [ObservableProperty]
     private TemplateSelectItem? _selectedBatchTemplate;
 
@@ -71,14 +115,18 @@ public partial class UnifiedReprintViewModel
     [ObservableProperty]
     private int _batchModeIndex;
 
-    public List<string> BatchModeOptions { get; } = new() { "整份档案（逐户全部适用模板）", "指定模板（逐户该模板）" };
+    public List<string> BatchModeOptions { get; } = new() { "整份档案（逐户按勾选模板）", "指定模板（逐户该模板）" };
 
     /// <summary>是否「指定模板」模式</summary>
     public bool IsBatchTemplateMode => BatchModeIndex == 1;
 
+    /// <summary>批量模板勾选清单可见性：仅 ArchiveSet 域的「整份档案」模式（指定模板模式由上方模板 Picker 决定）</summary>
+    public bool ShowBatchTemplateChecklist => IsBatchArchiveSetMode && !IsBatchTemplateMode;
+
     partial void OnBatchModeIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsBatchTemplateMode));
+        OnPropertyChanged(nameof(ShowBatchTemplateChecklist));
         OnPropertyChanged(nameof(ShowBatchTemplatePicker));
         // 切到「指定模板」而模板列表尚未加载时补加载（否则模板下拉为空，运行时报未选择模板）
         if (value == 1 && BatchTemplates.Count == 0)
@@ -112,10 +160,22 @@ public partial class UnifiedReprintViewModel
         }
     }
 
+    /// <summary>批量模式当前域是否为档案集域（ArchiveSet：逐户按勾选模板打印/批量模板双面）</summary>
+    public bool IsBatchArchiveSetMode
+    {
+        get
+        {
+            var provider = _providers.ElementAtOrDefault(BatchDomainIndex);
+            return provider?.Mode == ReprintDomainMode.ArchiveSet;
+        }
+    }
+
     partial void OnBatchDomainIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsBatchAssetMode));
         OnPropertyChanged(nameof(IsBatchDynamicMode));
+        OnPropertyChanged(nameof(IsBatchArchiveSetMode));
+        OnPropertyChanged(nameof(ShowBatchTemplateChecklist));
         OnPropertyChanged(nameof(HasBatchKeywordInput));
         OnPropertyChanged(nameof(ShowBatchTemplatePicker));
         if (BatchDomainIndex >= 0 && BatchDomainIndex < _providers.Count)
@@ -418,11 +478,10 @@ public partial class UnifiedReprintViewModel
     //  批量打印（Tab2，五域通用）
     // ========================
 
-    /// <summary>批量模板加载（核查域=核查类模板；ArchiveSet 域无需模板选择——逐户打全部适用模板；动态管理域=单模板月度合并）</summary>
+    /// <summary>批量模板加载（核查域=核查类模板；ArchiveSet 域=按域限定模板库，整份档案模式逐户按勾选模板；动态管理域=单模板月度合并）</summary>
     private async Task LoadBatchTemplatesAsync()
     {
-        BatchTemplates.Clear();
-        SelectedBatchTemplate = null;
+        ResetBatchTemplates();
         var provider = _providers.ElementAtOrDefault(BatchDomainIndex);
         if (provider == null) return;
 
@@ -432,10 +491,11 @@ public partial class UnifiedReprintViewModel
             {
                 var templates = await cap.GetTemplatesAsync(CancellationToken);
                 foreach (var t in templates)
-                    BatchTemplates.Add(t);
+                    AddBatchTemplate(t);
                 SelectedBatchTemplate = templates.Count > 0 ? templates[0] : null;
             }
             OnPropertyChanged(nameof(ShowBatchTemplatePicker));
+            OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
             return;
         }
 
@@ -445,7 +505,7 @@ public partial class UnifiedReprintViewModel
             return;
         }
 
-        // ArchiveSet/其它域：按域限定加载模板库，供「指定模板」批量
+        // ArchiveSet/其它域：按域限定加载模板库（整份档案模式逐户按勾选模板，指定模板模式取其一）
         var allResult = await _templateService.GetAllAsync(CancellationToken);
         if (allResult.IsFailure)
         {
@@ -461,7 +521,7 @@ public partial class UnifiedReprintViewModel
         foreach (var t in all.Where(t => scope is null
                      || t.Categories.Intersect(scope).Any()))
         {
-            BatchTemplates.Add(new TemplateSelectItem
+            AddBatchTemplate(new TemplateSelectItem
             {
                 TemplateId = t.Id,
                 Name = t.Name,
@@ -469,11 +529,35 @@ public partial class UnifiedReprintViewModel
                 FileType = t.FileType,
                 IsSelected = true,
                 IsApplicable = true,
-                BaseCopies = 1
+                BaseCopies = TemplateCopiesResolver.ResolveDefault(t.ConfigJson)
             });
         }
         SelectedBatchTemplate = BatchTemplates.Count > 0 ? BatchTemplates[0] : null;
+        // 批量页没有单条记录触发 Output.InitializeAsync，进入 ArchiveSet 批量时主动补载打印机列表
+        Output.EnsurePrintersLoaded();
         OnPropertyChanged(nameof(ShowBatchTemplatePicker));
+        OnPropertyChanged(nameof(BatchTemplateSelectionSummary));
+    }
+
+    /// <summary>
+    /// 把批量模板行的逐模板双面/勾选设置同步到本次输出模板集。
+    /// 每户模板集由 Output.InitializeAsync 重新装载（按该户适用模板重建），必须在装载后按 TemplateId 回填，
+    /// 否则批量页的模板级双面与勾选会被整体覆盖。
+    /// 域级模板库含本户不适用模板（不会出现在 Output.Templates）；本户独有的追加模板（如告知书/核查报告）
+    /// 不在批量库中时保留 Output 默认勾选，不误杀。
+    /// </summary>
+    private void ApplyBatchTemplateSettingsToOutput()
+    {
+        if (!IsBatchArchiveSetMode) return;
+
+        foreach (var template in Output.Templates)
+        {
+            var configured = BatchTemplates.FirstOrDefault(
+                item => item.TemplateId > 0 && item.TemplateId == template.TemplateId);
+            if (configured is null) continue;
+            template.IsDuplex = configured.IsDuplex;
+            template.IsSelected = configured.IsSelected && template.IsApplicable;
+        }
     }
 
     /// <summary>批量筛选：按域 + 关键词 + 月份（B线周期区间）拉取记录集</summary>
@@ -727,7 +811,7 @@ public partial class UnifiedReprintViewModel
         }
     }
 
-    /// <summary>ArchiveSet 域批量：逐户构建打印数据 → 全适用模板静默打印（PrintAllCoreAsync）</summary>
+    /// <summary>ArchiveSet 域批量：逐户构建打印数据 → 按勾选模板静默打印（PrintAllCoreAsync）/ 指定模板直打</summary>
     private async Task BatchRunArchiveSetAsync(IReprintDomainProvider provider)
     {
         if (BatchRecords.Count == 0)
@@ -748,14 +832,23 @@ public partial class UnifiedReprintViewModel
         if (IsBatchTemplateMode && SelectedBatchTemplate == null)
             SelectedBatchTemplate = batchTemplate;
 
+        // 「整份档案」模式：逐户按勾选的模板集合执行，至少勾选一个，避免静默回退成"全部适用模板"
+        var selectedBatchTemplates = BatchTemplates.Where(t => t.IsSelected && t.IsApplicable).ToList();
+        if (!IsBatchTemplateMode && BatchTemplates.Count > 0 && selectedBatchTemplates.Count == 0)
+        {
+            await _dialogService.DisplayAlertAsync("提示", "请至少勾选一个要批量打印的模板", "确定");
+            return;
+        }
+
         var confirm = await _dialogService.DisplayAlertAsync("确认",
             IsBatchTemplateMode && batchTemplate != null
                 ? $"即将逐户打印 {BatchRecords.Count} 户的「{batchTemplate.Name}」\n是否继续？"
-                : $"即将逐户打印 {BatchRecords.Count} 户的全部适用模板（{provider.DisplayName}）\n是否继续？",
+                : $"即将逐户打印 {BatchRecords.Count} 户的已勾选模板（共勾选 {selectedBatchTemplates.Count} 个，按各户适用模板执行）\n是否继续？",
             "确定", "取消");
         if (!confirm) return;
 
         var successCount = 0;
+        var skippedCount = 0;
         var failedItems = new List<(string Name, string Error)>();
 
         for (var i = 0; i < BatchRecords.Count; i++)
@@ -789,6 +882,7 @@ public partial class UnifiedReprintViewModel
                 PrintNavigationData.NearRelativePairs = payload.NearRelativePairs;
 
                 await Output.InitializeAsync();
+                ApplyBatchTemplateSettingsToOutput();
                 _logger.LogBusiness("统一补打中心·批量单户模板",
                     ("BusinessType", payload.DomainKey),
                     ("Classification", payload.Classification ?? ""),
@@ -796,9 +890,25 @@ public partial class UnifiedReprintViewModel
                     ("Selected", Output.Templates.Count(t => t.IsSelected && t.IsApplicable)),
                     ("Mode", IsBatchTemplateMode ? "指定模板" : "整份档案"));
                 if (batchTemplate != null)
-                    await Output.PrintTemplateForBatchAsync(batchTemplate);
+                {
+                    // 指定模板批量：BatchTemplates 是域级库，BaseCopies 只按模板级 copies 解析；
+                    // Output.InitializeAsync 已按本户分类重建模板行（copiesByClassification 已生效），
+                    // 必须优先用本户模板项打印，避免按分类配置份数的模板（如邻里访问调查表）退回 1 份。
+                    var recordTemplate = Output.Templates.FirstOrDefault(
+                        t => t.TemplateId > 0 && t.TemplateId == batchTemplate.TemplateId)
+                        ?? batchTemplate;
+                    await Output.PrintTemplateForBatchAsync(recordTemplate);
+                }
                 else
+                {
+                    // 所选模板均不适用于本户：跳过，绝不回退为「全部适用模板」误打
+                    if (!Output.Templates.Any(t => t.IsSelected && t.IsApplicable))
+                    {
+                        skippedCount++;
+                        continue;
+                    }
                     await Output.PrintAllCoreAsync(interactive: false);
+                }
                 successCount++;
             }
             catch (Exception ex)
@@ -810,12 +920,15 @@ public partial class UnifiedReprintViewModel
 
         BatchProgress = 1;
         var summary = $"打印完成: 成功 {successCount} 户";
+        if (skippedCount > 0)
+            summary += $"\n跳过 {skippedCount} 户（所选模板均不适用于该户）";
         if (failedItems.Count > 0)
         {
             summary += $"\n失败 {failedItems.Count} 户:\n{string.Join("\n", failedItems.Take(5).Select(f => $"{f.Name}: {f.Error}"))}";
             if (failedItems.Count > 5) summary += $"\n...等 {failedItems.Count - 5} 户";
         }
         BatchResultSummary = summary;
-        _logger.LogBusiness("统一补打中心·档案集批量完成", ("Success", successCount), ("Failed", failedItems.Count));
+        _logger.LogBusiness("统一补打中心·档案集批量完成",
+            ("Success", successCount), ("Skipped", skippedCount), ("Failed", failedItems.Count));
     }
 }

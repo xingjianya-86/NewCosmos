@@ -5,7 +5,7 @@
              x:DataType="ViewModels.AssetVerification.QuickAssetVerificationViewModel"
              Title="快速经济核对"
              NavigationPage.HasNavigationBar="False"
-             BackgroundColor="{StaticResource Background}">
+             BackgroundColor="{StaticResource MobileBackground}">
 
     <Grid RowDefinitions="Auto,*" RowSpacing="0">
 
@@ -25,45 +25,45 @@
                 <!-- 申请信息卡片 -->
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16">
                     <VerticalStackLayout Spacing="14">
-                        <Label Text="申请信息" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
-                        <BoxView HeightRequest="1" Color="{StaticResource Gray200}"/>
+                        <Label Text="申请信息" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                        <BoxView HeightRequest="1" Color="{StaticResource MobileLine}"/>
 
                         <!-- 所属镇 -->
                         <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsTownConfigured}">
-                            <Label Text="所属镇：" FontSize="16" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
-                            <Label Text="{Binding OperatorTownName}" FontSize="16" TextColor="{StaticResource TextPrimary}" FontAttributes="Bold" VerticalOptions="Center"/>
+                            <Label Text="所属镇：" FontSize="16" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
+                            <Label Text="{Binding OperatorTownName}" FontSize="16" TextColor="{StaticResource MobileTextPrimary}" FontAttributes="Bold" VerticalOptions="Center"/>
                         </HorizontalStackLayout>
-                        <Label Text="提示：请先完善个人信息的镇归属" FontSize="15" TextColor="{StaticResource Error}"
+                        <Label Text="提示：请先完善个人信息的镇归属" FontSize="15" TextColor="{StaticResource MobileDanger}"
                                IsVisible="{Binding IsTownConfigured, Converter={StaticResource BoolToInverseConverter}}"/>
 
                         <!-- 申请日期 -->
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="申请日期" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
+                            <Label Text="申请日期" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
                             <DatePicker Date="{Binding ApplicationDate}" Format="yyyy-MM-dd" HeightRequest="44"/>
                         </VerticalStackLayout>
 
                         <!-- 村社区 -->
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="村社区" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
-                            <Picker ItemsSource="{Binding Villages}" SelectedItem="{Binding SelectedVillage}" MinimumHeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                            <Label Text="村社区" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Picker ItemsSource="{Binding Villages}" SelectedItem="{Binding SelectedVillage}" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                         </VerticalStackLayout>
 
                         <!-- 详细地址 -->
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="详细地址" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
-                            <Entry Text="{Binding FamilyAddressDetail}" Placeholder="门牌号等" MinimumHeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                            <Label Text="详细地址" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Entry Text="{Binding FamilyAddressDetail}" Placeholder="门牌号等" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                         </VerticalStackLayout>
 
                         <!-- 联系方式 -->
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="联系方式" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
-                            <Entry Text="{Binding ContactPhone}" Placeholder="手机号码" Keyboard="Telephone" MaxLength="11" MinimumHeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                            <Label Text="联系方式" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Entry Text="{Binding ContactPhone}" Placeholder="手机号码" Keyboard="Telephone" MaxLength="11" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                         </VerticalStackLayout>
 
                         <!-- 申请原因 -->
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="申请原因" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
-                            <Picker ItemsSource="{Binding ApplicationReasons}" SelectedItem="{Binding SelectedApplicationReason}" MinimumHeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                            <Label Text="申请原因" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Picker ItemsSource="{Binding ApplicationReasons}" SelectedItem="{Binding SelectedApplicationReason}" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
@@ -72,21 +72,21 @@
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16">
                     <VerticalStackLayout Spacing="14">
                         <Grid ColumnDefinitions="Auto,*,Auto">
-                            <Label Text="授权人信息(家庭成员)" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                            <Label Text="授权人信息(家庭成员)" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center"/>
                             <Button Grid.Column="2" Text="+ 添加" FontSize="14" Padding="12,0" HeightRequest="34"
-                                    BackgroundColor="{StaticResource Primary}" TextColor="White" CornerRadius="6"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White" CornerRadius="6"
                                     Command="{Binding AddApplicantCommand}"/>
                         </Grid>
-                        <BoxView HeightRequest="1" Color="{StaticResource Gray200}"/>
+                        <BoxView HeightRequest="1" Color="{StaticResource MobileLine}"/>
 
                         <!-- 扫描证件：拍照 → 内网识别（Xiaomi-OCR-0）→ 分配页定向回填；照片按身份证归档 -->
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Button Grid.Column="0" Text="扫描身份证信息" HeightRequest="46" CornerRadius="10" FontSize="16" FontAttributes="Bold"
-                                    BackgroundColor="{StaticResource Primary}" TextColor="White"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                                     Command="{Binding ScanIdCardCommand}"
                                     IsEnabled="{Binding IsBusy, Converter={StaticResource BoolToInverseConverter}}"/>
-                            <Button Grid.Column="1" Text="📷 采集照片" HeightRequest="46" CornerRadius="10" FontSize="16" FontAttributes="Bold"
-                                    BackgroundColor="#33EA580C" TextColor="{StaticResource WarningDark}"
+                            <Button Grid.Column="1" Text="采集照片" HeightRequest="46" CornerRadius="10" FontSize="16" FontAttributes="Bold"
+                                    BackgroundColor="#33EA580C" TextColor="{StaticResource MobileWarningText}"
                                     Command="{Binding OpenPhotosCommand}"
                                     IsEnabled="{Binding IsBusy, Converter={StaticResource BoolToInverseConverter}}"/>
                         </Grid>
@@ -95,28 +95,28 @@
                         <CollectionView ItemsSource="{Binding Applicants}">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="AssetCheckItemDto">
-                                    <Border StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Background}" StrokeThickness="0"
+                                    <Border StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0"
                                             Padding="12" Margin="0,6">
                                         <VerticalStackLayout Spacing="8">
                                             <!-- 姓名 -->
                                             <Grid ColumnDefinitions="Auto,*">
-                                                <Label Text="姓名" FontSize="14" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                                                <Label Text="姓名" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                                                 <Entry Grid.Column="1" Text="{Binding ApplicantName}" Placeholder="姓名" MinimumHeightRequest="48"
                                                        BackgroundColor="White" FontSize="15"/>
                                             </Grid>
                                             <!-- 身份证号 -->
                                             <Grid ColumnDefinitions="Auto,*">
-                                                <Label Text="身份证" FontSize="14" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                                                <Label Text="身份证" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                                                 <Entry Grid.Column="1" Text="{Binding ApplicantIdCard}" Placeholder="身份证号" MaxLength="18"
                                                        MinimumHeightRequest="48" BackgroundColor="White" FontSize="15"/>
                                             </Grid>
                                             <!-- 家庭关系 -->
                                             <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <Label Text="关系" FontSize="14" TextColor="{StaticResource TextTertiary}" VerticalOptions="Center"/>
+                                                <Label Text="关系" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" VerticalOptions="Center"/>
                                                 <Picker Grid.Column="1" ItemsSource="{Binding Source={RelativeSource AncestorType={x:Type ViewModels.AssetVerification.QuickAssetVerificationViewModel}}, Path=Relationships}"
                                                         SelectedItem="{Binding Relationship}" MinimumHeightRequest="48" BackgroundColor="White" FontSize="15"/>
                                                 <Button Grid.Column="2" Text="删除" FontSize="14" Padding="10,0" HeightRequest="30"
-                                                        BackgroundColor="{StaticResource Error}" TextColor="White" CornerRadius="6"
+                                                        BackgroundColor="{StaticResource MobileDanger}" TextColor="White" CornerRadius="6"
                                                         IsEnabled="{Binding IsHead, Converter={StaticResource BoolToInverseConverter}}"
                                                         Command="{Binding Source={RelativeSource AncestorType={x:Type ViewModels.AssetVerification.QuickAssetVerificationViewModel}}, Path=RemoveApplicantCommand}"
                                                         CommandParameter="{Binding .}"/>
@@ -126,11 +126,11 @@
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
                             <CollectionView.EmptyView>
-                                <Label Text="暂无授权人" TextColor="{StaticResource TextTertiary}" HorizontalOptions="Center" Margin="0,16"/>
+                                <Label Text="暂无授权人" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,16"/>
                             </CollectionView.EmptyView>
                         </CollectionView>
 
-                        <Label Text="注：第一行必须填写户主本人信息" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                        <Label Text="注：第一行必须填写户主本人信息" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                     </VerticalStackLayout>
                 </Border>
 
@@ -138,23 +138,23 @@
                 <Border StrokeShape="RoundRectangle 14" BackgroundColor="White" StrokeThickness="0" Padding="16">
                     <VerticalStackLayout Spacing="14">
                         <Grid ColumnDefinitions="Auto,*">
-                            <CheckBox IsChecked="{Binding IsAgent}" Color="{StaticResource Primary}" VerticalOptions="Center"/>
+                            <CheckBox IsChecked="{Binding IsAgent}" Color="{StaticResource MobilePrimary}" VerticalOptions="Center"/>
                             <Label Grid.Column="1" Text="委托代理人信息" FontSize="16" FontAttributes="Bold"
-                                   TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" Margin="8,0,0,0"/>
+                                   TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center" Margin="8,0,0,0"/>
                         </Grid>
 
                         <VerticalStackLayout Spacing="10" IsVisible="{Binding IsAgentVisible}">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代理人姓名" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Entry Text="{Binding AgentName}" Placeholder="输入代理人姓名" MinimumHeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                                <Label Text="代理人姓名" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Entry Text="{Binding AgentName}" Placeholder="输入代理人姓名" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代理人身份证号" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Entry Text="{Binding AgentIdCard}" Placeholder="输入代理人身份证号" MaxLength="18" MinimumHeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                                <Label Text="代理人身份证号" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Entry Text="{Binding AgentIdCard}" Placeholder="输入代理人身份证号" MaxLength="18" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="代理人关系" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                                <Entry Text="{Binding AgentRelationship}" Placeholder="如：村干部、亲属" MinimumHeightRequest="48" BackgroundColor="{StaticResource Background}"/>
+                                <Label Text="代理人关系" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
+                                <Entry Text="{Binding AgentRelationship}" Placeholder="如：村干部、亲属" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
@@ -162,12 +162,12 @@
 
                 <!-- 操作按钮 -->
                 <Button Text="提交申请" HeightRequest="50" CornerRadius="12" FontSize="17" FontAttributes="Bold"
-                        BackgroundColor="{StaticResource Primary}" TextColor="White"
+                        BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
                         Command="{Binding SubmitCommand}" IsEnabled="{Binding IsSubmitting, Converter={StaticResource BoolToInverseConverter}}"/>
 
                 <Button Text="重置" HeightRequest="44" CornerRadius="10" FontSize="16"
-                        BackgroundColor="Transparent" TextColor="{StaticResource TextTertiary}"
-                        BorderColor="{StaticResource Gray200}" BorderWidth="1"
+                        BackgroundColor="Transparent" TextColor="{StaticResource MobileTextTertiary}"
+                        BorderColor="{StaticResource MobileLine}" BorderWidth="1"
                         Command="{Binding ResetCommand}" IsEnabled="{Binding IsSubmitting, Converter={StaticResource BoolToInverseConverter}}"/>
 
             </VerticalStackLayout>

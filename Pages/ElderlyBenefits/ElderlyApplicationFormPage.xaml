@@ -15,37 +15,26 @@
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="0">
 
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- 顶部标题栏 - 深色背景 -->
+        <!-- 顶部标题栏 - 扁平白底（与全站页头一致） -->
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <Border Grid.Row="0" Padding="20,14" BackgroundColor="{StaticResource Primary}" StrokeThickness="0">
-            <Border.Shadow>
-                <Shadow Brush="{StaticResource PrimaryDark}" Offset="0,4" Radius="8" Opacity="0.3"/>
-            </Border.Shadow>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                <Button Text="{OnPlatform WinUI='&#xE72B;', Android='&#x2190;'}"
-                        FontFamily="{OnPlatform WinUI='Segoe MDL2 Assets', Android=''}"
-                        BackgroundColor="Transparent"
-                        TextColor="{StaticResource White}"
-                        FontSize="22"
-                        Command="{Binding CancelCommand}"
-                        VerticalOptions="Center"
-                        Padding="8"/>
-                <HorizontalStackLayout Grid.Column="1" Spacing="14" VerticalOptions="Center">
-                    <Label Text="{OnPlatform WinUI='&#xE7B8;', Android='&#x1F474;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="28" TextColor="{StaticResource White}"/>
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="高龄津贴申请登记" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource White}"/>
-                        <Label Text="输入身份证自动评估享受类别与补发金额" FontSize="15" TextColor="{StaticResource PrimarySoft}" Opacity="0.9"/>
-                    </VerticalStackLayout>
-                </HorizontalStackLayout>
+        <Border Grid.Row="0" Padding="16,12" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <components:BackButton Grid.Column="0" Command="{Binding CancelCommand}"
+                                       IconColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="高龄津贴申请登记" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                    <Label Text="输入身份证自动评估享受类别与补发金额" FontSize="13" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation"/>
+                </VerticalStackLayout>
                 <!-- 模式提醒徽章（仅补全模式显示） -->
-                <Border Grid.Column="2" BackgroundColor="{StaticResource White}" Opacity="0.95"
-                        StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="12,6"
+                <Border Grid.Column="2" BackgroundColor="{StaticResource PrimarySoft}"
+                        StrokeThickness="0" StrokeShape="RoundRectangle 999" Padding="12,5"
                         VerticalOptions="Center" IsVisible="{Binding IsModeBannerVisible}" MaximumWidthRequest="360">
-                    <Label Text="{Binding ModeBannerText}" FontSize="14" FontAttributes="Bold"
-                           TextColor="{StaticResource Primary}" VerticalOptions="Center" LineBreakMode="WordWrap"/>
+                    <Label Text="{Binding ModeBannerText}" FontSize="12" FontAttributes="Bold"
+                           TextColor="{StaticResource PrimaryDark}" VerticalOptions="Center" LineBreakMode="WordWrap"/>
                 </Border>
             </Grid>
         </Border>
+        <BoxView Grid.Row="0" VerticalOptions="End" HeightRequest="1" Color="{StaticResource Line}"/>
 
         <!-- ═══════════════════════════════════════════════════════════ -->
         <!-- Tab 栏：基本信息 / 代办代领 / 判定认证（普通与补全模式）        -->
@@ -584,6 +573,12 @@
                                 <VerticalStackLayout Grid.Row="0" Grid.Column="2" Spacing="6">
                                     <Label Text="受理日期" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <DatePicker Date="{Binding ApplyDate}" Style="{StaticResource FormFieldPickerStyle}"/>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="0" Grid.Column="3" Spacing="6">
+                                    <Label Text="身份生效月" Style="{StaticResource FormFieldLabelStyle}"/>
+                                    <Entry Text="{Binding IdentityEffectiveMonth}" Style="{StaticResource FormFieldEntryStyle}"
+                                           IsEnabled="{Binding IsSpecialCase}"
+                                           Placeholder="yyyy-MM（该月起按高补贴档）"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Row="1" Spacing="6">
                                     <Label Text="补发起算月" Style="{StaticResource FormFieldLabelStyle}"/>

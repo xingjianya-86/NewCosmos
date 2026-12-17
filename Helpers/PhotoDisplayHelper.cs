@@ -4,7 +4,7 @@ using NewCosmos.Services.Domain.ArchiveManagement;
 
 namespace NewCosmos.Helpers;
 
-/// <summary>可挂缩略图的照片清单行（桌面查询页 <c>ArchivePhotoListItem</c> / 手机采集页 <c>MobileArchivePhotoItem</c> 共同实现）。</summary>
+/// <summary>可挂缩略图的照片清单行（统一档案照片页 <c>ArchivePhotoListItem</c> 实现）。</summary>
 public interface IPhotoThumbnailTarget
 {
     long Id { get; }

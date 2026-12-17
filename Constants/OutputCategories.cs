@@ -37,4 +37,7 @@ public static class OutputCategories
 
     /// <summary>高龄年度认证报表（期间 = 认证年度，如 2026）</summary>
     public const string ElderlyCertification = "高龄认证";
+
+    /// <summary>高龄年度认证个人报告单（按批次分子目录平铺，每人一份 PDF）</summary>
+    public const string ElderlyCertificationPersonReport = "认证报告单";
 }

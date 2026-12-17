@@ -101,6 +101,17 @@ public partial class UnifiedReprintViewModel : ViewModelBase
             BatchDomainIndex = index;
     }
 
+    /// <summary>
+    /// 点模板名设为当前预览模板：清单已取代「预览 / 单打模板」下拉框，
+    /// 「预览」按钮只作用于该行；「打印选中 / 保存选中」仍按勾选清单执行，不受它影响。
+    /// </summary>
+    [RelayCommand]
+    private void SelectPreviewTemplate(TemplateSelectItem? template)
+    {
+        if (template == null) return;
+        Output.SelectedPreviewTemplate = template;
+    }
+
     /// <summary>进入页面不预加载名单：由用户选择月份后触发（OnMonthFilterIndexChanged → RefreshPersonsAsync）；
     /// 若直接落在批量 Tab，则初始化批量域模板与名单。</summary>
     public override async Task OnAppearingAsync()

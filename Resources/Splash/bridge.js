@@ -7,8 +7,10 @@
  *     1) dsh-startup:done → newcosmos-splash://done
  *        C# 侧 Navigating（Windows）/ WebViewClient（Android）捕获，
  *        取消这次导航并放行启动闸门 / 触发序列登录导航；
- *     2) window.onerror / unhandledrejection → newcosmos-splash://error?msg=…
+ *     2) 脚本运行错误（window.onerror 且非资源错误）/ unhandledrejection → newcosmos-splash://error?msg=…
  *        C# 记录日志后同样放行/回落，任何脚本异常都不许把用户卡在动画里；
+ *        资源加载错误（<video>/<img>/<script> 等 target 非 window 的 error 事件）
+ *        不上报为致命错误，由场景/入口自行兜底（如星尘视频失败直接进终幕）；
  *     3) 结构化消息（序列登录 auth:submit / login-ready / login-skip 等）
  *        走 __NC_BRIDGE__.send(kind, obj)：Windows 用 WebView2 postMessage
  *        （JSON 载荷），Android 用自定义协议 ?payload=<urlencoded JSON>。
@@ -97,7 +99,11 @@
   }, 4000);
 
   window.addEventListener('error', function (e) {
-    var msg = e && (e.message || (e.error && e.error.message)) || 'script-error';
+    /* 捕获阶段也会收到 <video>/<img>/<script> 等资源加载错误（target 是元素而非 window，
+       没有 message）：这类错误交给场景/入口自己兜底（星尘视频 onError → finish → 终幕），
+       若当致命脚本错误上报，宿主会立即切页，截断后续终幕 WELCOME。 */
+    if (!e || (e.target && e.target !== window)) return;
+    var msg = (e.message || (e.error && e.error.message)) || 'script-error';
     report('error', msg);
   }, true);
 
