@@ -1330,7 +1330,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         // ③ 分类施保列显示本次变更的"原额→现额"（有变动时），无变动时保持旧语义显示现额——
         //    本表只回答"保障金增减发"；同时发生的分类施保减发仍独立进《分类施保金减发人员表》，
         //    两表各自完整反映自身口径，不再做二选一互斥。
-        var sql = $@"SELECT cr.id AS change_id, a.applicant_name AS head_name, a.applicant_id_card AS head_id_card,
+        var sql = $@"SELECT cr.id AS change_id, a.id AS application_id, cr.changed_at,
+                        a.applicant_name AS head_name, a.applicant_id_card AS head_id_card,
                         {MemberCountSql("a")},
                         a.address, a.classification_result, a.classified_subsidy_amount, cr.change_date,
                         cr.old_guarantee_amount, cr.new_guarantee_amount, cr.change_reason,
@@ -1373,11 +1374,17 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         if (dateMapResult.IsFailure)
             return Result.Failure<List<MonthlyAmountChangeRow>>(dateMapResult.ErrorCode!, dateMapResult.Message!);
         var dateMap = dateMapResult.Value;
-        // 死亡人员姓名 + 原家庭人口兜底（从该户死亡/变更 Before 快照批量查，减发理由列用）
+        // 死亡人员姓名 + 原家庭人口兜底（从该户死亡/变更 Before 快照批量查，原家庭人口/历史理由兜底用）
         var deceasedMapResult = await LoadDeceasedInfoMapAsync(rows.Select(r => r.HeadIdCard), ct);
         if (deceasedMapResult.IsFailure)
             return Result.Failure<List<MonthlyAmountChangeRow>>(deceasedMapResult.ErrorCode!, deceasedMapResult.Message!);
         var deceasedMap = deceasedMapResult.Value;
+        // 真实死亡记录（姓名 + 实际死亡日期）：按旧/新档批量读取，避免成员变更流程写入的死亡记录被漏判
+        var deathRecordsResult = await LoadDecreaseDeathRecordsAsync(
+            rows.SelectMany(r => new[] { r.ApplicationId, r.NewApplicationId }), ct);
+        if (deathRecordsResult.IsFailure)
+            return Result.Failure<List<MonthlyAmountChangeRow>>(deathRecordsResult.ErrorCode!, deathRecordsResult.Message!);
+        var deathRecords = deathRecordsResult.Value ?? new List<DecreaseDeathRecord>();
         var cycleEnd = c.End.AddDays(-1);
         var threshold = FundChangeThresholdHelper.Threshold;
 
@@ -1450,11 +1457,13 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
             string reason;
             if (!increase)
             {
-                // 保障金减发表理由只保留简短原因类型（如“人员死亡”），不输出完整登记说明；
-                // 分类施保变动说明也不再追加到减发理由列（由分类施保金减发表单独承载）。
-                var hasDeceased = deceasedMap.TryGetValue(item.HeadIdCard ?? "", out var di)
-                    && !string.IsNullOrEmpty(di.Names);
-                reason = ResolveDecreaseReason(item, isRegistration, hasDeceased);
+                // 保障金减发表理由：死亡优先输出「人员死亡：XXX于YYYY年M月D日死亡」；
+                // 非死亡只保留简短原因类型，不再输出完整登记说明/分类施保变动长句。
+                var snapshotDeceased = deceasedMap.TryGetValue(item.HeadIdCard ?? "", out var di) ? di : null;
+                var rowDeathRecords = PickDecreaseDeathRecords(
+                    item.ApplicationId, item.NewApplicationId, item.ChangedAt, item.ChangeDate,
+                    item.ChangeReasonType, item.ChangeReason, deathRecords);
+                reason = ResolveDecreaseReason(item, isRegistration, rowDeathRecords, snapshotDeceased);
             }
             else
             {
@@ -1781,7 +1790,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
             return Result.Failure<List<MonthlyShiBaoRow>>(cycleResult.ErrorCode!, cycleResult.Message!);
         var cycle = cycleResult.Value;
 
-        var reduceSql = @"SELECT cr.id, cr.change_date, cr.old_guarantee_amount, cr.new_guarantee_amount,
+        var reduceSql = @"SELECT cr.id, cr.change_date, cr.changed_at, a.id AS application_id, cr.new_application_id,
+                                 cr.old_guarantee_amount, cr.new_guarantee_amount,
                                  cr.old_classification, cr.new_classification, cr.change_reason,
                                  a.applicant_name, a.applicant_id_card, a.classification_result, a.hukou_type,
                                  a.address, a.district, a.town, a.community,
@@ -1868,6 +1878,12 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         if (reduceResult.IsFailure)
             return Result.Failure<List<MonthlyShiBaoRow>>(reduceResult.ErrorCode!, reduceResult.Message!);
         var reduceRows = reduceResult.Value ?? new List<ShiBaoReduceRow>();
+        // 真实死亡记录（姓名 + 实际死亡日期）：按变更链旧/新档批量读取，成员变更中的死亡也有日期可印
+        var shiBaoDeathResult = await LoadDecreaseDeathRecordsAsync(
+            reduceRows.SelectMany(r => new[] { r.ApplicationId, r.NewApplicationId }), ct);
+        if (shiBaoDeathResult.IsFailure)
+            return Result.Failure<List<MonthlyShiBaoRow>>(shiBaoDeathResult.ErrorCode!, shiBaoDeathResult.Message!);
+        var shiBaoDeathRecords = shiBaoDeathResult.Value ?? new List<DecreaseDeathRecord>();
 
         // 初次享受日期统一：导入库建档户取纳入时间、其余取首次审批时间（LoadApprovalDateMapAsync），与停保/增减发/自然减员同口径
         var dateMapResult = await LoadApprovalDateMapAsync(
@@ -1924,6 +1940,9 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
             var category = string.IsNullOrEmpty(oldCode) || ClassificationConstants.IsCodeSubsistence(oldCode)
                 ? FormatSubsistenceCategoryLabel(isRural)
                 : ClassificationConstants.ConvertToMajorCategoryName(oldCode);
+            var rowDeathRecords = PickDecreaseDeathRecords(
+                red.ApplicationId, red.NewApplicationId, red.ChangedAt, red.ChangeDate,
+                red.MainReasonType, red.MainReason ?? red.ChangeReason, shiBaoDeathRecords);
 
             rows.Add(new MonthlyShiBaoRow
             {
@@ -1934,7 +1953,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 EnjoyDate = enjoy,
                 OriginalAmount = oldMonthly.ToString("F2"),
                 OriginalClassified = red.OldGuaranteeAmount.ToString("F2"),
-                Reason = MapShiBaoDecreaseReason(red),
+                Reason = MapShiBaoDecreaseReason(red, rowDeathRecords),
                 DecreaseAmount = (red.OldGuaranteeAmount - red.NewGuaranteeAmount).ToString("F2"),
                 CurrentAmount = (red.NewMonthly ?? red.OldMonthly).ToString("F2"),
                 CurrentClassified = red.NewGuaranteeAmount.ToString("F2"),
@@ -1952,23 +1971,153 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
     private static string FormatSubsistenceCategoryLabel(bool isRural)
         => isRural ? RuralCategoryLabel : UrbanCategoryLabel;
 
+    /// <summary>保障金减发表关联的死亡记录（真实死亡日期，不取变更日期）</summary>
+    private sealed class DecreaseDeathRecord
+    {
+        public long ApplicationId { get; set; }
+        public long? NewApplicationId { get; set; }
+        public string? MemberName { get; set; }
+        public DateTime? DeathDate { get; set; }
+        public DateTime? CreatedAt { get; set; }
+    }
+
+    /// <summary>按变更行关联的旧/新档申请ID批量读取死亡记录（姓名 + 实际死亡日期），不在循环内逐行查库。</summary>
+    private async Task<Result<List<DecreaseDeathRecord>>> LoadDecreaseDeathRecordsAsync(
+        IEnumerable<long?> applicationIds, CancellationToken ct = default)
+    {
+        var ids = (applicationIds ?? Enumerable.Empty<long?>())
+            .Where(id => id.HasValue && id.Value > 0)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToArray();
+        if (ids.Length == 0)
+            return Result.Success(new List<DecreaseDeathRecord>());
+
+        var sql = @"SELECT d.application_id, d.new_application_id, d.member_name, d.death_date, d.created_at
+                    FROM nc_biz_death_records d
+                    WHERE d.application_id = ANY($1::bigint[]) OR d.new_application_id = ANY($1::bigint[])
+                    ORDER BY d.death_date, d.id";
+        var result = await _db.QueryAsync<DecreaseDeathRecord>(sql, ct, ids);
+        if (result.IsFailure)
+            return Result.Failure<List<DecreaseDeathRecord>>(result.ErrorCode!, result.Message!);
+        return Result.Success(result.Value ?? new List<DecreaseDeathRecord>());
+    }
+
     /// <summary>
-    /// 保障金减发表理由：只保留简短原因类型（户主/成员死亡统一为「人员死亡」），
-    /// 不再输出「保障金变更登记（…）：户月保障金 原…→现…」整段登记说明。
+    /// 取本次变更链对应的死亡记录：优先新档 new_application_id 精确匹配；
+    /// 其次按旧档匹配且死亡记录创建时间与本次变更写入时间同一事件（同事务或 5 分钟内），
+    /// 避免把该户往年死亡记录误挂到本次减发行上。
     /// </summary>
-    private static string ResolveDecreaseReason(AmountChangeRow item, bool isRegistration, bool hasDeceased)
+    private static List<DecreaseDeathRecord> PickDecreaseDeathRecords(
+        long? applicationId,
+        long? newApplicationId,
+        DateTime? changedAt,
+        DateTime? changeDate,
+        string? reasonType,
+        string? changeReason,
+        IReadOnlyList<DecreaseDeathRecord> all)
+    {
+        if (all.Count == 0) return new List<DecreaseDeathRecord>();
+
+        if (newApplicationId is > 0)
+        {
+            var linked = all.Where(d => d.NewApplicationId == newApplicationId).ToList();
+            if (linked.Count > 0) return DedupDecreaseDeathRecords(linked);
+        }
+        if (applicationId is not > 0) return new List<DecreaseDeathRecord>();
+
+        var oldLinked = all.Where(d => d.ApplicationId == applicationId).ToList();
+        if (oldLinked.Count == 0) return new List<DecreaseDeathRecord>();
+
+        var anchor = changedAt ?? changeDate;
+        if (anchor.HasValue)
+        {
+            var near = oldLinked
+                .Where(d => d.CreatedAt.HasValue
+                    && global::System.Math.Abs((d.CreatedAt.Value - anchor.Value).TotalMinutes) <= 5)
+                .ToList();
+            if (near.Count > 0) return DedupDecreaseDeathRecords(near);
+        }
+
+        var typeText = reasonType ?? string.Empty;
+        var raw = changeReason ?? string.Empty;
+        var isDeathHint = string.Equals(typeText, ChangeReasonTypeConstants.HeadDeceased, StringComparison.Ordinal)
+            || raw.Contains("死亡", StringComparison.Ordinal);
+        if (!isDeathHint) return new List<DecreaseDeathRecord>();
+
+        // 明确死亡类型但无同事务时间戳（历史数据）：取与本次变更时间最接近的旧档死亡记录
+        var closest = oldLinked
+            .OrderBy(d => anchor.HasValue && d.CreatedAt.HasValue
+                ? global::System.Math.Abs((d.CreatedAt.Value - anchor.Value).TotalMinutes)
+                : double.MaxValue)
+            .ThenByDescending(d => d.DeathDate)
+            .First();
+        var matched = oldLinked
+            .Where(d => d.CreatedAt == closest.CreatedAt && d.DeathDate == closest.DeathDate)
+            .ToList();
+        return DedupDecreaseDeathRecords(matched.Count > 0 ? matched : new List<DecreaseDeathRecord> { closest });
+    }
+
+    private static List<DecreaseDeathRecord> DedupDecreaseDeathRecords(IEnumerable<DecreaseDeathRecord> records)
+        => records
+            .GroupBy(d => new { Name = (d.MemberName ?? string.Empty).Trim(), Date = d.DeathDate?.Date })
+            .Select(g => g.OrderByDescending(d => d.DeathDate).First())
+            .ToList();
+
+    /// <summary>人员死亡格式：人员死亡：XXX于2026年12月18日死亡（多人按顿号拼接）。</summary>
+    private static string FormatDecreaseDeathReason(
+        IReadOnlyList<DecreaseDeathRecord> deathRecords,
+        DeceasedInfo? snapshotDeceased,
+        DateTime? fallbackDate)
+    {
+        var parts = new List<string>();
+        foreach (var d in deathRecords.OrderBy(x => x.DeathDate ?? DateTime.MaxValue))
+        {
+            var name = (d.MemberName ?? string.Empty).Trim();
+            var date = d.DeathDate?.ToString("yyyy年M月d日");
+            var text = name.Length > 0
+                ? (date != null ? $"{name}于{date}死亡" : $"{name}死亡")
+                : (date != null ? $"{date}死亡" : string.Empty);
+            if (text.Length > 0 && !parts.Contains(text)) parts.Add(text);
+        }
+        if (parts.Count == 0 && snapshotDeceased != null && !string.IsNullOrWhiteSpace(snapshotDeceased.Names))
+        {
+            var date = fallbackDate?.ToString("yyyy年M月d日");
+            foreach (var name in snapshotDeceased.Names.Split('、', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var text = date != null ? $"{name}于{date}死亡" : $"{name}死亡";
+                if (!parts.Contains(text)) parts.Add(text);
+            }
+        }
+        return parts.Count > 0 ? $"人员死亡：{string.Join("、", parts)}" : "人员死亡";
+    }
+
+    /// <summary>
+    /// 保障金减发表理由：有真实死亡记录时统一输出「人员死亡：XXX于YYYY年M月D日死亡」，
+    /// 成员变更流程中的死亡同样按死亡输出；非死亡只保留简短原因类型，不输出完整登记说明。
+    /// </summary>
+    private static string ResolveDecreaseReason(
+        AmountChangeRow item,
+        bool isRegistration,
+        IReadOnlyList<DecreaseDeathRecord> deathRecords,
+        DeceasedInfo? snapshotDeceased)
     {
         var changeType = item.ChangeReasonType ?? string.Empty;
         var raw = item.ChangeReason ?? string.Empty;
 
+        // 真实死亡记录优先：成员变更里的“人员死亡”也按死亡输出，不再被当成普通成员变更
+        if (deathRecords.Count > 0)
+        {
+            return FormatDecreaseDeathReason(deathRecords, snapshotDeceased, item.ChangeDate);
+        }
         if (string.Equals(changeType, ChangeReasonTypeConstants.HeadDeceased, StringComparison.Ordinal)
             || raw.Contains("死亡", StringComparison.Ordinal))
         {
-            return "人员死亡";
+            return FormatDecreaseDeathReason(Array.Empty<DecreaseDeathRecord>(), snapshotDeceased, item.ChangeDate);
         }
         if (string.Equals(changeType, ChangeReasonTypeConstants.EconomicReview, StringComparison.Ordinal))
         {
-            return hasDeceased ? "人员死亡" : "收入增加";
+            return "收入增加";
         }
         if (string.Equals(changeType, ChangeReasonTypeConstants.MemberChange, StringComparison.Ordinal))
         {
@@ -1976,7 +2125,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         }
         if (raw.Contains("经济复核", StringComparison.Ordinal))
         {
-            return hasDeceased ? "人员死亡" : "收入增加";
+            return "收入增加";
         }
         if (raw.Contains("成员变更", StringComparison.Ordinal))
         {
@@ -2012,14 +2161,18 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
     };
 
     /// <summary>
-    /// 施保金减发表「减发分类施保理由」：按链主变更记录 reason_type 映射，禁止写死单一原因
-    /// （曾硬编码"户主死亡"，致经济复核收入超标退出的张彦亮也印户主死亡）。
-    /// 户主死亡→「户主死亡」；经济复核→「经济复核转{新大类}」/同类「经济复核」；
-    /// 成员变更→明细含死亡「成员死亡」，否则「成员变更（减员理由）」；跨大类转入→「转入{新大类}」；
-    /// 主记录缺失时回退变更原因原文（截断），再兜底「分类施保减发」。
+    /// 施保金减发表「减发分类施保理由」：有真实死亡记录时统一输出「人员死亡：XXX于YYYY年M月D日死亡」，
+    /// 成员变更流程中的死亡同样按死亡输出；其余按链主变更记录 reason_type 映射：
+    /// 经济复核→「经济复核转{新大类}」/同类「经济复核」；成员变更（非死亡）→「成员变更（减员理由）」；
+    /// 跨大类转入→「转入{新大类}」；主记录缺失时回退变更原因原文（截断），再兜底「分类施保减发」。
     /// </summary>
-    private static string MapShiBaoDecreaseReason(ShiBaoReduceRow red)
+    private static string MapShiBaoDecreaseReason(ShiBaoReduceRow red, IReadOnlyList<DecreaseDeathRecord> deathRecords)
     {
+        if (deathRecords.Count > 0)
+        {
+            return FormatDecreaseDeathReason(deathRecords, null, null);
+        }
+
         var oldCode = !string.IsNullOrEmpty(red.OldClassification) ? red.OldClassification! : red.ClassificationResult ?? "";
         var newCode = !string.IsNullOrEmpty(red.NewClassification)
             ? red.NewClassification!
@@ -2028,7 +2181,10 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         switch (red.MainReasonType)
         {
             case ChangeReasonTypeConstants.HeadDeceased:
-                return "户主死亡";
+                return FormatDecreaseDeathReason(
+                    Array.Empty<DecreaseDeathRecord>(),
+                    new DeceasedInfo { Names = red.DeceasedName ?? string.Empty },
+                    null);
             case ChangeReasonTypeConstants.EconomicReview:
                 // 整户退出（收入超标等）已被取数排除，此处只可能是降档（低保→低保边缘）或同类复核
                 return string.IsNullOrEmpty(newCode) || string.Equals(newCode, oldCode, StringComparison.Ordinal)
@@ -2037,7 +2193,15 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
             case ChangeReasonTypeConstants.MemberChange:
                 if (!string.IsNullOrEmpty(red.RemoveReasons)
                     && red.RemoveReasons.Contains("死亡", StringComparison.Ordinal))
-                    return "成员死亡";
+                {
+                    var fallbackNames = !string.IsNullOrWhiteSpace(red.RemoveMembers)
+                        ? red.RemoveMembers!
+                        : red.DeceasedName ?? string.Empty;
+                    return FormatDecreaseDeathReason(
+                        Array.Empty<DecreaseDeathRecord>(),
+                        new DeceasedInfo { Names = fallbackNames },
+                        null);
+                }
                 return string.IsNullOrEmpty(red.RemoveReasons)
                     ? "成员变更"
                     : $"成员变更（{red.RemoveReasons}）";

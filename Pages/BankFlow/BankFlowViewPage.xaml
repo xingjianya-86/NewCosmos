@@ -29,18 +29,20 @@
             </Border.Shadow>
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
 
-                <!-- 批次选择 -->
-                <Picker Grid.Column="0"
-                        Title="全部批次"
-                        ItemsSource="{Binding Batches}"
-                        ItemDisplayBinding="{Binding BatchNo}"
-                        SelectedItem="{Binding SelectedBatch, Mode=TwoWay}"
-                        WidthRequest="160"
-                        HeightRequest="48"
-                        MinimumHeightRequest="48"
-                        FontSize="{OnPlatform WinUI=17, Android=16, Default=17}"
-                        BackgroundColor="{StaticResource Gray100}"
-                        VerticalOptions="Center"/>
+                <!-- 批次选择（PC 端 Picker.Title 会渲染成框上方 Header 并挤压固定高度，改用显式标签） -->
+                <HorizontalStackLayout Grid.Column="0" Spacing="8" VerticalOptions="Center">
+                    <Label Text="批次" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}"
+                           TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                    <Picker ItemsSource="{Binding Batches}"
+                            ItemDisplayBinding="{Binding BatchNo}"
+                            SelectedItem="{Binding SelectedBatch, Mode=TwoWay}"
+                            WidthRequest="160"
+                            HeightRequest="48"
+                            MinimumHeightRequest="48"
+                            FontSize="{OnPlatform WinUI=17, Android=16, Default=17}"
+                            BackgroundColor="{StaticResource Gray100}"
+                            VerticalOptions="Center"/>
+                </HorizontalStackLayout>
 
                 <!-- 搜索 -->
                 <Border Grid.Column="1"

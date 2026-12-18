@@ -1634,6 +1634,10 @@ public partial class MonthlyReportService
     private class AmountChangeRow
     {
         public long? ChangeId { get; set; }
+        /// <summary>旧档申请ID（关联同链死亡记录用）</summary>
+        public long? ApplicationId { get; set; }
+        /// <summary>变更记录写入时间（关联同事务死亡记录用）</summary>
+        public DateTime? ChangedAt { get; set; }
         public string? HeadName { get; set; }
         public string? HeadIdCard { get; set; }
         public int? FamilySize { get; set; }
@@ -1768,6 +1772,12 @@ public partial class MonthlyReportService
     {
         public long Id { get; set; }
         public DateTime ChangeDate { get; set; }
+        /// <summary>旧档申请ID（关联同链死亡记录用）</summary>
+        public long? ApplicationId { get; set; }
+        /// <summary>新档申请ID（关联同链死亡记录用）</summary>
+        public long? NewApplicationId { get; set; }
+        /// <summary>变更记录写入时间（关联同事务死亡记录用）</summary>
+        public DateTime? ChangedAt { get; set; }
         public decimal OldGuaranteeAmount { get; set; }
         public decimal NewGuaranteeAmount { get; set; }
         public string? ApplicantName { get; set; }

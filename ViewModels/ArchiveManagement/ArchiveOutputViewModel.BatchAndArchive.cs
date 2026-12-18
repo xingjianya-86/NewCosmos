@@ -904,10 +904,13 @@ public partial class ArchiveOutputViewModel
         }
     }
 
-    /// <summary>按业务类型解析档案模板分类（统一走 ArchiveCategoryResolver，补打中心同源）</summary>
+    /// <summary>
+    /// 按业务类型解析档案模板分类（统一走 ArchiveCategoryResolver，补打中心同源）。
+    /// 透传 Status：停保特困档案按状态补挂特困取消备案表唯一叶子（在享特困不挂）。
+    /// </summary>
     private string[] GetCategoriesByBusinessType(string businessType, string? operationOverride = null)
         => ArchiveCategoryResolver.GetRecordCategories(
-            businessType, PrintNavigationData.Classification, operationOverride);
+            businessType, PrintNavigationData.Classification, operationOverride, PrintNavigationData.Status);
 
     // ========================
     //  保存（四件套：仅生成落盘，不打印）

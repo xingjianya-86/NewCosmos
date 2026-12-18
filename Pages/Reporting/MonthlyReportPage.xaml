@@ -200,13 +200,16 @@
                     <!-- 生成历史（ReportHistoryViewModel：年份筛选 + 分页列表 + 删除） -->
                     <Border Style="{StaticResource CardBorder}">
                         <VerticalStackLayout Spacing="8">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <!-- 年份筛选：FilterYear 可空（空=全部年份），PC 端 Picker.Title 会变成框上方 Header 并挤压 32 高度，
+                                 故用行内「年份」标签代替 Title。 -->
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                                 <Label Text="生成历史" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
-                                <Picker Grid.Column="1" WidthRequest="110" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
+                                <Label Grid.Column="1" Text="年份" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
+                                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Picker Grid.Column="2" WidthRequest="110" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
                                         ItemsSource="{Binding History.YearFilterOptions}"
-                                        SelectedItem="{Binding History.FilterYear}"
-                                        Title="全部年份"/>
-                                <Button Grid.Column="2" Text="查询" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" Padding="14,0"
+                                        SelectedItem="{Binding History.FilterYear}"/>
+                                <Button Grid.Column="3" Text="查询" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" Padding="14,0"
                                         Style="{StaticResource ButtonOutline}"
                                         Command="{Binding History.SearchCommand}"/>
                             </Grid>

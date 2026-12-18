@@ -42,15 +42,19 @@
                     IsVisible="{Binding ShowSubType, Source={x:Reference Root}}"
                     IsEnabled="{Binding IsEditable, Source={x:Reference Root}}"/>
 
-            <!-- 行2：二级子类型 Picker（经营主体类型；ShowSecondarySubType） -->
-            <Picker x:Name="SecondarySubTypePicker" Grid.Row="2"
-                    ItemsSource="{Binding SecondarySubTypeItems, Source={x:Reference Root}}"
-                    SelectedItem="{Binding SecondarySubType, Source={x:Reference Root}, Mode=TwoWay}"
-                    Title="经营主体类型"
-                    FontSize="{OnPlatform WinUI=17, Android=16, Default=17}" HeightRequest="36"
-                    VerticalOptions="Center"
-                    IsVisible="{Binding ShowSecondarySubType, Source={x:Reference Root}}"
-                    IsEnabled="{Binding IsEditable, Source={x:Reference Root}}"/>
+            <!-- 行2：二级子类型（经营主体类型；ShowSecondarySubType）。
+                 PC 端 Picker.Title 会渲染成框上方 Header 并挤压 36 高度，改用行内标签 + 无 Title 的 Picker。 -->
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="6"
+                  IsVisible="{Binding ShowSecondarySubType, Source={x:Reference Root}}">
+                <Label Text="经营主体类型" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
+                       TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                <Picker x:Name="SecondarySubTypePicker" Grid.Column="1"
+                        ItemsSource="{Binding SecondarySubTypeItems, Source={x:Reference Root}}"
+                        SelectedItem="{Binding SecondarySubType, Source={x:Reference Root}, Mode=TwoWay}"
+                        FontSize="{OnPlatform WinUI=17, Android=16, Default=17}" HeightRequest="36"
+                        VerticalOptions="Center"
+                        IsEnabled="{Binding IsEditable, Source={x:Reference Root}}"/>
+            </Grid>
 
             <!-- 行3：描述 Entry（ShowDescription） -->
             <Entry x:Name="DescriptionEntry" Grid.Row="3"

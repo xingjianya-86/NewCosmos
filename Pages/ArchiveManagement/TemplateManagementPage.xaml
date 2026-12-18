@@ -330,13 +330,14 @@
                                         WidthRequest="100" HeightRequest="40"/>
                             </Grid>
 
-                            <!-- 文档类型（方案B精准定位维度，必选；词表=TemplateDocTypes.All，与分类正交） -->
+                            <!-- 文档类型（方案B精准定位维度，必选；词表=TemplateDocTypes.All，与分类正交）。
+                                 必选提示写在左侧标签里：PC 端 Picker.Title 会变成框上方 Header 并挤压固定高度。 -->
                             <Grid ColumnDefinitions="Auto, *" ColumnSpacing="12">
-                                <Label Grid.Column="0" Text="文档类型" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}"
+                                <Label Grid.Column="0" Text="文档类型（必选）" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}"
                                        TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                 <Picker Grid.Column="1" ItemsSource="{Binding DocTypes}"
                                         SelectedItem="{Binding SelectedDocType}"
-                                        Title="选择文档类型（必选）" HeightRequest="40"/>
+                                        HeightRequest="40"/>
                             </Grid>
 
                             <!-- 分类 + 配置 两列布局 -->

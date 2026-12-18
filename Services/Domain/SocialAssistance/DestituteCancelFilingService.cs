@@ -1,4 +1,5 @@
 using NewCosmos.Constants;
+using NewCosmos.Helpers;
 using NewCosmos.Models.NavigationData;
 using NewCosmos.Services.Core;
 using NewCosmos.Services.Domain.ChangeManagement;
@@ -17,8 +18,8 @@ public class DestituteCancelFilingService : BaseService, IDestituteCancelFilingS
 {
     protected override string ServiceName => "DestituteCancelFilingService";
 
-    /// <summary>取消备案表模板分类（加载命中用）：唯一叶子 +「停止」位；模板侧 categories 与此一致。</summary>
-    private static readonly string[] CancelFilingCategories = ["档案_特困取消备案表", "停止"];
+    /// <summary>取消备案表模板分类（加载命中用）：唯一叶子 +「停止」位（单点定义见 ArchiveCategoryResolver）。</summary>
+    private static readonly string[] CancelFilingCategories = ArchiveCategoryResolver.DestituteCancelFilingCategories;
 
     private readonly IApplicationService _applicationService;
     private readonly IStandardConfigService _standardConfigService;

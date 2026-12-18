@@ -73,10 +73,10 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12"
                       IsVisible="{Binding IsCentralizedSupport}">
                     <Label Text="供养机构" Style="{StaticResource FormFieldLabelStyle}" VerticalOptions="Center"/>
+                    <!-- 左侧「供养机构」标签已说明含义；PC 端 Picker.Title 会变成框上方 Header 并挤压 38 高度，故不设 Title -->
                     <Picker Grid.Column="1" ItemsSource="{Binding InstitutionOptions}"
                             SelectedItem="{Binding SelectedInstitution}"
                             ItemDisplayBinding="{Binding Name}"
-                            Title="请选择供养机构"
                             HeightRequest="38" FontSize="18"/>
                 </Grid>
 

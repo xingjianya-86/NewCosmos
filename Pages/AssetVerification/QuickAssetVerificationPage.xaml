@@ -195,40 +195,47 @@
                                 <Picker ItemsSource="{Binding ApplicationReasons}" SelectedItem="{Binding SelectedApplicationReason}"
                                         HeightRequest="48" BackgroundColor="{StaticResource Background}"/>
                             </VerticalStackLayout>
-                            <!-- 居住地址（授权承诺书 {居住地址}，必填）：实际居住地，拆为两项——地区五级联动（全国）+ 详细地址 -->
-                            <VerticalStackLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Spacing="8">
+                            <!-- 居住地址（授权承诺书 {居住地址}，必填）：实际居住地，拆为两项——地区五级联动（全国）+ 详细地址。
+                                 PC 端 MAUI 10 会把 Picker.Title 渲染成 ComboBox 上方的 Header（占高且常驻），固定 48 高度会把
+                                 下拉框压成细条、选中值被裁掉；故不用 Title 占位，统一「每级小标签 + 无 Title 的全高 Picker」。 -->
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" Spacing="10">
                                 <Label Text="居住地址（实际居住地，必填）" Style="{StaticResource LabelSmall}" FontSize="17"/>
                                 <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
-                                    <Picker Grid.Column="0"
-                                            ItemsSource="{Binding ResidenceProvinceOptions}"
-                                            SelectedItem="{Binding SelectedResidenceProvince}"
-                                            Title="请选择省"
-                                            HeightRequest="48" MinimumHeightRequest="48" VerticalOptions="Center"
-                                            BackgroundColor="{StaticResource Background}"/>
-                                    <Picker Grid.Column="1"
-                                            ItemsSource="{Binding ResidenceCityOptions}"
-                                            SelectedItem="{Binding SelectedResidenceCity}"
-                                            Title="请选择市"
-                                            HeightRequest="48" MinimumHeightRequest="48" VerticalOptions="Center"
-                                            BackgroundColor="{StaticResource Background}"/>
-                                    <Picker Grid.Column="2"
-                                            ItemsSource="{Binding ResidenceDistrictOptions}"
-                                            SelectedItem="{Binding SelectedResidenceDistrict}"
-                                            Title="请选择区县"
-                                            HeightRequest="48" MinimumHeightRequest="48" VerticalOptions="Center"
-                                            BackgroundColor="{StaticResource Background}"/>
-                                    <Picker Grid.Column="3"
-                                            ItemsSource="{Binding ResidenceTownOptions}"
-                                            SelectedItem="{Binding SelectedResidenceTown}"
-                                            Title="请选择乡镇/街道"
-                                            HeightRequest="48" MinimumHeightRequest="48" VerticalOptions="Center"
-                                            BackgroundColor="{StaticResource Background}"/>
-                                    <Picker Grid.Column="4"
-                                            ItemsSource="{Binding ResidenceVillageOptions}"
-                                            SelectedItem="{Binding SelectedResidenceVillage}"
-                                            Title="请选择村/社区"
-                                            HeightRequest="48" MinimumHeightRequest="48" VerticalOptions="Center"
-                                            BackgroundColor="{StaticResource Background}"/>
+                                    <VerticalStackLayout Grid.Column="0" Spacing="6">
+                                        <Label Text="省" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
+                                        <Picker ItemsSource="{Binding ResidenceProvinceOptions}"
+                                                SelectedItem="{Binding SelectedResidenceProvince}"
+                                                HeightRequest="48"
+                                                BackgroundColor="{StaticResource Background}"/>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                        <Label Text="市" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
+                                        <Picker ItemsSource="{Binding ResidenceCityOptions}"
+                                                SelectedItem="{Binding SelectedResidenceCity}"
+                                                HeightRequest="48"
+                                                BackgroundColor="{StaticResource Background}"/>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="2" Spacing="6">
+                                        <Label Text="区县" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
+                                        <Picker ItemsSource="{Binding ResidenceDistrictOptions}"
+                                                SelectedItem="{Binding SelectedResidenceDistrict}"
+                                                HeightRequest="48"
+                                                BackgroundColor="{StaticResource Background}"/>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="3" Spacing="6">
+                                        <Label Text="乡镇/街道" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
+                                        <Picker ItemsSource="{Binding ResidenceTownOptions}"
+                                                SelectedItem="{Binding SelectedResidenceTown}"
+                                                HeightRequest="48"
+                                                BackgroundColor="{StaticResource Background}"/>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="4" Spacing="6">
+                                        <Label Text="村/社区" FontSize="15" TextColor="{StaticResource TextTertiary}"/>
+                                        <Picker ItemsSource="{Binding ResidenceVillageOptions}"
+                                                SelectedItem="{Binding SelectedResidenceVillage}"
+                                                HeightRequest="48"
+                                                BackgroundColor="{StaticResource Background}"/>
+                                    </VerticalStackLayout>
                                 </Grid>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="5" Spacing="8">
