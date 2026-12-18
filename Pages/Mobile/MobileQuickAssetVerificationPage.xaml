@@ -42,15 +42,15 @@
                             <DatePicker Date="{Binding ApplicationDate}" Format="yyyy-MM-dd" HeightRequest="44"/>
                         </VerticalStackLayout>
 
-                        <!-- 村社区 -->
+                        <!-- 户籍村社区 -->
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="村社区" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="户籍村社区" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
                             <Picker ItemsSource="{Binding Villages}" SelectedItem="{Binding SelectedVillage}" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                         </VerticalStackLayout>
 
-                        <!-- 详细地址 -->
+                        <!-- 户籍详细地址 -->
                         <VerticalStackLayout Spacing="6">
-                            <Label Text="详细地址" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Label Text="户籍详细地址（必填）" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
                             <Entry Text="{Binding FamilyAddressDetail}" Placeholder="门牌号等" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
                         </VerticalStackLayout>
 
@@ -64,6 +64,47 @@
                         <VerticalStackLayout Spacing="6">
                             <Label Text="申请原因" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
                             <Picker ItemsSource="{Binding ApplicationReasons}" SelectedItem="{Binding SelectedApplicationReason}" MinimumHeightRequest="48" BackgroundColor="{StaticResource MobileBackground}"/>
+                        </VerticalStackLayout>
+
+                        <!-- 居住地址（实际居住地，必填）：五级区划 + 详细地址；Picker 占位文案代替小标签行 -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="居住地址（实际居住地，必填）" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                                <Picker Grid.Row="0" Grid.Column="0"
+                                        ItemsSource="{Binding ResidenceProvinceOptions}"
+                                        SelectedItem="{Binding SelectedResidenceProvince}"
+                                        Title="请选择省"
+                                        HeightRequest="48" MinimumHeightRequest="48"
+                                        BackgroundColor="{StaticResource MobileBackground}"/>
+                                <Picker Grid.Row="0" Grid.Column="1"
+                                        ItemsSource="{Binding ResidenceCityOptions}"
+                                        SelectedItem="{Binding SelectedResidenceCity}"
+                                        Title="请选择市"
+                                        HeightRequest="48" MinimumHeightRequest="48"
+                                        BackgroundColor="{StaticResource MobileBackground}"/>
+                                <Picker Grid.Row="1" Grid.Column="0"
+                                        ItemsSource="{Binding ResidenceDistrictOptions}"
+                                        SelectedItem="{Binding SelectedResidenceDistrict}"
+                                        Title="请选择区县"
+                                        HeightRequest="48" MinimumHeightRequest="48"
+                                        BackgroundColor="{StaticResource MobileBackground}"/>
+                                <Picker Grid.Row="1" Grid.Column="1"
+                                        ItemsSource="{Binding ResidenceTownOptions}"
+                                        SelectedItem="{Binding SelectedResidenceTown}"
+                                        Title="请选择乡镇/街道"
+                                        HeightRequest="48" MinimumHeightRequest="48"
+                                        BackgroundColor="{StaticResource MobileBackground}"/>
+                                <Picker Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                                        ItemsSource="{Binding ResidenceVillageOptions}"
+                                        SelectedItem="{Binding SelectedResidenceVillage}"
+                                        Title="请选择村/社区"
+                                        HeightRequest="48" MinimumHeightRequest="48"
+                                        BackgroundColor="{StaticResource MobileBackground}"/>
+                            </Grid>
+                            <Label Text="居住详细地址（必填）" FontSize="15" TextColor="{StaticResource MobileTextTertiary}"/>
+                            <Entry Text="{Binding ResidenceDetail}" Placeholder="请输入详细地址（门牌号、楼栋、单元等）"
+                                   HeightRequest="48" MinimumHeightRequest="48"
+                                   BackgroundColor="{StaticResource MobileBackground}"/>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>

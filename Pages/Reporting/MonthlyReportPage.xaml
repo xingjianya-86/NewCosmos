@@ -9,21 +9,19 @@
              BackgroundColor="{StaticResource Background}">
 
     <ContentPage.Resources>
-        <DataTemplate x:Key="MonthlyReportEvenRow" x:DataType="MonthlyFormOption">
+        <DataTemplate x:Key="MonthlyFormGroupHeaderTemplate" x:DataType="MonthlyFormGroup">
+            <Label Text="{Binding Title}"
+                   Margin="4,8,4,2"
+                   FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
+                   FontAttributes="Bold"
+                   TextColor="{StaticResource TextPrimary}"/>
+        </DataTemplate>
+        <DataTemplate x:Key="MonthlyFormRowTemplate" x:DataType="MonthlyFormOption">
             <Grid ColumnDefinitions="Auto,*" Padding="4,2" BackgroundColor="White">
                 <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalOptions="Center" Scale="0.9"/>
                 <Label Grid.Column="1" Text="{Binding Label}" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" VerticalOptions="Center"/>
             </Grid>
         </DataTemplate>
-        <DataTemplate x:Key="MonthlyReportOddRow" x:DataType="MonthlyFormOption">
-            <Grid ColumnDefinitions="Auto,*" Padding="4,2" BackgroundColor="#F8F9FA">
-                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalOptions="Center" Scale="0.9"/>
-                <Label Grid.Column="1" Text="{Binding Label}" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" VerticalOptions="Center"/>
-            </Grid>
-        </DataTemplate>
-        <converters:AlternatingRowTemplateSelector x:Key="MonthlyReportRowSelector"
-            EvenTemplate="{StaticResource MonthlyReportEvenRow}"
-            OddTemplate="{StaticResource MonthlyReportOddRow}"/>
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*" RowSpacing="0" x:Name="PageRoot">
@@ -56,6 +54,8 @@
                             </Grid>
                             <Picker HeightRequest="40" ItemsSource="{Binding TownOptions}" SelectedItem="{Binding SelectedTown}"/>
                             <Label Text="{Binding CycleRangeText}" FontSize="{OnPlatform WinUI=17, Android=16, Default=17}" TextColor="{StaticResource Primary}"/>
+                            <Label Text="周期为 B 线口径（上月结算日次日至本月结算日，遇法定节假日提前）。"
+                                   FontSize="13" TextColor="{StaticResource TextSecondary}"/>
                             <Button Text="刷新数据" Command="{Binding RefreshCommand}" Style="{StaticResource ButtonPrimary}" HeightRequest="40"/>
                         </VerticalStackLayout>
                     </Border>
@@ -63,6 +63,9 @@
                     <!-- 汇总卡片 -->
                     <Border Style="{StaticResource CardBorder}">
                         <VerticalStackLayout Spacing="8">
+                            <Label Text="本期汇总" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                            <Label Text="新增/停保等计数按乡镇筛选；在保与月保障金为全县汇总（与旧版一致）"
+                                   FontSize="13" TextColor="{StaticResource TextSecondary}"/>
                             <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
                                 <Border Grid.Column="0" Grid.Row="0" BackgroundColor="{StaticResource InfoSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12,8">
                                     <VerticalStackLayout Spacing="4">
@@ -96,20 +99,40 @@
                                 </Border>
                             </Grid>
                             <Label HorizontalOptions="End" TextColor="{StaticResource TextSecondary}" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" Text="{Binding SummaryText}"/>
-                            <Label HorizontalOptions="End" TextColor="{StaticResource TextSecondary}" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" Text="{Binding TotalAmountText, StringFormat='月保障金合计：{0} 元'}"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- 月报生成（按年月一条，写入 nc_biz_monthly_reports） -->
+                    <Border Style="{StaticResource CardBorder}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="月报生成" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                            <Label Text="{Binding GenerateStatusText}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}"/>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Text="生成月报" Command="{Binding GenerateMonthlyCommand}" IsEnabled="{Binding CanGenerate}" Style="{StaticResource ButtonPrimary}" HeightRequest="38"/>
+                                <Button Grid.Column="1" Text="覆盖生成" Command="{Binding OverwriteMonthlyCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="38"/>
+                            </Grid>
+                            <Label Text="覆盖生成会先删除该年月全部乡镇记录再重算；不影响业务明细数据。"
+                                   FontSize="13" TextColor="{StaticResource TextSecondary}"/>
                         </VerticalStackLayout>
                     </Border>
 
                     <!-- 表单渲染 -->
                     <Border Style="{StaticResource CardBorder}">
                         <VerticalStackLayout Spacing="8">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                <Label Text="报表表单" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
-                                <Button Grid.Column="1" Text="全选" Command="{Binding SelectAllFormsCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
-                                <Button Grid.Column="2" Text="清空" Command="{Binding ClearFormSelectionCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                            <Label Text="报表表单" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                                <Button Grid.Column="0" Text="全选" Command="{Binding SelectAllFormsCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                                <Button Grid.Column="1" Text="清空" Command="{Binding ClearFormSelectionCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="32" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                                <Label Grid.Column="2" Text="{Binding SelectedCountText}" HorizontalOptions="End" VerticalOptions="Center"
+                                       FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}"/>
                             </Grid>
                             <Border BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
-                                <CollectionView ItemsSource="{Binding Forms}" SelectionMode="None" MaximumHeightRequest="260" ItemTemplate="{StaticResource MonthlyReportRowSelector}">
+                                <CollectionView ItemsSource="{Binding FormGroups}"
+                                                IsGrouped="True"
+                                                SelectionMode="None"
+                                                MaximumHeightRequest="340"
+                                                GroupHeaderTemplate="{StaticResource MonthlyFormGroupHeaderTemplate}"
+                                                ItemTemplate="{StaticResource MonthlyFormRowTemplate}">
                                 </CollectionView>
                             </Border>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -127,6 +150,50 @@
                                 <Button Grid.Column="1" Text="{Binding SaveAllActionText}" Command="{Binding SaveAllCommand}" Style="{StaticResource ButtonSuccess}" HeightRequest="38"/>
                             </Grid>
                             <Button Text="{Binding OpenOutputFolderActionText}" Command="{Binding OpenOutputFolderCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- 会议记录（保存后供会议记录模板回填，并记入出席/缺席历史） -->
+                    <Border Style="{StaticResource CardBorder}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="会议记录" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                            <Label Text="保存后供会议记录模板回填，并记入出席/缺席历史" FontSize="13" TextColor="{StaticResource TextSecondary}"/>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <Label Grid.Column="0" Text="会议时间" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Entry Grid.Column="1" Text="{Binding MeetingTime}" Placeholder="如 2026年11月7日 星期六" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                    <Label Text="主持人" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}"/>
+                                    <Entry Text="{Binding Host}" Placeholder="民政助理" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="记录人" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}"/>
+                                    <Entry Text="{Binding Recorder}" Placeholder="当前用户" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <Label Grid.Column="0" Text="申请类别" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Entry Grid.Column="1" Text="{Binding ApplyCategory}" Placeholder="如 最低生活保障" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Border Grid.Column="0" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,6">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="出席人员" FontSize="13" TextColor="{StaticResource TextSecondary}"/>
+                                        <Label Text="{Binding Attendees}" FontSize="{OnPlatform WinUI=14, Android=13, Default=14}" TextColor="{StaticResource TextPrimary}" LineBreakMode="WordWrap"/>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Grid.Column="1" BackgroundColor="{StaticResource Gray50}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,6">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="缺席人员" FontSize="13" TextColor="{StaticResource TextSecondary}"/>
+                                        <Label Text="{Binding Absentees}" FontSize="{OnPlatform WinUI=14, Android=13, Default=14}" TextColor="{StaticResource TextPrimary}" LineBreakMode="WordWrap"/>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Grid.Column="0" Text="编辑出席/缺席" Command="{Binding EditAttendanceCommand}" Style="{StaticResource ButtonOutline}" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                                <Button Grid.Column="1" Text="保存会议记录" Command="{Binding SaveMeetingCommand}" Style="{StaticResource ButtonPrimary}" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                            </Grid>
                         </VerticalStackLayout>
                     </Border>
 

@@ -170,7 +170,8 @@ public partial class CollegeStudentManagementViewModel : ViewModelBase
     private string? _editStatus;
 
     /// <summary>是否"未收到高等教育"（免填学校信息）</summary>
-    public bool IsNoHigherEducation => EditStatus == CollegeStudentConstants.StatusNoHigherEducation;
+    public bool IsNoHigherEducation =>
+        EditStatus == CollegeStudentConstants.GetStatusDisplay(CollegeStudentConstants.StatusNoHigherEducation);
 
     /// <summary>是否需要填写学校信息（反向）</summary>
     public bool IsSchoolInfoRequired => !IsNoHigherEducation;
@@ -183,14 +184,8 @@ public partial class CollegeStudentManagementViewModel : ViewModelBase
     /// <summary>学制选项</summary>
     public string[] SchoolDurationOptions => CollegeStudentConstants.SchoolDurationOptions;
 
-    /// <summary>状态选项</summary>
-    public string[] StatusOptions { get; } =
-    {
-        CollegeStudentConstants.StatusStudying,
-        CollegeStudentConstants.StatusGraduated,
-        CollegeStudentConstants.StatusNotEligible,
-        CollegeStudentConstants.StatusNoHigherEducation
-    };
+    /// <summary>状态选项（界面显示中文，保存时经 GetStatusKey 转回状态 key）</summary>
+    public string[] StatusOptions { get; } = CollegeStudentConstants.StatusOptions;
 
     /// <summary>入学年份选项（近15年）</summary>
     public List<int> EnrollmentYearOptions { get; } =
@@ -526,7 +521,7 @@ public partial class CollegeStudentManagementViewModel : ViewModelBase
         EditSchoolName = string.Empty;
         EditSchoolDuration = null;
         EditEnrollmentYear = DateTime.Today.Year;
-        EditStatus = CollegeStudentConstants.StatusStudying;
+        EditStatus = CollegeStudentConstants.GetStatusDisplay(CollegeStudentConstants.StatusStudying);
 
         IsEditorVisible = true;
         ErrorMessage = string.Empty;
@@ -551,7 +546,9 @@ public partial class CollegeStudentManagementViewModel : ViewModelBase
         EditSchoolName = student.SchoolName ?? string.Empty;
         EditSchoolDuration = student.SchoolDurationDisplay;
         EditEnrollmentYear = student.EnrollmentYear;
-        EditStatus = student.Status;
+        EditStatus = string.IsNullOrWhiteSpace(student.StatusDisplay)
+            ? CollegeStudentConstants.GetStatusDisplay(CollegeStudentConstants.StatusStudying)
+            : student.StatusDisplay;
 
         IsEditorVisible = true;
         ErrorMessage = string.Empty;
@@ -568,7 +565,8 @@ public partial class CollegeStudentManagementViewModel : ViewModelBase
             await _dialogService.DisplayAlertAsync("提示", "请输入大学生姓名", "确定");
             return;
         }
-        var isNoHigherEducation = EditStatus == CollegeStudentConstants.StatusNoHigherEducation;
+        var isNoHigherEducation =
+            EditStatus == CollegeStudentConstants.GetStatusDisplay(CollegeStudentConstants.StatusNoHigherEducation);
         if (!isNoHigherEducation)
         {
             if (string.IsNullOrWhiteSpace(EditSchoolName))
@@ -609,7 +607,7 @@ public partial class CollegeStudentManagementViewModel : ViewModelBase
                 SchoolName = EditSchoolName.Trim(),
                 SchoolDuration = CollegeStudentConstants.GetSchoolDurationValue(EditSchoolDuration),
                 EnrollmentYear = EditEnrollmentYear,
-                Status = string.IsNullOrWhiteSpace(EditStatus) ? CollegeStudentConstants.StatusStudying : EditStatus
+                Status = CollegeStudentConstants.GetStatusKey(EditStatus)
             };
 
             Result<bool> result;

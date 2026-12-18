@@ -1307,7 +1307,7 @@ public partial class QuickAssetVerificationViewModel : ViewModelBase
             return "请选择村社";
 
         if (string.IsNullOrWhiteSpace(FamilyAddressDetail))
-            return "请填写详细地址";
+            return "请填写户籍详细地址";
 
         // 居住地址拆为两项必填：地区（五级区划全国联动）+ 详细地址
         if (string.IsNullOrWhiteSpace(SelectedResidenceProvince)

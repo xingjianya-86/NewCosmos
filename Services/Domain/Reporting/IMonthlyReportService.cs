@@ -331,7 +331,7 @@ public class MonthlyShiBaoRow
     public string HeadName { get; set; } = string.Empty;        // 享受户主
     public string MemberName { get; set; } = string.Empty;      // 减发成员姓名
     public string Address { get; set; } = string.Empty;         // 家庭住址（完整拼接）
-    public string Category { get; set; } = string.Empty;        // 享受类别（农村低保/城市低保）
+    public string Category { get; set; } = string.Empty;        // 享受类别（低保对象按城乡写农保/城保；非低保保留原大类）
     public string EnjoyDate { get; set; } = string.Empty;       // 享受日期（=审批时间 first_approved_at）
     public string OriginalAmount { get; set; } = string.Empty;  // 原享受低保金
     public string OriginalClassified { get; set; } = string.Empty; // 原享受分类施保

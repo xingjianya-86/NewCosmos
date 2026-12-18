@@ -194,9 +194,11 @@ public partial class PrintService : BaseService, IPrintService
 
             foreach (var page in pagesResult.Value)
             {
+                var reportTitle = page.Fields.GetValueOrDefault(FieldKeys.REPORT_TITLE, formKey);
                 var section = new MonthlyFormPreviewData
                 {
-                    Title = page.Fields.GetValueOrDefault(FieldKeys.REPORT_TITLE, formKey) + page.TitleSuffix,
+                    // 施保金减发已按类别（农保/城保等）写入标题，不再重复拼接文件名后缀
+                    Title = baseForm == "施保金减发" ? reportTitle : reportTitle + page.TitleSuffix,
                     Unit = page.Fields.GetValueOrDefault("REPORT_UNIT", string.Empty),
                     Date = page.Fields.GetValueOrDefault("REPORT_DATE", string.Empty)
                 };
@@ -373,7 +375,7 @@ public partial class PrintService : BaseService, IPrintService
     }
 
     /// <summary>
-    /// 月报表单数据页（双页表单 = 农村/城市两页）
+    /// 月报表单数据页（新增/停保 = 农村/城市两页；施保金减发 = 按类别（农保/城保等）分页）
     /// </summary>
     private class MonthlyFormPageData
     {
@@ -386,7 +388,8 @@ public partial class PrintService : BaseService, IPrintService
     }
 
     /// <summary>
-    /// 组装月报表单分页数据（字段 + 表格行）。新增/停保拆为"农村/城市"两页，其余表单一页。
+    /// 组装月报表单分页数据（字段 + 表格行）。新增/停保拆为"农村/城市"两页，
+    /// 分类施保金减发按类别（农保/城保等）拆页，其余表单一页。
     /// </summary>
     private async Task<Result<List<MonthlyFormPageData>>> BuildMonthlyFormDataAsync(int year, int month, string baseForm, string? category, string? town, CancellationToken ct = default)
     {
@@ -597,32 +600,55 @@ public partial class PrintService : BaseService, IPrintService
                 var src = await _monthlyReportService.GetShiBaoReductionRowsAsync(year, month, ct);
                 if (src.IsFailure)
                     return Result.Failure<List<MonthlyFormPageData>>(src.ErrorCode!, src.Message!);
-                var fields = new Dictionary<string, string>
+                var sourceRows = src.Value ?? new List<MonthlyShiBaoRow>();
+
+                // 按类别分页打印：固定 农保 → 城保 → 其他类别（保持首次出现顺序）
+                var categoryOrder = new List<string>();
+                if (sourceRows.Any(r => string.Equals(r.Category, "农保", StringComparison.Ordinal)))
+                    categoryOrder.Add("农保");
+                if (sourceRows.Any(r => string.Equals(r.Category, "城保", StringComparison.Ordinal)))
+                    categoryOrder.Add("城保");
+                categoryOrder.AddRange(sourceRows
+                    .Select(r => r.Category ?? string.Empty)
+                    .Where(c => !string.Equals(c, "农保", StringComparison.Ordinal)
+                                && !string.Equals(c, "城保", StringComparison.Ordinal))
+                    .Distinct(StringComparer.Ordinal));
+
+                foreach (var categoryName in categoryOrder)
                 {
-                    [FieldKeys.REPORT_TITLE] = reportTit + (string.IsNullOrWhiteSpace(category) ? "" : $"（{category}）"),
-                    ["REPORT_UNIT"] = fillUnit,
-                    ["REPORT_DATE"] = fillDate
-                };
-                var rows = new List<Dictionary<string, string>>();
-                foreach (var r in src.Value)
-                {
-                    rows.Add(new Dictionary<string, string>
+                    var rows = sourceRows
+                        .Where(r => string.Equals(r.Category ?? string.Empty, categoryName, StringComparison.Ordinal))
+                        .Select(r => new Dictionary<string, string>
+                        {
+                            ["HEAD_NAME"] = r.HeadName,
+                            ["HEAD_ADDRESS"] = r.Address,
+                            ["CATEGORY"] = r.Category,
+                            ["ENJOY_DATE"] = r.EnjoyDate,
+                            ["DECREASE_MEMBER"] = r.MemberName,
+                            ["DECREASE_AMOUNT"] = r.DecreaseAmount,
+                            ["OLD_AMOUNT"] = r.OriginalAmount,
+                            ["NEW_AMOUNT"] = r.CurrentAmount,
+                            ["OLD_CLASSIFICATION"] = r.OriginalClassified,
+                            ["NEW_CLASSIFICATION"] = r.CurrentClassified,
+                            ["DECREASE_REASON"] = r.Reason
+                        })
+                        .ToList();
+                    if (rows.Count == 0)
+                        continue;
+
+                    var fields = new Dictionary<string, string>
                     {
-                        ["HEAD_NAME"] = r.HeadName,
-                        ["HEAD_ADDRESS"] = r.Address,
-                        ["CATEGORY"] = r.Category,
-                        ["ENJOY_DATE"] = r.EnjoyDate,
-                        ["DECREASE_MEMBER"] = r.MemberName,
-                        ["DECREASE_AMOUNT"] = r.DecreaseAmount,
-                        ["OLD_AMOUNT"] = r.OriginalAmount,
-                        ["NEW_AMOUNT"] = r.CurrentAmount,
-                        ["OLD_CLASSIFICATION"] = r.OriginalClassified,
-                        ["NEW_CLASSIFICATION"] = r.CurrentClassified,
-                        ["DECREASE_REASON"] = r.Reason
+                        [FieldKeys.REPORT_TITLE] = $"{titleYear}年{titleMonth}月分类施保金减发人员表（{categoryName}）月报表",
+                        ["REPORT_UNIT"] = fillUnit,
+                        ["REPORT_DATE"] = fillDate
+                    };
+                    pages.Add(new MonthlyFormPageData
+                    {
+                        Fields = fields,
+                        Rows = rows,
+                        TitleSuffix = $"_{categoryName}"
                     });
                 }
-                if (rows.Count > 0)
-                    pages.Add(new MonthlyFormPageData { Fields = fields, Rows = rows });
                 break;
             }
             case "自然减员表":

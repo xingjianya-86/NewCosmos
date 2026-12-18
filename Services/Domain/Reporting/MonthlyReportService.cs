@@ -1320,13 +1320,14 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                               AND (cr.change_reason_type IS DISTINCT FROM '{regType}')
                           )";
 
-        // 2026-10 口径改造（保障金变更登记 + 增减变动与分类施保一条输出）：
+        // 2026-10 口径改造（保障金变更登记为权威来源；分类施保变动在本表理由列补充说明，减发表仍独立出行）：
         // ① 方向与金额改按"保障金变更登记"记录（户月口径）判定——动态管理三分支（经济复核/成员变更/户主死亡）
         //    在旧/新同属低保群体且户月差 ≥ 阈值时补写登记记录，是本表权威数据源；
         // ② 存量/未登记记录（如经济复核主记录、渐退封顶减发）仍按 change_type='FundChange' 兜底纳入，
         //    但行金额在内存换算为户月口径并做阈值过滤（分类施保变动不并入保障金差）；
         // ③ 分类施保列显示本次变更的"原额→现额"（有变动时），无变动时保持旧语义显示现额——
-        //    分类施保减发表数据源②已下线，其内容并入本表同行（一条输出，避免一次事件两表重复统计）。
+        //    本表只回答"保障金增减发"；同时发生的分类施保减发仍独立进《分类施保金减发人员表》，
+        //    两表各自完整反映自身口径，不再做二选一互斥。
         var sql = $@"SELECT cr.id AS change_id, a.applicant_name AS head_name, a.applicant_id_card AS head_id_card,
                         {MemberCountSql("a")},
                         a.address, a.classification_result, a.classified_subsidy_amount, cr.change_date,
@@ -1454,9 +1455,9 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                     var other => string.IsNullOrWhiteSpace(other) ? item.ChangeReason ?? "" : other
                 };
 
-            // 分类施保变动并入本行理由列（"一条输出"：表格结构与模板占位符不改，只改取数规则）。
-            // 分类施保为固定档位标准，不套保障金阈值——只要有变动就在本行体现，
-            // 分类施保减/增发独立表已不再收"变更链"来源（仅保留导入库满18/满60两类非变更链来源）。
+            // 分类施保变动同时写入本行理由列（表格结构与模板占位符不改，只改取数规则）：
+            // 本行按户月保障金差出行，分类施保变动作为补充说明；分类施保减发表仍独立列出同一笔减发
+            //（该表按分类施保金额口径完整取数，两表各自反映自身金额）。
             if (oldClassified != newClassified)
             {
                 var classifiedDiff = global::System.Math.Abs(newClassified - oldClassified);
@@ -1720,13 +1721,10 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
     ///    挂旧档）：changed_at 落在本月 B 线周期（与保障金增减发同口径）；户主/地址/类别/原现户月取旧档，
     ///    减发成员与理由取链主变更记录，原/现分类施保取记录 old/new_guarantee_amount。
     ///
-    /// 【互斥守卫——2026-10 一条输出口径】② 只取"该链没有保障金变更登记记录"的分类施保减发行。
-    /// 有登记记录 ⟺ 该链在「保障金增发/减发表」必有一行（登记记录是该表权威来源，阈值在写入时已过），
-    /// 且分类施保变动已并入该行的理由列——此时 ② 再出行即重复计数；
-    /// 无登记记录 ⟺ 增减发表无该户行（低于阈值 / 跨大类 / 渐退期跳过），分类施保减发只能由 ② 承载，
-    /// 典型即"户主死亡进入渐退期"（月保障金按原额封顶续发，313→313，无增减发）。
-    /// 守卫用登记记录而非"任意 FundChange"判定：经济复核主记录是合计口径的 FundChange，
-    /// 用它做守卫会让"户月差低于阈值 + 分类施保有变动"的户在两张表都漏。
+    /// 【两表各自反映自身口径】② 不再按"该链是否有保障金变更登记"做互斥排除：只要发生分类施保减发
+    /// 就进本表（本表回答"本月哪些人分类施保减发了"）；同一链若同时有保障金变更登记，仍照常在
+    /// 「保障金增发/减发表」出行并在其理由列注明分类施保 原→现（该表回答"本月保障金增减发"）。
+    /// 两表金额口径不同、各自完整，汇总分类施保减发合计只取本表，不得再叠加增减发表的分类施保文字。
     ///
     /// 【整户退出不出行（2026-10 业务确认）】链的新分类（new_classification → 新档 → 旧档兜底）属停保族
     /// （收入超标/不符合认定条件）时本表不出行——该对象已在「退出对象兜底情况纠治表/停保」体现，
@@ -1739,7 +1737,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         var monthEnd = monthStart.AddMonths(1); // 下月1号，不在本区间内
         var monthLast = monthEnd.AddDays(-1);    // 本月末日
 
-        var sql = @"SELECT '最低生活保障对象' AS category, applicant_name, applicant_id_card,
+        var sql = @"SELECT '农保' AS category, applicant_name, applicant_id_card,
                             member_names, member_id_cards,
                             COALESCE(person_classified_amount, 0) AS person_classified_amount,
                             COALESCE(monthly_guarantee_amount, 0) AS monthly_guarantee_amount,
@@ -1749,7 +1747,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                      FROM nc_biz_rural_subsistence_families
                      WHERE person_classified_amount > 0
                      UNION ALL
-                     SELECT '最低生活保障对象' AS category, applicant_name, applicant_id_card,
+                     SELECT '城保' AS category, applicant_name, applicant_id_card,
                             member_names, member_id_cards,
                             COALESCE(person_classified_amount, 0) AS person_classified_amount,
                             COALESCE(monthly_guarantee_amount, 0) AS monthly_guarantee_amount,
@@ -1765,7 +1763,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         var rows = new List<MonthlyShiBaoRow>();
         var families = result.Value ?? new List<ShiBaoFamilyRow>();
 
-        // ② 变更链分类施保减发（B 线周期内 changed_at，与保障金增减发同口径；带互斥守卫，见方法注释）
+        // ② 变更链分类施保减发（B 线周期内 changed_at，与保障金增减发同口径；不按保障金变更登记互斥，见方法注释）
         var cycleResult = await GetCycleRangeAsync(year, month, ct);
         if (cycleResult.IsFailure)
             return Result.Failure<List<MonthlyShiBaoRow>>(cycleResult.ErrorCode!, cycleResult.Message!);
@@ -1773,7 +1771,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
 
         var reduceSql = @"SELECT cr.id, cr.change_date, cr.old_guarantee_amount, cr.new_guarantee_amount,
                                  cr.old_classification, cr.new_classification, cr.change_reason,
-                                 a.applicant_name, a.applicant_id_card, a.classification_result,
+                                 a.applicant_name, a.applicant_id_card, a.classification_result, a.hukou_type,
                                  a.address, a.district, a.town, a.community,
                                  a.household_monthly_guarantee_amount AS old_monthly,
                                  n.household_monthly_guarantee_amount AS new_monthly,
@@ -1811,7 +1809,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                                          AND split_part(dd.new_value, '|', 1) <> '') AS remove_reasons
                               FROM nc_biz_change_records m
                               WHERE m.deleted_at IS NULL
-                                AND m.change_reason_type = ANY($5::text[])
+                                AND m.change_reason_type = ANY($4::text[])
                                 AND (m.application_id IN (cr.application_id, cr.new_application_id)
                                      OR (cr.new_application_id IS NOT NULL
                                          AND m.new_application_id = cr.new_application_id))
@@ -1840,15 +1838,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                             -- 停保事件由「退出对象兜底情况纠治表/停保」承载，两张表同出即重复统计
                             AND COALESCE(NULLIF(cr.new_classification, ''),
                                          COALESCE(n.classification_result, ''),
-                                         a.classification_result, '') <> ALL($6::text[])
-                            -- 互斥守卫：该链已有保障金变更登记记录 → 分类施保变动已并入保障金增减发表同行理由列，
-                            -- 本表不再出行，避免一次事件两表重复计入「分类施保本月减发合计」
-                            AND NOT EXISTS (
-                                SELECT 1 FROM nc_biz_change_records reg
-                                WHERE reg.deleted_at IS NULL
-                                  AND reg.change_reason_type = $4
-                                  AND (reg.application_id = cr.application_id
-                                       OR reg.new_application_id = cr.new_application_id))
+                                         a.classification_result, '') <> ALL($5::text[])
                           ORDER BY cr.id";
         var reduceResult = await _db.QueryAsync<ShiBaoReduceRow>(reduceSql, ct,
             new object[]
@@ -1860,7 +1850,6 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 },
                 cycle.Start,
                 cycle.End,
-                ChangeReasonTypeConstants.FundChangeRegistration,
                 ShiBaoDecreaseMainReasonTypes,
                 ClassificationConstants.StopCategoryCodes
             });
@@ -1917,8 +1906,11 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
 
             var oldMonthly = ParseHouseholdAmountSnapshot(red.OldSnapshotJson)?.OldHouseholdMonthly ?? red.OldMonthly;
             var oldCode = !string.IsNullOrEmpty(red.OldClassification) ? red.OldClassification! : red.ClassificationResult ?? "";
+            // 旧分类为空时按旧档户籍兜底判断城乡，避免缺分类的低保对象一律落到城保
+            var isRural = ClassificationConstants.IsCodeRural(oldCode)
+                || (string.IsNullOrEmpty(oldCode) && ClassificationConstants.HukouType.IsHukouRural(red.HukouType ?? ""));
             var category = string.IsNullOrEmpty(oldCode) || ClassificationConstants.IsCodeSubsistence(oldCode)
-                ? ShiBaoReportCategory
+                ? FormatShiBaoSubsistenceCategory(isRural)
                 : ClassificationConstants.ConvertToMajorCategoryName(oldCode);
 
             rows.Add(new MonthlyShiBaoRow
@@ -1934,15 +1926,19 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 DecreaseAmount = (red.OldGuaranteeAmount - red.NewGuaranteeAmount).ToString("F2"),
                 CurrentAmount = (red.NewMonthly ?? red.OldMonthly).ToString("F2"),
                 CurrentClassified = red.NewGuaranteeAmount.ToString("F2"),
-                IsRural = ClassificationConstants.IsCodeRural(oldCode)
+                IsRural = isRural
             });
         }
 
         return Result.Success(rows);
     }
 
-    /// <summary>施保金减发表类别列默认文案（与数据源①导入库口径一致）</summary>
-    private const string ShiBaoReportCategory = "最低生活保障对象";
+    /// <summary>施保金减发表低保对象类别文案：按城乡写农保/城保（非低保对象另保留原大类文案）</summary>
+    private const string ShiBaoRuralCategory = "农保";
+    private const string ShiBaoUrbanCategory = "城保";
+
+    private static string FormatShiBaoSubsistenceCategory(bool isRural)
+        => isRural ? ShiBaoRuralCategory : ShiBaoUrbanCategory;
 
     /// <summary>
     /// 理由/成员映射的链主变更原因类型（分类施保减除/分类施保变更/保障金变更登记为附属记录，不入此列）。

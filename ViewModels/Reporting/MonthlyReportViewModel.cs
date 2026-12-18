@@ -43,6 +43,24 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
     /// </summary>
     public ObservableCollection<MonthlyFormOption> Forms { get; } = new();
 
+    /// <summary>按业务分组的报表表单（与 Web 端月报中心 8 个业务分组一致，末尾保留桌面端近亲属备案组）。</summary>
+    public ObservableCollection<MonthlyFormGroup> FormGroups { get; } = new();
+
+    /// <summary>已选表单计数（已选 n / 总数）。</summary>
+    [ObservableProperty]
+    private string _selectedCountText = "已选 0 / 0";
+
+    // 月报生成状态（写入 nc_biz_monthly_reports，按年月一条）
+    [ObservableProperty]
+    private string _generateStatusText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isGenerated;
+
+    public bool CanGenerate => !IsGenerated;
+
+    partial void OnIsGeneratedChanged(bool value) => OnPropertyChanged(nameof(CanGenerate));
+
     /// <summary>
     /// 报表生成历史（子 VM：分页列表 + 年份筛选 + 删除；此前实现了但未注册 DI/未绑定页面，属流程断环）
     /// </summary>
@@ -176,54 +194,106 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
         SelectedYear = now.Year;
         SelectedMonth = now.Month;
 
-        foreach (var (key, label) in new[]
+        // 分组口径与 Web 端月报中心一致：8 个业务分组按固定顺序；桌面端独有的近亲属备案单独成组置于末尾。
+        var groupDefinitions = new (string Title, (string Key, string Label)[] Items)[]
         {
-            ("新增救助明细_最低生活保障", "新增救助明细（最低生活保障）"),
-            ("新增救助明细_最低生活保障边缘家庭", "新增救助明细（最低生活保障边缘家庭）"),
-            ("新增救助明细_特困人员", "新增救助明细（特困人员）"),
-            ("新增救助明细_刚性支出困难家庭", "新增救助明细（刚性支出困难家庭）"),
-            ("停保汇总表_最低生活保障", "停保汇总表（最低生活保障）"),
-            ("停保汇总表_最低生活保障边缘家庭", "停保汇总表（最低生活保障边缘家庭）"),
-            ("停保汇总表_特困人员", "停保汇总表（特困人员）"),
-            ("停保汇总表_刚性支出困难家庭", "停保汇总表（刚性支出困难家庭）"),
-            ("停保汇总表_其他困难人员", "停保汇总表（其他困难人员）"),
-            ("保障金增发表_最低生活保障", "保障金增发表（最低生活保障）"),
-            ("保障金减发表_最低生活保障", "保障金减发表（最低生活保障）"),
-            ("施保金减发", "分类施保金减发人员表（最低生活保障）"),
-            ("分类施保增加", "分类施保金增发人员表（最低生活保障）"),
-            ("自然减员表", "人员变动_自然减员月报表（全部）"),
-            ($"自然减员表_{MonthlyReportCategoryConstants.Subsistence}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.Subsistence}）"),
-            ($"自然减员表_{MonthlyReportCategoryConstants.LowIncomeEdge}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.LowIncomeEdge}）"),
-            ($"自然减员表_{MonthlyReportCategoryConstants.Destitute}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.Destitute}）"),
-            ($"自然减员表_{MonthlyReportCategoryConstants.RigidExpenditure}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.RigidExpenditure}）"),
-            ("临时救助新增汇总表", "临时救助新增汇总表"),
-            ("档案_退出对象兜底情况纠治表", "退出对象兜底情况纠治表（全部）"),
-            ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.Subsistence}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.Subsistence}）"),
-            ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.LowIncomeEdge}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.LowIncomeEdge}）"),
-            ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.Destitute}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.Destitute}）"),
-            ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.RigidExpenditure}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.RigidExpenditure}）"),
-            ("会议记录", "会议记录"),
-            (NearRelativeConstants.FormKeyStaffBatch, "近亲属备案（工作人员批量）"),
-            (NearRelativeConstants.FormKeySummary, "近亲属备案汇总")
-        })
-        {
-            var option = new MonthlyFormOption(key, label);
-            option.PropertyChanged += (_, e) =>
+            ("新增救助明细", new[]
             {
-                if (e.PropertyName == nameof(MonthlyFormOption.IsSelected))
+                ("新增救助明细_最低生活保障", "新增救助明细（最低生活保障）"),
+                ("新增救助明细_最低生活保障边缘家庭", "新增救助明细（最低生活保障边缘家庭）"),
+                ("新增救助明细_特困人员", "新增救助明细（特困人员）"),
+                ("新增救助明细_刚性支出困难家庭", "新增救助明细（刚性支出困难家庭）")
+            }),
+            ("停保汇总表", new[]
+            {
+                ("停保汇总表_最低生活保障", "停保汇总表（最低生活保障）"),
+                ("停保汇总表_最低生活保障边缘家庭", "停保汇总表（最低生活保障边缘家庭）"),
+                ("停保汇总表_特困人员", "停保汇总表（特困人员）"),
+                ("停保汇总表_刚性支出困难家庭", "停保汇总表（刚性支出困难家庭）"),
+                ("停保汇总表_其他困难人员", "停保汇总表（其他困难人员）")
+            }),
+            ("保障金增发/减发", new[]
+            {
+                ("保障金增发表_最低生活保障", "保障金增发表（最低生活保障）"),
+                ("保障金减发表_最低生活保障", "保障金减发表（最低生活保障）")
+            }),
+            ("分类施保", new[]
+            {
+                ("施保金减发", "分类施保金减发人员表（最低生活保障）"),
+                ("分类施保增加", "分类施保金增发人员表（最低生活保障）")
+            }),
+            ("自然减员", new[]
+            {
+                ("自然减员表", "人员变动_自然减员月报表（全部）"),
+                ($"自然减员表_{MonthlyReportCategoryConstants.Subsistence}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.Subsistence}）"),
+                ($"自然减员表_{MonthlyReportCategoryConstants.LowIncomeEdge}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.LowIncomeEdge}）"),
+                ($"自然减员表_{MonthlyReportCategoryConstants.Destitute}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.Destitute}）"),
+                ($"自然减员表_{MonthlyReportCategoryConstants.RigidExpenditure}", $"人员变动_自然减员月报表（{MonthlyReportCategoryConstants.RigidExpenditure}）")
+            }),
+            ("临时救助新增", new[]
+            {
+                ("临时救助新增汇总表", "临时救助新增汇总表")
+            }),
+            ("退出对象纠治", new[]
+            {
+                ("档案_退出对象兜底情况纠治表", "退出对象兜底情况纠治表（全部）"),
+                ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.Subsistence}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.Subsistence}）"),
+                ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.LowIncomeEdge}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.LowIncomeEdge}）"),
+                ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.Destitute}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.Destitute}）"),
+                ($"档案_退出对象兜底情况纠治表_{MonthlyReportCategoryConstants.RigidExpenditure}", $"退出对象兜底情况纠治表（{MonthlyReportCategoryConstants.RigidExpenditure}）")
+            }),
+            ("会议记录", new[]
+            {
+                ("会议记录", "会议记录")
+            }),
+            ("近亲属备案", new[]
+            {
+                (NearRelativeConstants.FormKeyStaffBatch, "近亲属备案（工作人员批量）"),
+                (NearRelativeConstants.FormKeySummary, "近亲属备案汇总")
+            })
+        };
+
+        foreach (var (groupTitle, items) in groupDefinitions)
+        {
+            var group = new MonthlyFormGroup(groupTitle);
+            foreach (var (key, label) in items)
+            {
+                var option = new MonthlyFormOption(key, label);
+                option.PropertyChanged += (_, e) =>
                 {
-                    PreviewSelectedCommand.NotifyCanExecuteChanged();
-                    PrintSelectedCommand.NotifyCanExecuteChanged();
-                    SaveSelectedCommand.NotifyCanExecuteChanged();
-                }
-            };
-            Forms.Add(option);
+                    if (e.PropertyName == nameof(MonthlyFormOption.IsSelected))
+                    {
+                        UpdateSelectedCount();
+                        PreviewSelectedCommand.NotifyCanExecuteChanged();
+                        PrintSelectedCommand.NotifyCanExecuteChanged();
+                        SaveSelectedCommand.NotifyCanExecuteChanged();
+                    }
+                };
+                Forms.Add(option);
+                group.Add(option);
+            }
+            FormGroups.Add(group);
         }
+        UpdateSelectedCount();
     }
+
+    private void UpdateSelectedCount()
+        => SelectedCountText = $"已选 {Forms.Count(f => f.IsSelected)} / {Forms.Count}";
 
     partial void OnSelectedYearChanged(int value) => SafeFireAndForget(RefreshCycleRangeAsync);
 
     partial void OnSelectedMonthChanged(int value) => SafeFireAndForget(RefreshCycleRangeAsync);
+
+    /// <summary>切换乡镇时自动刷新汇总与会议记录（与 Web 端筛选联动一致）。</summary>
+    partial void OnSelectedTownChanged(string value) => SafeFireAndForget(ReloadForTownChangeAsync);
+
+    private async Task ReloadForTownChangeAsync()
+    {
+        if (SelectedYear <= 0 || SelectedMonth is < 1 or > 12 || TownOptions.Count == 0)
+            return;
+        await LoadSummaryAsync(CancellationToken.None);
+        await LoadMeetingAsync();
+    }
 
     /// <summary>
     /// 周期提示刷新（非关键，失败静默）。async Task 版本，避免裸 async void 直接冒泡异常；
@@ -238,6 +308,103 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
         var result = await _reportService.GetCycleRangeAsync(SelectedYear, SelectedMonth);
         if (result.IsSuccess)
             CycleRangeText = result.Value.Display;
+        await RefreshGenerationStateAsync();
+    }
+
+    /// <summary>读取当前年月月报生成状态（nc_biz_monthly_reports，按年月一条）。</summary>
+    private async Task RefreshGenerationStateAsync()
+    {
+        if (SelectedYear <= 0 || SelectedMonth is < 1 or > 12)
+            return;
+
+        var result = await _reportService.GetAsync(SelectedYear, SelectedMonth);
+        if (result.IsFailure)
+        {
+            IsGenerated = false;
+            GenerateStatusText = "读取生成状态失败";
+            return;
+        }
+
+        var report = result.Value;
+        if (report is null || report.Id <= 0)
+        {
+            IsGenerated = false;
+            GenerateStatusText = $"尚未生成 {SelectedYear}年{SelectedMonth}月 月报";
+            return;
+        }
+
+        IsGenerated = true;
+        var by = string.IsNullOrWhiteSpace(report.GeneratedBy) ? string.Empty : $"（{report.GeneratedBy}）";
+        GenerateStatusText = $"已生成：{report.GeneratedAt:yyyy-MM-dd HH:mm}{by}";
+    }
+
+    /// <summary>生成当前年月月报（不覆盖已有记录；已存在时提示用「覆盖生成」）。</summary>
+    [RelayCommand]
+    private async Task GenerateMonthlyAsync()
+    {
+        if (IsGenerated)
+        {
+            await ShowErrorAsync($"{SelectedYear}年{SelectedMonth}月 月报已生成，如需重新统计请使用「覆盖生成」");
+            return;
+        }
+        await GenerateReportAsync(overwrite: false);
+    }
+
+    /// <summary>覆盖生成：先确认，再删除该年月全部乡镇记录并按当前数据重算。</summary>
+    [RelayCommand]
+    private async Task OverwriteMonthlyAsync()
+    {
+        var confirmed = await _dialogService.DisplayAlertAsync(
+            "覆盖生成",
+            $"覆盖生成会先删除 {SelectedYear}年{SelectedMonth}月 的全部乡镇月报记录，再按当前数据重新统计。\n\n确定继续吗？",
+            "覆盖生成", "取消");
+        if (!confirmed)
+            return;
+
+        await GenerateReportAsync(overwrite: true);
+    }
+
+    private async Task GenerateReportAsync(bool overwrite)
+    {
+        var year = SelectedYear;
+        var month = SelectedMonth;
+        var town = SelectedTown == "全部" ? "" : SelectedTown;
+
+        await ExecuteAsync(async ct =>
+        {
+            var existing = await _reportService.GetAsync(year, month, ct);
+            if (existing.IsFailure)
+            {
+                await ShowErrorAsync(existing.Message);
+                return;
+            }
+            if (existing.Value is not null && !overwrite)
+            {
+                await RefreshGenerationStateAsync();
+                await ShowErrorAsync($"{year}年{month}月 月报已生成，如需重新统计请使用「覆盖生成」");
+                return;
+            }
+
+            var result = await _reportService.GenerateAsync(year, month, town, ct);
+            if (result.IsFailure)
+            {
+                await ShowErrorAsync(result.Message);
+                return;
+            }
+
+            await RefreshGenerationStateAsync();
+            await LoadSummaryAsync(ct);
+            History.SearchCommand.Execute(null);
+
+            var report = result.Value;
+            if (report is not null)
+            {
+                await _dialogService.DisplayAlertAsync(
+                    "提示",
+                    $"{report.Year}年{report.Month}月 月报已生成（在保 {report.TotalArchives} 户，新增 {report.NewArchives}，停保 {report.StoppedArchives}）",
+                    "确定");
+            }
+        }, "正在生成月报...");
     }
 
     public override async Task OnAppearingAsync()
@@ -255,6 +422,7 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
             }
         }
         await RefreshCycleRangeAsync();
+        await LoadSummaryAsync(CancellationToken.None);
         await LoadMeetingAsync();
         // 报表历史首屏加载（历史 VM 此前从未被任何页面绑定，属死代码复活；失败不阻塞主流程）
         if (History.TotalCount == 0)
@@ -696,6 +864,50 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
             .Replace("\r", "\n", StringComparison.Ordinal)
             .Trim();
 
+    /// <summary>会议记录卡片「编辑出席/缺席」：打开弹窗回填最近一次历史（不续接其他操作）。</summary>
+    [RelayCommand]
+    private async Task EditAttendanceAsync()
+    {
+        var town = SelectedTown == "全部" ? "" : SelectedTown;
+        await OpenAttendancePopupAsync(town);
+    }
+
+    /// <summary>
+    /// 会议记录卡片「保存会议记录」：保存时间/主持人/记录人/申请类别与当前出席/缺席。
+    /// 出席/缺席历史由弹窗确认时一并写入（与 Web 端保存会议记录口径一致）。
+    /// </summary>
+    [RelayCommand]
+    private async Task SaveMeetingAsync()
+    {
+        var year = SelectedYear;
+        var month = SelectedMonth;
+        var town = SelectedTown == "全部" ? "" : SelectedTown;
+        var meeting = new MonthlyMeeting
+        {
+            Year = year,
+            Month = month,
+            Town = town,
+            MeetingTime = MeetingTime?.Trim() ?? string.Empty,
+            Host = Host?.Trim() ?? string.Empty,
+            Recorder = Recorder?.Trim() ?? string.Empty,
+            Attendees = NormalizeLineBreaks(Attendees),
+            Absentees = NormalizeLineBreaks(Absentees),
+            ApplyCategory = ApplyCategory?.Trim() ?? string.Empty
+        };
+
+        await ExecuteAsync(async ct =>
+        {
+            var result = await _reportService.SaveMeetingAsync(meeting, ct);
+            if (result.IsFailure)
+            {
+                await ShowErrorAsync(result.Message);
+                return;
+            }
+            await LoadMeetingAsync();
+            await _dialogService.DisplayAlertAsync("提示", "会议记录已保存", "确定");
+        }, "正在保存会议记录...");
+    }
+
     /// <summary>
     /// 弹窗确认：保存本期会议记录与出席/缺席历史，然后继续原操作
     /// </summary>
@@ -766,6 +978,19 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
 /// <summary>
 /// 月报表表单勾选项（勾选列表 + 标签）
 /// </summary>
+/// <summary>
+/// 月报表单业务分组（CollectionView IsGrouped 数据源；与 Web 端月报中心分组标题一致）。
+/// </summary>
+public sealed class MonthlyFormGroup : ObservableCollection<MonthlyFormOption>
+{
+    public string Title { get; }
+
+    public MonthlyFormGroup(string title)
+    {
+        Title = title;
+    }
+}
+
 public partial class MonthlyFormOption : ObservableObject
 {
     public string FormKey { get; }

@@ -1758,7 +1758,7 @@ public partial class MonthlyReportService
     /// <summary>
     /// 变更链分类施保减发行（施保金减发数据源之二：nc_biz_change_records 挂旧档，
     /// 户主/地址/类别/原现户月取旧档，死亡成员取 nc_biz_death_records；
-    /// 取数带互斥守卫——该链已有保障金变更登记记录时不出行，见 GetShiBaoReductionRowsAsync 注释）
+    /// 不与保障金变更登记互斥——分类施保减发独立进行，见 GetShiBaoReductionRowsAsync 注释）
     ///
     /// 理由/成员/类别/原低保金四项一律取"链主变更记录"（Main*）与"变更前后分类"（Old/NewClassification）：
     /// 分类施保减除/分类施保变更是附属记录，自身不带原因语义，禁止拿它当理由（曾硬编码"户主死亡"致
@@ -1773,6 +1773,8 @@ public partial class MonthlyReportService
         public string? ApplicantName { get; set; }
         public string? ApplicantIdCard { get; set; }
         public string? ClassificationResult { get; set; }
+        /// <summary>旧档户籍类型：旧分类为空时兜底判断城乡（农保/城保）</summary>
+        public string? HukouType { get; set; }
         public string? Address { get; set; }
         public string? District { get; set; }
         public string? Town { get; set; }

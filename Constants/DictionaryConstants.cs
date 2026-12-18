@@ -209,8 +209,9 @@ public static class DictionaryConstants
         /// 分类施保减法记录（原分类施保不再享受，挂旧档）。
         /// 2026-10 起不限定"户主死亡进渐退期"：经济复核/成员变更/户主死亡三分支的分类施保金额减少一律登记
         /// （change_reason_type='分类施保变更'；历史记录为 '分类施保减除'）。
-        /// 月报去向由互斥守卫决定——该链无保障金变更登记记录时进「分类施保金减发人员表」，
-        /// 否则并入「保障金增发/减发表」同行理由列，见 MonthlyReportService.GetShiBaoReductionRowsAsync。
+        /// 月报去向：始终进「分类施保金减发人员表」；若同链还有保障金变更登记，
+        /// 「保障金增发/减发表」同行理由列也会注明分类施保 原→现（两表各自反映自身口径），
+        /// 见 MonthlyReportService.GetShiBaoReductionRowsAsync。
         /// </summary>
         public const string CLASSIFIED_SUBSIDY_REDUCE = "ClassifiedSubsidyReduce";
 
