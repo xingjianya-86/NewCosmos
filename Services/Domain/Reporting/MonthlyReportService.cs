@@ -634,7 +634,9 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 Town = string.IsNullOrWhiteSpace(item.ReportTown) ? item.Town ?? "" : item.ReportTown!,
                 Community = string.IsNullOrWhiteSpace(item.ReportCommunity) ? item.Community ?? "" : item.ReportCommunity!,
                 FamilySize = (item.FamilySize ?? 0).ToString(),
-                Classification = ClassificationConstants.ConvertToMajorCategoryName(categoryCode),
+                Classification = ClassificationConstants.IsCodeSubsistence(categoryCode)
+                    ? FormatSubsistenceCategoryLabel(ClassificationConstants.IsCodeRural(categoryCode))
+                    : ClassificationConstants.ConvertToMajorCategoryName(categoryCode),
                 CategoryCode = categoryCode,
                 IsRural = ClassificationConstants.IsCodeRural(categoryCode),
                 ReasonDetail = item.ApplicationReasonDetail ?? "",
@@ -1437,28 +1439,38 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 ? ""
                 : IdCardValidator.ExtractBirthDate(item.HeadIdCard)?.ToString("yyyy-MM-dd") ?? "";
             var categoryCode = item.ClassificationResult ?? "";
-            var display = ClassificationConstants.ConvertToMajorCategoryName(categoryCode);
+            var isRural = ClassificationConstants.IsCodeRural(categoryCode);
+            var baseDisplay = ClassificationConstants.ConvertToMajorCategoryName(categoryCode);
+            // 保障金减发表：低保对象按城乡写农保/城保；保障金增发表保持原口径
+            var display = !increase && ClassificationConstants.IsCodeSubsistence(categoryCode)
+                ? FormatSubsistenceCategoryLabel(isRural)
+                : baseDisplay;
             var enjoy = dateMap.TryGetValue(item.HeadIdCard ?? "", out var dt) ? dt : cycleEnd.ToString("yyyy-MM-dd");
 
-            // 减发理由按变更类型区分：经济复核=收入变化（增发=收入减少/减发=收入增加）；
-            // 有死亡成员的减发，组合"家庭人员死亡，死亡人员{姓名}，经过经济复核收入增加"；
-            // 户主死亡=成员死亡；保障金变更登记=登记说明（含分支来源）；其他/空保留原文
-            var reason = isRegistration
-                ? item.ChangeReason ?? ""
-                : item.ChangeReasonType switch
-                {
-                    ChangeReasonTypeConstants.EconomicReview when !increase
-                        && deceasedMap.TryGetValue(item.HeadIdCard ?? "", out var di) && !string.IsNullOrEmpty(di.Names)
-                        => $"家庭人员死亡，死亡人员{di.Names}，经过经济复核收入增加",
-                    ChangeReasonTypeConstants.EconomicReview => increase ? "收入减少" : "收入增加",
-                    ChangeReasonTypeConstants.HeadDeceased => "成员死亡",
-                    var other => string.IsNullOrWhiteSpace(other) ? item.ChangeReason ?? "" : other
-                };
+            string reason;
+            if (!increase)
+            {
+                // 保障金减发表理由只保留简短原因类型（如“人员死亡”），不输出完整登记说明；
+                // 分类施保变动说明也不再追加到减发理由列（由分类施保金减发表单独承载）。
+                var hasDeceased = deceasedMap.TryGetValue(item.HeadIdCard ?? "", out var di)
+                    && !string.IsNullOrEmpty(di.Names);
+                reason = ResolveDecreaseReason(item, isRegistration, hasDeceased);
+            }
+            else
+            {
+                // 保障金增发表原口径不变
+                reason = isRegistration
+                    ? item.ChangeReason ?? ""
+                    : item.ChangeReasonType switch
+                    {
+                        ChangeReasonTypeConstants.EconomicReview => "收入减少",
+                        ChangeReasonTypeConstants.HeadDeceased => "成员死亡",
+                        var other => string.IsNullOrWhiteSpace(other) ? item.ChangeReason ?? "" : other
+                    };
+            }
 
-            // 分类施保变动同时写入本行理由列（表格结构与模板占位符不改，只改取数规则）：
-            // 本行按户月保障金差出行，分类施保变动作为补充说明；分类施保减发表仍独立列出同一笔减发
-            //（该表按分类施保金额口径完整取数，两表各自反映自身金额）。
-            if (oldClassified != newClassified)
+            // 分类施保变动说明只保留在增发表理由列；减发表理由保持简短原因类型。
+            if (increase && oldClassified != newClassified)
             {
                 var classifiedDiff = global::System.Math.Abs(newClassified - oldClassified);
                 var classifiedText = $"分类施保 原{oldClassified:F2}元 → 现{newClassified:F2}元"
@@ -1499,7 +1511,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 // 原家庭人口：同链变更前（Before）快照，含已死亡/已迁出成员；无则死亡前快照兜底
                 OldFamilySize = originalFamilySize.ToString(),
                 CategoryCode = categoryCode,
-                IsRural = ClassificationConstants.IsCodeRural(categoryCode)
+                IsRural = isRural
             });
         }
         return Result.Success(outRows);
@@ -1910,7 +1922,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
             var isRural = ClassificationConstants.IsCodeRural(oldCode)
                 || (string.IsNullOrEmpty(oldCode) && ClassificationConstants.HukouType.IsHukouRural(red.HukouType ?? ""));
             var category = string.IsNullOrEmpty(oldCode) || ClassificationConstants.IsCodeSubsistence(oldCode)
-                ? FormatShiBaoSubsistenceCategory(isRural)
+                ? FormatSubsistenceCategoryLabel(isRural)
                 : ClassificationConstants.ConvertToMajorCategoryName(oldCode);
 
             rows.Add(new MonthlyShiBaoRow
@@ -1933,12 +1945,60 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         return Result.Success(rows);
     }
 
-    /// <summary>施保金减发表低保对象类别文案：按城乡写农保/城保（非低保对象另保留原大类文案）</summary>
-    private const string ShiBaoRuralCategory = "农保";
-    private const string ShiBaoUrbanCategory = "城保";
+    /// <summary>低保对象类别文案：按城乡写农保/城保（非低保对象另保留原大类文案）</summary>
+    private const string RuralCategoryLabel = "农保";
+    private const string UrbanCategoryLabel = "城保";
 
-    private static string FormatShiBaoSubsistenceCategory(bool isRural)
-        => isRural ? ShiBaoRuralCategory : ShiBaoUrbanCategory;
+    private static string FormatSubsistenceCategoryLabel(bool isRural)
+        => isRural ? RuralCategoryLabel : UrbanCategoryLabel;
+
+    /// <summary>
+    /// 保障金减发表理由：只保留简短原因类型（户主/成员死亡统一为「人员死亡」），
+    /// 不再输出「保障金变更登记（…）：户月保障金 原…→现…」整段登记说明。
+    /// </summary>
+    private static string ResolveDecreaseReason(AmountChangeRow item, bool isRegistration, bool hasDeceased)
+    {
+        var changeType = item.ChangeReasonType ?? string.Empty;
+        var raw = item.ChangeReason ?? string.Empty;
+
+        if (string.Equals(changeType, ChangeReasonTypeConstants.HeadDeceased, StringComparison.Ordinal)
+            || raw.Contains("死亡", StringComparison.Ordinal))
+        {
+            return "人员死亡";
+        }
+        if (string.Equals(changeType, ChangeReasonTypeConstants.EconomicReview, StringComparison.Ordinal))
+        {
+            return hasDeceased ? "人员死亡" : "收入增加";
+        }
+        if (string.Equals(changeType, ChangeReasonTypeConstants.MemberChange, StringComparison.Ordinal))
+        {
+            return "成员变更";
+        }
+        if (raw.Contains("经济复核", StringComparison.Ordinal))
+        {
+            return hasDeceased ? "人员死亡" : "收入增加";
+        }
+        if (raw.Contains("成员变更", StringComparison.Ordinal))
+        {
+            return "成员变更";
+        }
+        if (isRegistration)
+        {
+            // 登记记录未命中上述分支（如其他调整原因）：仅写简短类别，不输出整段登记说明
+            return "保障金调整";
+        }
+        if (!string.IsNullOrWhiteSpace(changeType))
+        {
+            return changeType.Trim();
+        }
+
+        raw = raw.Replace("\r", " ").Replace("\n", " ").Trim();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+        return raw.Length <= 20 ? raw : $"{raw[..20]}…";
+    }
 
     /// <summary>
     /// 理由/成员映射的链主变更原因类型（分类施保减除/分类施保变更/保障金变更登记为附属记录，不入此列）。

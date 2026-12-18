@@ -36,8 +36,8 @@
 		<ApplicationId>com.newcosmos.app</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>2.14.20261218</ApplicationDisplayVersion>
-		<ApplicationVersion>214261218</ApplicationVersion>
+		<ApplicationDisplayVersion>2.15.20261218</ApplicationDisplayVersion>
+		<ApplicationVersion>215261218</ApplicationVersion>
 
 		<!-- MSIX Packaging -->
 		<WindowsPackageType Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">None</WindowsPackageType>
