@@ -76,26 +76,6 @@ public partial class UnifiedReprintViewModel
     /// <summary>分类筛选选项（"全部" + 各域显示名，构造时按 Providers 顺序生成）</summary>
     public List<string> DomainFilterOptions { get; }
 
-    /// <summary>输出分类选项：按档案分类（默认整档）/ 变动文书（DocumentOperationCategories 单独出变动模板）</summary>
-    public List<string> OutputCategoryOptions { get; } = new() { "按档案分类", "变动文书" };
-
-    /// <summary>输出分类索引（0=按档案分类，1=变动文书）</summary>
-    [ObservableProperty]
-    private int _outputCategoryIndex;
-
-    partial void OnOutputCategoryIndexChanged(int value)
-    {
-        // 已选中记录时切换输出分类 → 立即重建模板列表
-        //（ArchiveSet 域 / 动态域文书清单两种情况都要重建）
-        if (SelectedRecord is { } rec)
-        {
-            if (IsArchiveSetMode)
-                _ = PrepareArchiveSetAsync(rec);
-            else if (ShowDynamicDocs)
-                _ = PrepareDynamicDocsAsync(rec);
-        }
-    }
-
     /// <summary>当前分类筛中的域（null=全部）</summary>
     private IReprintDomainProvider? ActiveDomainFilter =>
         DomainFilterIndex > 0 && DomainFilterIndex <= _providers.Count ? _providers[DomainFilterIndex - 1] : null;
@@ -317,13 +297,6 @@ public partial class UnifiedReprintViewModel
 
     /// <summary>文书清单面板（输出分类/模板 + 打印设置/预览/打印）可见：ArchiveSet 域或动态域文书准备成功</summary>
     public bool ShowDocsPanel => IsArchiveSetMode || ShowDynamicDocs;
-
-    /// <summary>
-    /// 当前记录域支持「变动文书」输出分类（仅低收入人口域 FamilyApplication/EconomicReview）。
-    /// false 时隐藏输出分类下拉——高龄/临救等域没有变动文书，选了也只会被 ArchiveOutput 域护栏忽略。
-    /// </summary>
-    [ObservableProperty]
-    private bool _supportsDocMode;
 
     partial void OnShowDynamicDocsChanged(bool value) => OnPropertyChanged(nameof(ShowDocsPanel));
 
@@ -612,10 +585,8 @@ public partial class UnifiedReprintViewModel
                     break;
                 case ReprintDomainMode.DynamicRecord:
                     await PrepareDynamicAsync(record);
-                    // 进入动态记录默认输出分类「变动文书」（此刻 ShowDynamicDocs=false，
-                    // 赋值触发的 OnOutputCategoryIndexChanged 重备条件不命中，无自循环）
-                    if (OutputCategoryIndex != 1) OutputCategoryIndex = 1;
-                    // 文书清单（输出分类/模板/预览）：低收入域字段构建同源；失败静默降级，留痕不受影响
+                    // 统一适用模板清单（主表 + 变动文书 + 状态专项 + 整档材料）：低收入域字段构建同源；
+                    // 失败静默降级，留痕不受影响
                     await PrepareDynamicDocsAsync(record);
                     break;
             }
@@ -667,16 +638,17 @@ public partial class UnifiedReprintViewModel
         // 近亲属备案对数据：补打两表"每对一页"行数据（显式携带，不依赖档案制作页的静态残留）
         PrintNavigationData.NearRelativePairs = payload.NearRelativePairs;
 
-        // 「变动文书」仅低收入人口域（FamilyApplication/动态记录）可用；
-        // 普惠高龄/临时救助等 ArchiveSet 域切换时强制复位，防上一条记录的分类残留（防跨记录残留）。
-        SupportsDocMode = payload.DomainKey is "FamilyApplication" or "EconomicReview";
-        if (!SupportsDocMode && OutputCategoryIndex != 0)
-            OutputCategoryIndex = 0; // 触发一次重备（SelectedRecord 已就位，幂等）
-
-        PrintNavigationData.OutputCategories = SupportsDocMode && OutputCategoryIndex == 1
-            ? ArchiveCategoryResolver.DocumentOperationCategories
+        // 统一适用模板清单仅低收入人口域 / 动态管理记录文书清单启用；
+        // 普惠高龄/临时救助等 ArchiveSet 域按各自整档分类加载（复位防跨记录残留）。
+        var supportsUnifiedCatalog = payload.DomainKey is "FamilyApplication" or "EconomicReview";
+        PrintNavigationData.UseUnifiedTemplateCatalog = supportsUnifiedCatalog;
+        PrintNavigationData.UnifiedTemplateCatalogProfile = supportsUnifiedCatalog
+            ? (IsDynamicMode
+                ? ArchiveTemplateCatalog.ProfileDynamicRecord
+                : ArchiveTemplateCatalog.ProfileFamilyApplication)
             : null;
-        // 其余文书模式字段逐条显式赋值（含置 null），与 OutputCategories 同一口径防残留
+        // 统一清单不再用二选一的输出分类；其余文书模式字段逐条显式赋值（含置 null）防残留
+        PrintNavigationData.OutputCategories = null;
         PrintNavigationData.OperationOverride = null;
         PrintNavigationData.TemplateDocTypeFilter = null;
         PrintNavigationData.PrefilterDocTypes = null;
@@ -684,8 +656,8 @@ public partial class UnifiedReprintViewModel
 
     /// <summary>
     /// 动态管理记录的文书清单准备：用低收入人口域字段构建（全档字段，含渐退审批表分项句）
-    /// 填充 PrintNavigationData 与 Output，使动态域不离开本域即可输出变动文书。
-    /// 默认输出分类「变动文书」在选中记录时设置（见 PrepareSelectedRecordAsync）；此处尊重当前 OutputCategoryIndex。
+    /// 填充 PrintNavigationData 与 Output，使动态域不离开本域即可输出变动文书/状态专项。
+    /// 统一清单档位在 ApplyArchivePayloadToNav 中按 IsDynamicMode 设为 DynamicRecord（默认勾主表/变动/状态专项）。
     /// 准备失败静默降级为 Warn 日志——留痕补打是该域主功能，不被文书面板打断。
     /// </summary>
     private async Task PrepareDynamicDocsAsync(ReprintArchiveItem record)
@@ -809,6 +781,8 @@ public partial class UnifiedReprintViewModel
         Output.PdfFilePath = string.Empty;
         Output.HasPdf = false;
         PrintNavigationData.OutputCategories = null;
+        PrintNavigationData.UseUnifiedTemplateCatalog = false;
+        PrintNavigationData.UnifiedTemplateCatalogProfile = null;
         ShowDynamicDocs = false; // 切换记录/分支后文书清单需重新准备
     }
 

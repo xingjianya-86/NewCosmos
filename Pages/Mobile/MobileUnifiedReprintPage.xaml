@@ -165,8 +165,6 @@
 
                 <Border Style="{StaticResource MobileCard}" Padding="12" IsVisible="{Binding ShowDocsPanel}" BackgroundColor="White">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="输出分类" Style="{StaticResource MobileSectionTitle}" Margin="0" IsVisible="{Binding SupportsDocMode}" />
-                        <Picker ItemsSource="{Binding OutputCategoryOptions}" SelectedIndex="{Binding OutputCategoryIndex}" IsVisible="{Binding SupportsDocMode}" HeightRequest="40" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label Text="模板清单（勾选后批量执行，点模板名预览）" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center" />
                             <Button Grid.Column="1" Text="全选 / 取消" FontSize="13" Padding="10,0" HeightRequest="32" CornerRadius="8"
@@ -182,6 +180,8 @@
                                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="0,2">
                                             <Switch IsToggled="{Binding IsSelected, Mode=TwoWay}" OnColor="{StaticResource MobilePrimary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center" />
                                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding GroupLabel}" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource MobileTextTertiary}"
+                                                       IsVisible="{Binding IsGroupStart}" />
                                                 <Label Text="{Binding Name}" FontSize="14" TextColor="{StaticResource MobileTextPrimary}" LineBreakMode="TailTruncation">
                                                     <Label.GestureRecognizers>
                                                         <TapGestureRecognizer Command="{Binding BindingContext.SelectPreviewTemplateCommand, Source={x:Reference Root}}"

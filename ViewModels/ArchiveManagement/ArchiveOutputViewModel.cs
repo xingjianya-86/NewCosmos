@@ -413,7 +413,8 @@ public partial class ArchiveOutputViewModel : ViewModelBase
         $"{PrintNavigationData.BusinessType}|{PrintNavigationData.BusinessId}|{PrintNavigationData.Classification}|" +
         $"{PrintNavigationData.Status}|{PrintNavigationData.FieldData?.Count}|{PrintNavigationData.FieldData?.GetValueOrDefault(FieldKeys.FAMILY_LAND_AREA)}|" +
         $"{PrintNavigationData.SupporterTableData?.Count}|{string.Join(';', PrintNavigationData.OutputCategories ?? [])}|" +
-        $"{PrintNavigationData.OperationOverride}|{PrintNavigationData.TemplateDocTypeFilter?.Length}|{PrintNavigationData.PrefilterDocTypes?.Length}";
+        $"{PrintNavigationData.OperationOverride}|{PrintNavigationData.TemplateDocTypeFilter?.Length}|{PrintNavigationData.PrefilterDocTypes?.Length}|" +
+        $"{PrintNavigationData.UseUnifiedTemplateCatalog}|{PrintNavigationData.UnifiedTemplateCatalogProfile}";
 
     private async Task InitializeCoreAsync()
     {
@@ -439,13 +440,26 @@ public partial class ArchiveOutputViewModel : ViewModelBase
         var businessId = PrintNavigationData.BusinessId;
         var fieldData = PrintNavigationData.FieldData;
         var supporterData = PrintNavigationData.SupporterTableData;
-
-        var categories = outCats is { Length: > 0 } ? outCats
-            : GetCategoriesByBusinessType(businessType, operationOverride);
         var classification = PrintNavigationData.Classification;
-        IsTemplateFilterMode = docTypeFilter is { Length: > 0 };
+        var status = PrintNavigationData.Status;
+        var isTemplateFilterMode = docTypeFilter is { Length: > 0 };
+
+        // 补打中心统一适用模板清单：整档材料 + 变动文书 + 状态专项并集一次加载；
+        // 仅补打中心设置 UseUnifiedTemplateCatalog，档案制作/仅出文书/白名单工作流走原分支不受影响。
+        var unifiedCatalog = docModeAllowed && PrintNavigationData.UseUnifiedTemplateCatalog && !isTemplateFilterMode;
+        var unifiedProfile = unifiedCatalog ? PrintNavigationData.UnifiedTemplateCatalogProfile : null;
+        var categoryGroups = unifiedCatalog
+            ? ArchiveTemplateCatalog.ResolveGroups(businessType, classification, operationOverride, status)
+            : null;
+
+        var categories = categoryGroups is not null
+            ? categoryGroups.All
+            : outCats is { Length: > 0 } ? outCats
+                : GetCategoriesByBusinessType(businessType, operationOverride);
+        IsTemplateFilterMode = isTemplateFilterMode;
         IsDocumentMode = !IsTemplateFilterMode
-            && (outCats is { Length: > 0 }
+            && (unifiedCatalog
+                || outCats is { Length: > 0 }
                 || operationOverride != null
                 || preselectDocTypes is { Length: > 0 });
         var isDocumentMode = IsDocumentMode;
@@ -532,18 +546,28 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                     continue;
 
                 var config = ResolveTemplateConfig(t.ConfigJson, classification);
+                var groupKey = categoryGroups is not null
+                    ? ArchiveTemplateCatalog.ResolveGroup(t.Categories, categoryGroups)
+                    : ArchiveTemplateCatalog.GroupDefault;
                 var item = new TemplateSelectItem
                 {
                     TemplateId = t.Id,
                     Name = t.Name,
                     DocType = t.DocType,
                     FileType = t.FileType,
-                    IsSelected = true,
+                    IsSelected = categoryGroups is null
+                                 || ArchiveTemplateCatalog.IsDefaultSelected(
+                                     unifiedProfile, groupKey, t.Categories, categoryGroups, t.DocType),
                     BaseCopies = config.Copies,
                     IsDirectoryTemplate = config.IsDirectory,
                     DirectoryDateField = config.DirectoryDateField,
                     IsCoverTemplate = TemplateDocTypes.IsCover(t.DocType),
-                    SortOrder = t.SortOrder
+                    SortOrder = t.SortOrder,
+                    GroupKey = categoryGroups is not null ? groupKey : string.Empty,
+                    GroupLabel = categoryGroups is not null ? ArchiveTemplateCatalog.GetGroupLabel(groupKey) : string.Empty,
+                    GroupSort = categoryGroups is not null
+                        ? ArchiveTemplateCatalog.GetGroupSort(unifiedProfile, groupKey)
+                        : 9
                 };
 
                 // 适用性门槛（单点：TemplateApplicability，按文档类型+数据事实）：
@@ -596,21 +620,41 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                         IsDirectoryTemplate = surveyConfig.IsDirectory,
                         DirectoryDateField = surveyConfig.DirectoryDateField,
                         IsCoverTemplate = TemplateDocTypes.IsCover(t.DocType),
-                        SortOrder = t.SortOrder
+                        SortOrder = t.SortOrder,
+                        GroupKey = categoryGroups is not null ? ArchiveTemplateCatalog.GroupArchive : string.Empty,
+                        GroupLabel = categoryGroups is not null ? ArchiveTemplateCatalog.LabelArchive : string.Empty,
+                        GroupSort = categoryGroups is not null
+                            ? ArchiveTemplateCatalog.GetGroupSort(unifiedProfile, ArchiveTemplateCatalog.GroupArchive)
+                            : 9
                     });
                     addedSurveyIds.Add(t.Id);
                 }
             }
 
-            // 排序：封面 → 目录 → 其余（按 sort_order）；不适用模板不入列表
-            var coverTemplates = Templates.Where(t => t.IsCoverTemplate && t.IsApplicable).ToList();
-            var directoryTemplates = Templates.Where(t => t.IsDirectoryTemplate && !t.IsCoverTemplate && t.IsApplicable).ToList();
-            var otherTemplates = Templates.Where(t => !t.IsDirectoryTemplate && !t.IsCoverTemplate && t.IsApplicable)
-                                          .OrderBy(t => t.SortOrder).ToList();
+            // 排序：统一清单按分组排序位（组内封面 → 目录 → 其余/按 sort_order）；
+            // 原路径保持封面 → 目录 → 其余（按 sort_order）。不适用模板不入列表。
+            List<TemplateSelectItem> orderedTemplates;
+            if (categoryGroups is not null)
+            {
+                orderedTemplates = Templates
+                    .Where(t => t.IsApplicable)
+                    .OrderBy(t => t.GroupSort)
+                    .ThenBy(t => t.IsCoverTemplate ? 0 : t.IsDirectoryTemplate ? 1 : 2)
+                    .ThenBy(t => t.SortOrder)
+                    .ThenBy(t => t.Name, StringComparer.Ordinal)
+                    .ToList();
+            }
+            else
+            {
+                var coverTemplates = Templates.Where(t => t.IsCoverTemplate && t.IsApplicable).ToList();
+                var directoryTemplates = Templates.Where(t => t.IsDirectoryTemplate && !t.IsCoverTemplate && t.IsApplicable).ToList();
+                var otherTemplates = Templates.Where(t => !t.IsDirectoryTemplate && !t.IsCoverTemplate && t.IsApplicable)
+                                              .OrderBy(t => t.SortOrder).ToList();
+                orderedTemplates = coverTemplates.Concat(directoryTemplates).Concat(otherTemplates).ToList();
+            }
+
             Templates.Clear();
-            foreach (var t in coverTemplates) Templates.Add(t);
-            foreach (var t in directoryTemplates) Templates.Add(t);
-            foreach (var t in otherTemplates) Templates.Add(t);
+            foreach (var t in orderedTemplates) Templates.Add(t);
 
             // 检查赡养费承诺书模板是否适用（无赡养人时跳过）
             var supporterTemplate = Templates.FirstOrDefault(t => TemplateDocTypes.IsSupporterPledge(t.DocType));
@@ -646,7 +690,12 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                         IsSelected = hasReport,
                         IsApplicable = hasReport,
                         BaseCopies = 1,
-                        SortOrder = 999
+                        SortOrder = 999,
+                        GroupKey = categoryGroups is not null ? ArchiveTemplateCatalog.GroupArchive : string.Empty,
+                        GroupLabel = categoryGroups is not null ? ArchiveTemplateCatalog.LabelArchive : string.Empty,
+                        GroupSort = categoryGroups is not null
+                            ? ArchiveTemplateCatalog.GetGroupSort(unifiedProfile, ArchiveTemplateCatalog.GroupArchive)
+                            : 9
                     });
                 }
             }
@@ -706,7 +755,12 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                         FileType = changeNotice.FileType,
                         IsSelected = true,
                         BaseCopies = config.Copies,
-                        SortOrder = 800
+                        SortOrder = 800,
+                        GroupKey = categoryGroups is not null ? ArchiveTemplateCatalog.GroupChange : string.Empty,
+                        GroupLabel = categoryGroups is not null ? ArchiveTemplateCatalog.LabelChange : string.Empty,
+                        GroupSort = categoryGroups is not null
+                            ? ArchiveTemplateCatalog.GetGroupSort(unifiedProfile, ArchiveTemplateCatalog.GroupChange)
+                            : 9
                     });
                     _logger.LogBusiness("告知书已追加入输出清单",
                         ("ApplicationId", factsBusinessId),
@@ -754,11 +808,21 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                 }
             }
 
+            // 统一清单：标记每组首行（XAML 在该行前显示分组标题）。
+            if (categoryGroups is not null)
+            {
+                for (var i = 0; i < Templates.Count; i++)
+                {
+                    Templates[i].IsGroupStart = i == 0
+                        || !string.Equals(Templates[i - 1].GroupKey, Templates[i].GroupKey, StringComparison.Ordinal);
+                }
+            }
+
             if (Templates.Count > 0)
             {
                 SelectedPreviewTemplate = Templates.FirstOrDefault(t => t.IsSelected) ?? Templates[0];
                 var totalBaseCopies = Templates.Where(x => x.IsSelected).Sum(x => x.BaseCopies);
-                var dirCount = directoryTemplates.Count;
+                var dirCount = Templates.Count(t => t.IsDirectoryTemplate && !t.IsCoverTemplate);
                 StatusText = IsTemplateFilterMode
                     ? $"仅出文书：{Templates.Count} 个模板"
                     : isDocumentMode
@@ -1259,6 +1323,22 @@ public partial class TemplateSelectItem : ObservableObject
     /// <summary>核查报告状态：已上传 / 未上传</summary>
     [ObservableProperty]
     private string _reportStatus = string.Empty;
+
+    /// <summary>统一适用模板清单分组键（main/change/status/archive；非统一清单为空）。</summary>
+    [ObservableProperty]
+    private string _groupKey = string.Empty;
+
+    /// <summary>统一适用模板清单分组显示名。</summary>
+    [ObservableProperty]
+    private string _groupLabel = string.Empty;
+
+    /// <summary>统一适用模板清单分组排序位。</summary>
+    [ObservableProperty]
+    private int _groupSort;
+
+    /// <summary>是否为本组第一行（补打中心清单在该行前显示分组标题）。</summary>
+    [ObservableProperty]
+    private bool _isGroupStart;
 }
 
 public partial class OutputFileItem : ObservableObject

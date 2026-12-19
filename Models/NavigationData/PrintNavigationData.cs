@@ -62,6 +62,18 @@ public static class PrintNavigationData
     public static string[]? PrefilterDocTypes { get; set; }
 
     /// <summary>
+    /// 补打中心统一适用模板清单模式（true 时按整档材料 + 变动文书 + 状态专项并集加载，
+    /// 不再用 OutputCategories 二选一决定模板可见性）。仅补打中心设置，档案制作/直出工作流不设。
+    /// </summary>
+    public static bool UseUnifiedTemplateCatalog { get; set; }
+
+    /// <summary>
+    /// 统一适用模板清单的入口档位（ArchiveTemplateCatalog.ProfileFamilyApplication / ProfileDynamicRecord），
+    /// 决定分组顺序与默认勾选；未启用统一清单时为 null。
+    /// </summary>
+    public static string? UnifiedTemplateCatalogProfile { get; set; }
+
+    /// <summary>
     /// 是否异地协助模式（true 时输出页隐藏"完成归档"按钮）。
     /// </summary>
     public static bool IsRemoteAssistance { get; set; }
@@ -78,6 +90,8 @@ public static class PrintNavigationData
         OperationOverride = null;
         TemplateDocTypeFilter = null;
         PrefilterDocTypes = null;
+        UseUnifiedTemplateCatalog = false;
+        UnifiedTemplateCatalogProfile = null;
         IsRemoteAssistance = false;
     }
 
@@ -96,6 +110,8 @@ public static class PrintNavigationData
         OutputCategories = null;
         OperationOverride = null;
         PrefilterDocTypes = null;
+        UseUnifiedTemplateCatalog = false;
+        UnifiedTemplateCatalogProfile = null;
         IsRemoteAssistance = false;
     }
 }

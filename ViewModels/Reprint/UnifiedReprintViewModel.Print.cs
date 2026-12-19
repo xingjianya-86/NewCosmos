@@ -870,7 +870,6 @@ public partial class UnifiedReprintViewModel
 
                 // 批量逐户也是记录型入口：先清文书模式上下文，防上一次会话残留污染模板候选集
                 PrintNavigationData.ClearDocumentMode();
-                SupportsDocMode = payload.DomainKey is "FamilyApplication" or "EconomicReview";
                 PrintNavigationData.BusinessType = payload.DomainKey;
                 PrintNavigationData.BusinessId = payload.BusinessId;
                 PrintNavigationData.Classification = payload.Classification;

@@ -191,12 +191,6 @@
                     <!-- ArchiveSet 域 / 动态域文书清单：模板选择（组合 Output） -->
                     <Border Style="{StaticResource CardBorder}" Padding="14" IsVisible="{Binding ShowDocsPanel}" BackgroundColor="White">
                         <VerticalStackLayout Spacing="10">
-                            <Label Text="输出分类" Style="{StaticResource SectionTitleLabel}" Margin="0"
-                                   IsVisible="{Binding SupportsDocMode}"/>
-                            <Picker ItemsSource="{Binding OutputCategoryOptions}"
-                                    SelectedIndex="{Binding OutputCategoryIndex}"
-                                    IsVisible="{Binding SupportsDocMode}"
-                                    HeightRequest="40"/>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <Label Text="模板清单（勾选后批量执行，点模板名预览）" FontSize="14" FontAttributes="Bold"
                                        TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
@@ -210,6 +204,10 @@
                                         <Border Padding="4,4" Margin="0,1"
                                                 BackgroundColor="{Binding IsPreviewTarget, Converter={StaticResource BoolToColorConverter}, ConverterParameter='#E8F0FE|#FFFFFF'}"
                                                 StrokeThickness="0" StrokeShape="RoundRectangle 6">
+                                          <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding GroupLabel}" FontSize="12" FontAttributes="Bold"
+                                                   TextColor="{StaticResource TextTertiary}"
+                                                   IsVisible="{Binding IsGroupStart}"/>
                                             <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
                                                 <Switch IsToggled="{Binding IsSelected, Mode=TwoWay}" OnColor="{StaticResource Primary}" IsEnabled="{Binding IsApplicable}" VerticalOptions="Center"/>
                                                 <Label Grid.Column="1" Text="{Binding Name}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
@@ -237,6 +235,7 @@
                                                         Command="{Binding Source={RelativeSource AncestorType={x:Type UnifiedReprintViewModel}}, Path=Output.PreviewReportCommand}"
                                                         CommandParameter="{Binding .}"/>
                                             </Grid>
+                                          </VerticalStackLayout>
                                         </Border>
                                     </DataTemplate>
                                 </CollectionView.ItemTemplate>
