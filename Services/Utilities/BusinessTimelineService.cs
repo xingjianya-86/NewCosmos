@@ -357,15 +357,18 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
     }
 
     private TimelineResult CalculateALine(int year, int month)
+        => CalculateALineCore(year, month, _holidayService);
+
+    /// <summary>
+    /// A 线（经济复核）周期纯计算：终点 = 本月 10 日（遇周末/节假日提前至上一工作日），
+    /// 起点 = 上月实际终点 + 1 天 —— 相邻月份严格首尾相接，遇周末前移时不产生日期空缺。
+    /// </summary>
+    public static TimelineResult CalculateALineCore(int year, int month, IHolidayService holidayService)
     {
-        var endDay = A_END_DAY;
-        var endDate = new DateTime(year, month, endDay);
-
-        // 遇周末提前到前一个工作日
-        if (!_holidayService.IsWorkDay(endDate))
-            endDate = _holidayService.GetPreviousWorkDay(endDate);
-
-        var startDate = new DateTime(year, month, 1).AddMonths(-1).AddDays(10); // 上月11?
+        var endDate = ResolveALineEndDate(year, month, holidayService);
+        var prevYear = month == 1 ? year - 1 : year;
+        var prevMonth = month == 1 ? 12 : month - 1;
+        var startDate = ResolveALineEndDate(prevYear, prevMonth, holidayService).AddDays(1);
         return new TimelineResult
         {
             Year = year,
@@ -376,46 +379,47 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
         };
     }
 
-    private TimelineResult CalculateBLine(int year, int month)
+    /// <summary>A 线某月实际周期终点：本月 10 日，非工作日提前至上一工作日。</summary>
+    public static DateTime ResolveALineEndDate(int year, int month, IHolidayService holidayService)
     {
-        bool isHolidayAffected = false;
-        var endDay = BusinessCycleHelper.SettleDay;
+        var endDate = new DateTime(year, month, A_END_DAY);
+        if (!holidayService.IsWorkDay(endDate))
+            endDate = holidayService.GetPreviousWorkDay(endDate);
+        return endDate;
+    }
 
-        // 检查结算日前5天至结算日是否有**法定节假日**（如20号结算则检查15~20号）。
-        // 只认法定节假日：周末由下方 GetPreviousWorkDay 统一处理；
-        // 若把周末也算进本窗口，6 天窗口内必含周末 → 惩罚恒触发 → 结算日永远被压到 settle-5。
-        for (int d = Math.Max(1, endDay - 5); d <= endDay; d++)
-        {
-            if (_holidayService.IsLegalHoliday(new DateTime(year, month, d)))
-            {
-                isHolidayAffected = true;
-                endDay = Math.Max(1, endDay - 5);
-                break;
-            }
-        }
+    private TimelineResult CalculateBLine(int year, int month)
+        => CalculateBLineCore(year, month, BusinessCycleHelper.SettleDay, _holidayService);
 
-        var endDate = new DateTime(year, month, endDay);
-        if (!_holidayService.IsWorkDay(endDate))
-            endDate = _holidayService.GetPreviousWorkDay(endDate);
+    /// <summary>
+    /// B 线（业务线）周期纯计算：终点 = 本月结算日（法定节假日提前 5 天、周末/假日再前移至上一工作日），
+    /// 起点 = 上月实际终点 + 1 天 —— 相邻月份严格首尾相接，结算日遇周末/节假日提前时不产生日期空缺。
+    /// 例：结算日 20，2026-12-20 为周日 → 12 月周期终点 12-18；2027-01 周期起点随之为 12-19（而非 12-21）。
+    /// </summary>
+    public static TimelineResult CalculateBLineCore(
+        int year, int month, int settleDay, IHolidayService holidayService)
+    {
+        var endDate = ResolveBLineEndDate(year, month, settleDay, holidayService, out var isHolidayAffected);
+        var prevYear = month == 1 ? year - 1 : year;
+        var prevMonth = month == 1 ? 12 : month - 1;
+        var startDate = ResolveBLineEndDate(prevYear, prevMonth, settleDay, holidayService, out _).AddDays(1);
 
-        // 受理窗口：上月(结算日+1)日~本月结算日（周期起止与 BusinessCycleHelper 同源）
-        var startDate = BusinessCycleHelper.GetStart(year, month);
         // 会议日：本月7日，避开周末
         var meetingDate = new DateTime(year, month, B_MEETING_DAY);
-        if (!_holidayService.IsWorkDay(meetingDate))
-            meetingDate = _holidayService.GetNextWorkDay(meetingDate);
+        if (!holidayService.IsWorkDay(meetingDate))
+            meetingDate = holidayService.GetNextWorkDay(meetingDate);
 
         // 受理截止日：会议前3 个工作日
         var acceptanceDeadline = meetingDate;
         for (int i = 0; i < Math.Abs(B_ACCEPTANCE_DEADLINE_OFFSET); i++)
-            acceptanceDeadline = _holidayService.GetPreviousWorkDay(acceptanceDeadline);
+            acceptanceDeadline = holidayService.GetPreviousWorkDay(acceptanceDeadline);
 
         // 公示期：会议次日 ~ +6天（?天）
-        var publicityStart = _holidayService.GetNextWorkDay(meetingDate);
+        var publicityStart = holidayService.GetNextWorkDay(meetingDate);
         var publicityEnd = publicityStart.AddDays(B_PUBLICITY_DAYS - 1);
 
         // 审核确认日：公示结束次日
-        var auditDate = _holidayService.GetNextWorkDay(publicityEnd);
+        var auditDate = holidayService.GetNextWorkDay(publicityEnd);
 
         return new TimelineResult
         {
@@ -431,6 +435,35 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
             AuditDate = auditDate,
             IsHolidayAffected = isHolidayAffected
         };
+    }
+
+    /// <summary>
+    /// B 线某月实际周期终点：结算日所在窗口 [结算日-5, 结算日] 内有法定节假日则提前 5 天，
+    /// 再遇周末/非工作日提前至上一工作日。只认法定节假日，周末由工作日判定统一处理。
+    /// </summary>
+    public static DateTime ResolveBLineEndDate(
+        int year, int month, int settleDay, IHolidayService holidayService, out bool isHolidayAffected)
+    {
+        isHolidayAffected = false;
+        var endDay = settleDay;
+
+        // 检查结算日前5天至结算日是否有**法定节假日**（如20号结算则检查15~20号）。
+        // 只认法定节假日：周末由下方 GetPreviousWorkDay 统一处理；
+        // 若把周末也算进本窗口，6 天窗口内必含周末 → 惩罚恒触发 → 结算日永远被压到 settle-5。
+        for (int d = Math.Max(1, endDay - 5); d <= endDay; d++)
+        {
+            if (holidayService.IsLegalHoliday(new DateTime(year, month, d)))
+            {
+                isHolidayAffected = true;
+                endDay = Math.Max(1, endDay - 5);
+                break;
+            }
+        }
+
+        var endDate = new DateTime(year, month, endDay);
+        if (!holidayService.IsWorkDay(endDate))
+            endDate = holidayService.GetPreviousWorkDay(endDate);
+        return endDate;
     }
 
     /// <summary>

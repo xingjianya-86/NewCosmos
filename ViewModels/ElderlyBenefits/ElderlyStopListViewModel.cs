@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using NewCosmos.Constants;
 using NewCosmos.Models.Entities;
 using NewCosmos.Models.Requests;
+using NewCosmos.Models.Results;
 using NewCosmos.Services.Core;
 using NewCosmos.Services.Domain.ElderlyBenefits;
 using NewCosmos.ViewModels.Base;
@@ -29,13 +30,21 @@ public partial class ElderlyStopListViewModel : PagedSearchViewModelBase
     [ObservableProperty]
     private ObservableCollection<ElderlyApplication> _applications = new();
 
-    /// <summary>搜索结果 - 当前库记录</summary>
+    /// <summary>搜索结果 - 当前库记录（移动端卡片列表使用）</summary>
     [ObservableProperty]
     private ObservableCollection<ElderlyApplication> _currentSearchResults = new();
 
-    /// <summary>搜索结果 - 导入库记录</summary>
+    /// <summary>搜索结果 - 导入库记录（移动端卡片列表使用）</summary>
     [ObservableProperty]
     private ObservableCollection<ElderlyImportedSearchItem> _importedSearchResults = new();
+
+    /// <summary>
+    /// 桌面端搜索结果单列表数据源：当前库记录在前、导入库记录在后。
+    /// 两类条目共用一个 CollectionView，由 ElderlyStopSearchTemplateSelector 按条目类型选模板，
+    /// 避免两个搜索结果 CollectionView 叠放（上层空列表会拦截下层按钮点击）。
+    /// </summary>
+    [ObservableProperty]
+    private ObservableCollection<object> _searchRows = new();
 
     /// <summary>是否有搜索结果（控制搜索结果列表可见性）</summary>
     [ObservableProperty]
@@ -124,6 +133,7 @@ public partial class ElderlyStopListViewModel : PagedSearchViewModelBase
         var keyword = SearchText?.Trim();
         if (string.IsNullOrEmpty(keyword))
         {
+            SearchRows.Clear();
             CurrentSearchResults.Clear();
             ImportedSearchResults.Clear();
             HasSearchResults = false;
@@ -134,6 +144,7 @@ public partial class ElderlyStopListViewModel : PagedSearchViewModelBase
 
         await ExecuteAsync(async ct =>
         {
+            SearchRows.Clear();
             CurrentSearchResults.Clear();
             ImportedSearchResults.Clear();
             HasDefaultList = false;
@@ -149,6 +160,7 @@ public partial class ElderlyStopListViewModel : PagedSearchViewModelBase
                 foreach (var app in currentResult.Value.Items)
                 {
                     CurrentSearchResults.Add(app);
+                    SearchRows.Add(app);
                 }
             }
             else if (currentResult.IsFailure)
@@ -163,6 +175,7 @@ public partial class ElderlyStopListViewModel : PagedSearchViewModelBase
                 foreach (var item in importedResult.Value)
                 {
                     ImportedSearchResults.Add(item);
+                    SearchRows.Add(item);
                 }
             }
             else if (importedResult.IsFailure)
@@ -268,8 +281,12 @@ public partial class ElderlyStopListViewModel : PagedSearchViewModelBase
     {
         if (app == null) return;
 
-        _logger.LogBusiness("进入普惠高龄停发", ("ApplicationId", app.Id));
-        await NavigateToPageAsync<Pages.ElderlyBenefits.ElderlyStopPage, Models.Entities.ElderlyApplication>(app);
+        await ExecuteAsync(async () =>
+        {
+            _logger.LogBusiness("进入普惠高龄停发", ("ApplicationId", app.Id));
+            await NavigateToPageAsync<Pages.ElderlyBenefits.ElderlyStopPage, Models.Entities.ElderlyApplication>(app);
+            return Result.Success();
+        }, "正在进入停发登记...");
     }
 
     /// <summary>行内「照片」：打开该人员的档案照片（查询/预览/勾选批量推送打印/插入），预填身份证自动检索。</summary>
