@@ -113,7 +113,7 @@ public sealed class ElderlyCertImportRowPreview
     public string CheckStatus { get; set; } = ElderlyCertificationConstants.CheckStatusPass;
     public string? CheckNote { get; set; }
 
-    public bool CanApply => MatchStatus is not (ElderlyCertificationConstants.ImportRowInvalid
+    public bool CanApply => !IsNameMismatch && MatchStatus is not (ElderlyCertificationConstants.ImportRowInvalid
         or ElderlyCertificationConstants.ImportRowUnknown
         or ElderlyCertificationConstants.ImportRowDuplicate);
 

@@ -142,17 +142,15 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         try
         {
             // 先按文件名匹配全部原始行（含后续会被合并的重复提交），候选照片才能带上来源行/时间；
-            // 再做重复合并与名单匹配，最后按四项规则推导认证结果。
+            // 再加载名单，按“身份证 + 姓名”合并同一人的重复提交并核对，最后按四项规则推导认证结果。
             foreach (var row in rows)
                 MatchEvidence(row, index);
-
-            MergeDuplicateRows(rows, warnings);
 
             var tasksResult = await LoadTasksAsync(campaignId, ct);
             if (tasksResult.IsFailure)
                 return Result.Failure<ElderlyCertImportPreview>(tasksResult.ErrorCode!, tasksResult.Message!);
-            MatchTasks(rows, tasksResult.Value!, warnings);
-            EvaluateChecks(rows, hasResultColumn);
+
+            ResolvePreviewRows(rows, tasksResult.Value!, hasResultColumn, warnings);
 
             var referencedEntries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var row in rows.Where(r => !r.IsDuplicate
@@ -891,8 +889,36 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
     #region 匹配
 
-    private static void MergeDuplicateRows(List<ElderlyCertImportRowPreview> rows, List<string> warnings)
+    /// <summary>
+    /// 预览核对流水线：重复合并 → 名单匹配 → 三项核对与结果推导（供单测直接驱动）。
+    /// </summary>
+    internal static void ResolvePreviewRows(
+        List<ElderlyCertImportRowPreview> rows,
+        Dictionary<long, ElderlyCertTask> tasks,
+        bool hasResultColumn,
+        List<string> warnings)
     {
+        MergeDuplicateRows(rows, tasks, warnings);
+        MatchTasks(rows, tasks, warnings);
+        EvaluateChecks(rows, hasResultColumn);
+    }
+
+    /// <summary>
+    /// 同一身份证多次提交时，只有“同身份证 + 同姓名”才视为同一人的重复提交（取最新一条并合并照片）。
+    /// 同身份证但姓名不同（常见于把别人的身份证号误填到本人照片上）不是同一个人的提交：
+    /// 不合并、不互并照片，保留各自照片并在后续核对中按“姓名不一致”跳过。
+    /// 保留行优先取姓名与名单一致的提交，避免后提交的错证号行把前面正确的行挤掉。
+    /// </summary>
+    private static void MergeDuplicateRows(
+        List<ElderlyCertImportRowPreview> rows,
+        Dictionary<long, ElderlyCertTask> tasks,
+        List<string> warnings)
+    {
+        var rosterNames = tasks.Values
+            .Where(t => !string.IsNullOrWhiteSpace(t.IdCard) && !string.IsNullOrWhiteSpace(t.Name))
+            .GroupBy(t => t.IdCard, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Name, StringComparer.OrdinalIgnoreCase);
+
         var groups = rows
             .Where(r => !string.IsNullOrWhiteSpace(r.IdCard))
             .GroupBy(r => r.IdCard!, StringComparer.OrdinalIgnoreCase)
@@ -901,21 +927,38 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
         foreach (var group in groups)
         {
+            rosterNames.TryGetValue(group.Key, out var rosterName);
+
             var ordered = group
                 .OrderByDescending(r => r.SubmittedAt ?? DateTime.MinValue)
                 .ThenByDescending(r => r.RowNo)
                 .ToList();
 
-            // 优先取“有效行”作为保留行：最新一行可能是空行/错填结果，但同证另有一次有效提交。
-            var keep = ordered.FirstOrDefault(r => r.MatchStatus != ElderlyCertificationConstants.ImportRowInvalid)
+            // 优先取“有效行”：最新一行可能是空行/错填结果，但同证另有一次有效提交。
+            // 有姓名与名单一致的有效行时，以其中最新一条为保留行。
+            var candidates = ordered
+                .Where(r => r.MatchStatus != ElderlyCertificationConstants.ImportRowInvalid)
+                .ToList();
+            var keep = (!string.IsNullOrWhiteSpace(rosterName)
+                           ? candidates.FirstOrDefault(r => NamesEqual(r.Name, rosterName))
+                           : null)
+                       ?? candidates.FirstOrDefault()
                        ?? ordered[0];
+
+            // 只有同身份证且同姓名的行才算同一人的重复提交，才合并结果与照片。
+            var duplicates = ordered
+                .Where(r => !ReferenceEquals(r, keep) && NamesEqual(r.Name, keep.Name))
+                .ToList();
+            var otherNames = ordered
+                .Where(r => !ReferenceEquals(r, keep) && !NamesEqual(r.Name, keep.Name))
+                .ToList();
+
             keep.SubmittedAt ??= ordered.Select(r => r.SubmittedAt).FirstOrDefault(d => d.HasValue);
 
-            // 保留行若没填结果，回退到最近一条有结论的提交，避免“重复提交空行”把已认证结果冲掉。
+            // 保留行若没填结果，回退到最近一条有结论的同名提交，避免“重复提交空行”把已认证结果冲掉。
             if (keep.CertStatus is ElderlyCertificationConstants.CertStatusPending or ElderlyCertificationConstants.CertStatusInvalid)
             {
-                var conclusive = ordered
-                    .Where(r => !ReferenceEquals(r, keep))
+                var conclusive = duplicates
                     .FirstOrDefault(r => r.CertStatus is not (
                         ElderlyCertificationConstants.CertStatusPending or ElderlyCertificationConstants.CertStatusInvalid));
                 if (conclusive != null)
@@ -934,7 +977,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 }
             }
 
-            foreach (var duplicate in ordered.Skip(1))
+            foreach (var duplicate in duplicates)
             {
                 duplicate.IsDuplicate = true;
                 duplicate.MergedIntoRowNo = keep.RowNo;
@@ -975,7 +1018,10 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
                 keep.SelectedPhotoFileName = recommended.FileName;
             }
 
-            warnings.Add($"身份证 {DataMasker.MaskIdCard(keep.IdCard ?? string.Empty)} 有 {group.Count()} 次提交，已取第{keep.RowNo}行并合并图片。");
+            if (duplicates.Count > 0)
+                warnings.Add($"身份证 {DataMasker.MaskIdCard(keep.IdCard ?? string.Empty)} 有 {duplicates.Count + 1} 次同名提交，已取第{keep.RowNo}行并合并图片。");
+            foreach (var other in otherNames)
+                warnings.Add($"第{other.RowNo}行与第{keep.RowNo}行身份证号相同但姓名不同（“{other.Name}”/“{keep.Name}”），不合并，按姓名不一致单独核对。");
         }
     }
 
@@ -1035,7 +1081,10 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
 
             row.IsNameMismatch = !NamesEqual(row.Name, task.Name);
             if (row.IsNameMismatch)
-                warnings.Add($"第{row.RowNo}行姓名与名单不一致：Excel“{row.Name}” / 系统“{task.Name}”（仍按身份证匹配）");
+            {
+                row.ErrorMessage = $"姓名与名单不一致（表：{row.Name}，名单：{task.Name}），本行不应用，请人工核对";
+                warnings.Add($"第{row.RowNo}行姓名与名单不一致：Excel“{row.Name}” / 系统“{task.Name}”（按身份证匹配，但不自动应用）");
+            }
 
             if (task.CertStatus == ElderlyCertificationConstants.CertStatusStopped)
             {
@@ -1233,16 +1282,15 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         ElderlyCertificationConstants.CertStatusNotLocated;
 
     private static bool NamesEqual(string? a, string? b)
+        => string.Equals(NormalizeNameKey(a), NormalizeNameKey(b), StringComparison.Ordinal);
+
+    /// <summary>姓名归一：收集表姓名常混入 / ′ ， : # 等录入杂字符；只保留汉字/字母/数字/间隔号再比较。</summary>
+    private static string NormalizeNameKey(string? value)
     {
-        // 收集表姓名常混入 / ′ ， : # 等录入杂字符；只保留汉字/字母/数字/间隔号再比较。
-        static string Normalize(string? value)
-        {
-            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-            var chars = value.Where(c =>
-                char.IsLetterOrDigit(c) || c == '·').ToArray();
-            return new string(chars).ToUpperInvariant();
-        }
-        return string.Equals(Normalize(a), Normalize(b), StringComparison.Ordinal);
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var chars = value.Where(c =>
+            char.IsLetterOrDigit(c) || c == '·').ToArray();
+        return new string(chars).ToUpperInvariant();
     }
 
     #endregion
@@ -1823,7 +1871,7 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         return Result.Success<ElderlyCertCampaign?>(result.Value?.FirstOrDefault());
     }
 
-    private static string? GetSkipReason(
+    internal static string? GetSkipReason(
         ElderlyCertImportRowPreview row,
         bool selected,
         bool allowAdverseOverwrite)
@@ -1834,6 +1882,9 @@ public partial class ElderlyCertificationImportService : BaseService, IElderlyCe
         if (row.MatchStatus == ElderlyCertificationConstants.ImportRowUnknown) return "名单外身份证";
         if (row.MatchStatus == ElderlyCertificationConstants.ImportRowConflict && !allowAdverseOverwrite)
             return row.ErrorMessage ?? "结果冲突，未允许覆盖";
+        // 身份证命中名单但姓名不一致：不是同一人的有效提交，不写结果、不挂照片，由经办人核对更正。
+        if (row.IsNameMismatch)
+            return row.ErrorMessage ?? $"姓名与名单不一致（表：{row.Name}，名单：{row.TaskName}），本行不应用，请人工核对";
         if (!row.TaskId.HasValue) return "未匹配到认证任务";
         return null;
     }
