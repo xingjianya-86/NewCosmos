@@ -161,26 +161,32 @@
                                    TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                         </Grid>
                         <VerticalStackLayout IsVisible="{Binding IsRecover}" Spacing="12">
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="12">
+                            <!-- 显式 RowDefinitions：无 RowDefinitions 时 WinUI 把 Grid.Row=1 的「追缴金额」也放在第 0 行，
+                                 与「起算月/止算月」整块重叠（标签与输入框互相压字）。 -->
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
                                 <VerticalStackLayout Spacing="4">
                                     <Label Text="追缴起算月 *" Style="{StaticResource FormFieldLabelStyle}"/>
-                                    <Grid ColumnDefinitions="*,Auto,*,Auto" ColumnSpacing="6">
+                                    <Grid ColumnDefinitions="140,Auto,100,Auto" ColumnSpacing="6">
                                         <Picker Grid.Column="0" ItemsSource="{Binding RecoverStartYearOptions}"
-                                                SelectedItem="{Binding RecoverStartYear}" Style="{StaticResource FormFieldPickerStyle}"/>
+                                                SelectedItem="{Binding RecoverStartYear}" HorizontalOptions="Fill"
+                                                Style="{StaticResource FormFieldPickerStyle}"/>
                                         <Label Grid.Column="1" Text="年" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                         <Picker Grid.Column="2" ItemsSource="{Binding RecoverStartMonthOptions}"
-                                                SelectedItem="{Binding RecoverStartMonth}" Style="{StaticResource FormFieldPickerStyle}"/>
+                                                SelectedItem="{Binding RecoverStartMonth}" HorizontalOptions="Fill"
+                                                Style="{StaticResource FormFieldPickerStyle}"/>
                                         <Label Grid.Column="3" Text="月" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                     </Grid>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1" Spacing="4">
                                     <Label Text="追缴止算月 *" Style="{StaticResource FormFieldLabelStyle}"/>
-                                    <Grid ColumnDefinitions="*,Auto,*,Auto" ColumnSpacing="6">
+                                    <Grid ColumnDefinitions="140,Auto,100,Auto" ColumnSpacing="6">
                                         <Picker Grid.Column="0" ItemsSource="{Binding RecoverEndYearOptions}"
-                                                SelectedItem="{Binding RecoverEndYear}" Style="{StaticResource FormFieldPickerStyle}"/>
+                                                SelectedItem="{Binding RecoverEndYear}" HorizontalOptions="Fill"
+                                                Style="{StaticResource FormFieldPickerStyle}"/>
                                         <Label Grid.Column="1" Text="年" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                         <Picker Grid.Column="2" ItemsSource="{Binding RecoverEndMonthOptions}"
-                                                SelectedItem="{Binding RecoverEndMonth}" Style="{StaticResource FormFieldPickerStyle}"/>
+                                                SelectedItem="{Binding RecoverEndMonth}" HorizontalOptions="Fill"
+                                                Style="{StaticResource FormFieldPickerStyle}"/>
                                         <Label Grid.Column="3" Text="月" FontSize="16" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                     </Grid>
                                 </VerticalStackLayout>
@@ -188,6 +194,12 @@
                                     <Label Text="追缴金额（元）" Style="{StaticResource FormFieldLabelStyle}"/>
                                     <Entry Text="{Binding RecoverAmountText}" Keyboard="Numeric" Placeholder="如：50.00"
                                            Style="{StaticResource FormFieldEntryStyle}"/>
+                                    <Label Text="自动计算中…" FontSize="14" TextColor="{StaticResource TextSecondary}"
+                                           IsVisible="{Binding RecoverCalcLoading}"/>
+                                    <Label Text="{Binding RecoverCalcError}" FontSize="14" TextColor="{StaticResource Error}"
+                                           IsVisible="{Binding RecoverCalcError, Converter={StaticResource StringNotEmptyConverter}}"/>
+                                    <Label Text="{Binding RecoverCalcHint}" FontSize="14" TextColor="{StaticResource TextSecondary}"
+                                           IsVisible="{Binding RecoverCalcHint, Converter={StaticResource StringNotEmptyConverter}}"/>
                                 </VerticalStackLayout>
                             </Grid>
                         </VerticalStackLayout>

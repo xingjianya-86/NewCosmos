@@ -121,19 +121,7 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
 
         // 预取各年龄档月标准（循环外一次性 await 获取，委托内纯内存查表）。
         // 禁止在同步分段循环内 sync-over-async：UI 上下文下 GetResult() 会死锁主线程（曾致页面冻结）。
-        var standardMap = new Dictionary<string, decimal>();
-        foreach (var cat in new[]
-                 {
-                     ElderlyBenefitConstants.CatOtherElderly,
-                     ElderlyBenefitConstants.CatLowSubsidy,
-                     ElderlyBenefitConstants.Cat90To99,
-                     ElderlyBenefitConstants.Cat100Plus
-                 })
-        {
-            var stdResult = await _standardConfigService.GetStandardValueAsync(
-                ElderlyBenefitConstants.StandardType, cat, null, ct);
-            standardMap[cat] = stdResult.IsSuccess ? stdResult.Value : 0m;
-        }
+        var standardMap = await LoadStandardMapAsync(ct);
 
         var payback = ElderlyPaybackCalculator.Calculate(birthDate.Value, identityFlag, endMonth,
             cat => standardMap.GetValueOrDefault(cat), identityEffectiveMonth);
@@ -160,6 +148,126 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
             Payback = payback
         });
     }
+
+    /// <summary>
+    /// 高龄多发追缴金额试算（与 Web 端 ElderlyApplicationWriteService.PreviewRecoverAmountAsync 同口径）：
+    /// 按追缴起止月逐月取年龄档月标准分段累计；传入死亡日期时按「死亡当月不计算」修正起算月（不早于死亡次月）。
+    /// </summary>
+    public async Task<Result<ElderlyPaybackResult>> PreviewRecoverAmountAsync(
+        string idCard, string startMonth, string endMonth, DateTime? deathDate,
+        string? identityEffectiveMonth = null, CancellationToken ct = default)
+    {
+        var normalized = IdCardValidator.Normalize(idCard ?? string.Empty);
+        if (!IdCardValidator.IsValid(normalized))
+            return Result.Failure<ElderlyPaybackResult>(ErrorCodes.VALIDATION_FAILED, "身份证号码无效");
+
+        if (!TryParseMonth(startMonth, out var start))
+        {
+            return Result.Failure<ElderlyPaybackResult>(
+                ErrorCodes.VALIDATION_FAILED, "追缴起算月格式应为 yyyy-MM（如 2026-10）");
+        }
+
+        if (!TryParseMonth(endMonth, out var end))
+        {
+            return Result.Failure<ElderlyPaybackResult>(
+                ErrorCodes.VALIDATION_FAILED, "追缴止算月格式应为 yyyy-MM（如 2026-12）");
+        }
+
+        if (deathDate is { } death)
+        {
+            var normalizedStart = ElderlyRecoverPeriod.NormalizeStartMonth(
+                ElderlyBenefitConstants.StopReasonDeceased, death.Date, ToMonthString(start));
+            if (TryParseMonth(normalizedStart, out var adjustedStart))
+                start = adjustedStart;
+        }
+
+        if (start > end)
+        {
+            var deathRangeError = ElderlyRecoverPeriod.ValidateRange(
+                ElderlyBenefitConstants.StopReasonDeceased, deathDate?.Date,
+                ToMonthString(start), ToMonthString(end));
+            if (deathRangeError is not null)
+            {
+                return Result.Failure<ElderlyPaybackResult>(
+                    ErrorCodes.VALIDATION_FAILED, deathRangeError);
+            }
+
+            return Result.Failure<ElderlyPaybackResult>(
+                ErrorCodes.VALIDATION_FAILED, "追缴止算月不能早于起算月");
+        }
+
+        var identityFlag = ElderlyBenefitConstants.IdentityNone;
+        var evaluatedEffectiveMonth = string.Empty;
+        var evaluateResult = await EvaluateAsync(normalized, start, ct);
+        if (evaluateResult.IsSuccess && evaluateResult.Value is not null)
+        {
+            identityFlag = evaluateResult.Value.IdentityFlag;
+            evaluatedEffectiveMonth = evaluateResult.Value.IdentityEffectiveMonth;
+        }
+        else
+        {
+            Logger.Warn($"高龄多发追缴试算：身份评估未成功，按无高补贴身份计算（{evaluateResult.ErrorCode}）");
+        }
+
+        var birthDate = (evaluateResult.IsSuccess ? evaluateResult.Value?.BirthDate : null)
+            ?? IdCardValidator.ExtractBirthDate(normalized);
+        if (birthDate is null)
+        {
+            return Result.Failure<ElderlyPaybackResult>(
+                ErrorCodes.VALIDATION_FAILED, "身份证号码无效，无法提取出生日期");
+        }
+
+        var manualEffectiveMonth = (identityEffectiveMonth ?? string.Empty).Trim();
+        var effectiveMonth = TryParseMonth(manualEffectiveMonth, out _)
+            ? manualEffectiveMonth
+            : evaluatedEffectiveMonth;
+
+        var standards = await LoadStandardMapAsync(ct);
+        var result = ElderlyPaybackCalculator.CalculateRange(
+            birthDate.Value, identityFlag, ToMonthString(start), ToMonthString(end),
+            category => standards.GetValueOrDefault(category), effectiveMonth);
+        if (result.Segments.Any(s => s.MonthlyAmount <= 0))
+        {
+            return Result.Failure<ElderlyPaybackResult>(
+                ErrorCodes.CONFIG_NOT_FOUND, "部分年龄档位的补贴标准未配置，请先在标准配置管理中维护");
+        }
+
+        return Result.Success(result);
+    }
+
+    /// <summary>预取四个年龄档月标准（缺配置按 0 处理，由调用方校验实际使用段是否有效）。</summary>
+    private async Task<Dictionary<string, decimal>> LoadStandardMapAsync(CancellationToken ct)
+    {
+        var standardMap = new Dictionary<string, decimal>();
+        foreach (var cat in new[]
+                 {
+                     ElderlyBenefitConstants.CatOtherElderly,
+                     ElderlyBenefitConstants.CatLowSubsidy,
+                     ElderlyBenefitConstants.Cat90To99,
+                     ElderlyBenefitConstants.Cat100Plus
+                 })
+        {
+            var stdResult = await _standardConfigService.GetStandardValueAsync(
+                ElderlyBenefitConstants.StandardType, cat, null, ct);
+            standardMap[cat] = stdResult.IsSuccess ? stdResult.Value : 0m;
+        }
+        return standardMap;
+    }
+
+    private static bool TryParseMonth(string? month, out DateTime value)
+    {
+        if (DateTime.TryParseExact((month ?? string.Empty).Trim(), "yyyy-MM",
+                global::System.Globalization.CultureInfo.InvariantCulture,
+                global::System.Globalization.DateTimeStyles.None, out var parsed))
+        {
+            value = new DateTime(parsed.Year, parsed.Month, 1);
+            return true;
+        }
+        value = default;
+        return false;
+    }
+
+    private static string ToMonthString(DateTime d) => d.ToString("yyyy-MM");
 
     public async Task<Result<ElderlyApplication>> GetByIdAsync(long id, CancellationToken ct = default)
     {
@@ -513,6 +621,33 @@ public partial class ElderlyApplicationService : BaseService, IElderlyApplicatio
         CancellationToken ct = default)
     {
         LogInfo($"停发登记: id={id}, operator={operatorName}");
+
+        if (isRecover)
+        {
+            if (!TryParseMonth(recoverStartMonth, out var startMonth)
+                || !TryParseMonth(recoverEndMonth, out var endMonth))
+            {
+                return Result.Failure(ErrorCodes.VALIDATION_FAILED, "追缴起止月格式应为 yyyy-MM");
+            }
+
+            if (startMonth > endMonth)
+            {
+                return Result.Failure(ErrorCodes.VALIDATION_FAILED, "追缴止算月不能早于起算月");
+            }
+
+            // 高龄多发：去世人员死亡当月不计算，追缴起算月不得早于死亡次月（与 Web 端同口径）
+            var deathRuleError = ElderlyRecoverPeriod.ValidateRange(
+                reason, deathDate?.Date, ToMonthString(startMonth), ToMonthString(endMonth));
+            if (deathRuleError is not null)
+            {
+                return Result.Failure(ErrorCodes.VALIDATION_FAILED, deathRuleError);
+            }
+
+            if (recoverAmount < 0)
+            {
+                return Result.Failure(ErrorCodes.VALIDATION_FAILED, "追缴金额不能为负数");
+            }
+        }
 
         var sql = @"UPDATE nc_biz_elderly_applications SET
                     status = $1, stopped_at = NOW(), actual_stop_date = NOW(),

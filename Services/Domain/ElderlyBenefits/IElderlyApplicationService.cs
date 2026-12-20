@@ -14,6 +14,14 @@ public interface IElderlyApplicationService
     Task<Result<ElderlyEvaluateResult>> EvaluateAsync(string idCard, DateTime applyDate, CancellationToken ct = default);
 
     /// <summary>
+    /// 高龄多发追缴金额试算（与 Web 端同口径）：按追缴起止月逐月取年龄档月标准分段累计；
+    /// 传入死亡日期时按「死亡当月不计算」修正起算月（不早于死亡次月）。
+    /// </summary>
+    Task<Result<ElderlyPaybackResult>> PreviewRecoverAmountAsync(
+        string idCard, string startMonth, string endMonth, DateTime? deathDate,
+        string? identityEffectiveMonth = null, CancellationToken ct = default);
+
+    /// <summary>
     /// 获取补贴标准金额（按类别代码）
     /// </summary>
     Task<Result<decimal>> GetMonthlyAmountAsync(string category, CancellationToken ct = default);

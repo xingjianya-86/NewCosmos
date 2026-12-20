@@ -52,6 +52,59 @@ public static class ElderlyPaybackCalculator
         result.StartMonth = ToMonthString(start);
         result.EndMonth = endMonth;
 
+        var segments = BuildSegments(birthDate, start, end, identityFlag, getMonthlyAmount, identityEffectiveMonth);
+        result.Segments = segments;
+        result.TotalMonths = segments.Sum(s => s.Months);
+        result.TotalAmount = segments.Sum(s => s.SegmentAmount);
+
+        return result;
+    }
+
+    /// <summary>
+    /// 按指定起止月计算年龄段分段（含首尾月），供特殊补发试算、高龄多发追缴试算等复用（与 Web 端同口径）。
+    /// 起止月格式非法或止算月早于起算月时返回空结果（TotalMonths=0，Segments 为空）。
+    /// </summary>
+    public static ElderlyPaybackResult CalculateRange(
+        DateTime birthDate,
+        string? identityFlag,
+        string? startMonth,
+        string? endMonth,
+        Func<string, decimal> getMonthlyAmount,
+        string? identityEffectiveMonth = null)
+    {
+        var result = new ElderlyPaybackResult
+        {
+            StartMonth = (startMonth ?? string.Empty).Trim(),
+            EndMonth = (endMonth ?? string.Empty).Trim()
+        };
+
+        if (!TryParseMonth(result.StartMonth, out var start) ||
+            !TryParseMonth(result.EndMonth, out var end) ||
+            start > end)
+        {
+            return result;
+        }
+
+        result.StartMonth = ToMonthString(start);
+        result.EndMonth = ToMonthString(end);
+        result.Segments = BuildSegments(birthDate, start, end, identityFlag, getMonthlyAmount, identityEffectiveMonth);
+        result.TotalMonths = result.Segments.Sum(s => s.Months);
+        result.TotalAmount = result.Segments.Sum(s => s.SegmentAmount);
+        return result;
+    }
+
+    /// <summary>
+    /// 逐月按年龄档取月标准并切段：年龄/身份档位变化即新起一段。
+    /// 身份按 identityEffectiveMonth 逐月生效：该月之前的月份按普通档，当月起按命中身份档。
+    /// </summary>
+    private static List<ElderlyPaybackSegment> BuildSegments(
+        DateTime birthDate,
+        DateTime start,
+        DateTime end,
+        string? identityFlag,
+        Func<string, decimal> getMonthlyAmount,
+        string? identityEffectiveMonth)
+    {
         var segments = new List<ElderlyPaybackSegment>();
         ElderlyPaybackSegment? current = null;
         var cursor = start;
@@ -59,7 +112,6 @@ public static class ElderlyPaybackCalculator
         while (cursor <= end)
         {
             var ageAtMonth = GetAgeAtMonth(birthDate, cursor);
-            // 身份按月生效：生效月之前的月份按无身份判普通档，该月起才用命中身份取高补贴档
             var flagAtMonth = IsEffectiveAtMonth(cursor, identityEffectiveMonth) ? identityFlag : null;
             var category = GetCategoryForAge(ageAtMonth, flagAtMonth);
             var monthlyAmount = getMonthlyAmount(category);
@@ -78,15 +130,10 @@ public static class ElderlyPaybackCalculator
             current.SegmentEndMonth = ToMonthString(cursor);
             current.Months++;
             current.SegmentAmount = current.MonthlyAmount * current.Months;
-
             cursor = cursor.AddMonths(1);
         }
 
-        result.Segments = segments;
-        result.TotalMonths = segments.Sum(s => s.Months);
-        result.TotalAmount = segments.Sum(s => s.SegmentAmount);
-
-        return result;
+        return segments;
     }
 
     /// <summary>
@@ -142,9 +189,9 @@ public static class ElderlyPaybackCalculator
     /// <summary>
     /// 解析 yyyy-MM 为当月1号；失败返回 false
     /// </summary>
-    private static bool TryParseMonth(string month, out DateTime value)
+    private static bool TryParseMonth(string? month, out DateTime value)
     {
-        if (DateTime.TryParseExact(month, "yyyy-MM", Globalization.CultureInfo.InvariantCulture,
+        if (DateTime.TryParseExact((month ?? string.Empty).Trim(), "yyyy-MM", Globalization.CultureInfo.InvariantCulture,
                 Globalization.DateTimeStyles.None, out var parsed))
         {
             value = new DateTime(parsed.Year, parsed.Month, 1);

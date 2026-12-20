@@ -138,6 +138,12 @@
                                 <Label Text="追缴金额（元）" Style="{StaticResource MobileFormFieldLabel}"/>
                                 <Entry Text="{Binding RecoverAmountText}" Keyboard="Numeric" Placeholder="如：50.00"
                                        Style="{StaticResource MobileFormFieldEntry}"/>
+                                <Label Text="自动计算中…" FontSize="12" TextColor="{StaticResource MobileTextSecondary}"
+                                       IsVisible="{Binding RecoverCalcLoading}"/>
+                                <Label Text="{Binding RecoverCalcError}" FontSize="12" TextColor="{StaticResource MobileDanger}"
+                                       IsVisible="{Binding RecoverCalcError, Converter={StaticResource StringNotEmptyConverter}}"/>
+                                <Label Text="{Binding RecoverCalcHint}" FontSize="12" TextColor="{StaticResource MobileTextSecondary}"
+                                       IsVisible="{Binding RecoverCalcHint, Converter={StaticResource StringNotEmptyConverter}}"/>
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                         <VerticalStackLayout Spacing="4">

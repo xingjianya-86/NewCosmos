@@ -90,6 +90,23 @@ public partial class ElderlyStopViewModel : ViewModelBase
         IsOtherReasonVisible = value?.Key == ElderlyBenefitConstants.StopReasonOther;
         IsDeathDateVisible = value?.Key == ElderlyBenefitConstants.StopReasonDeceased;
         OnPropertyChanged(nameof(CanConfirm));
+
+        if (_suppressRecoverCalc) return;
+        // 与 Web 同口径：停发原因在「去世 / 非去世」之间切换时，刷新追缴默认起止月并重算
+        var deceased = value?.Key == ElderlyBenefitConstants.StopReasonDeceased;
+        var contextChanged = deceased != _wasDeceasedForRecover;
+        _wasDeceasedForRecover = deceased;
+        if (!contextChanged) return;
+        ApplyDeathRecoverMonths();
+        if (IsRecover) ScheduleRecoverAmountRecalc(resetManualOverride: true);
+    }
+
+    partial void OnDeathDateChanged(DateTime value)
+    {
+        if (_suppressRecoverCalc) return;
+        if (SelectedStopReason?.Key != ElderlyBenefitConstants.StopReasonDeceased) return;
+        ApplyDeathRecoverMonths();
+        if (IsRecover) ScheduleRecoverAmountRecalc(resetManualOverride: true);
     }
 
     [ObservableProperty]
@@ -98,6 +115,16 @@ public partial class ElderlyStopViewModel : ViewModelBase
     partial void OnIsRecoverChanged(bool value)
     {
         OnPropertyChanged(nameof(CanConfirm));
+        if (_suppressRecoverCalc) return;
+        if (value)
+        {
+            ApplyDeathRecoverMonths();
+            ScheduleRecoverAmountRecalc(resetManualOverride: true);
+        }
+        else
+        {
+            CancelRecoverCalculation();
+        }
     }
 
     /// <summary>追缴起算年/月（yyyy-MM 由两项组合）</summary>
@@ -120,11 +147,61 @@ public partial class ElderlyStopViewModel : ViewModelBase
     [ObservableProperty]
     private int _recoverEndMonth;
 
+    partial void OnRecoverStartYearChanged(int value)
+    {
+        OnPropertyChanged(nameof(CanConfirm));
+        ScheduleIfRecoverChanged();
+    }
+
+    partial void OnRecoverStartMonthChanged(int value)
+    {
+        OnPropertyChanged(nameof(CanConfirm));
+        ScheduleIfRecoverChanged();
+    }
+
+    partial void OnRecoverEndYearChanged(int value)
+    {
+        OnPropertyChanged(nameof(CanConfirm));
+        ScheduleIfRecoverChanged();
+    }
+
+    partial void OnRecoverEndMonthChanged(int value)
+    {
+        OnPropertyChanged(nameof(CanConfirm));
+        ScheduleIfRecoverChanged();
+    }
+
     [ObservableProperty]
     private string _recoverAmountText = string.Empty;
 
+    partial void OnRecoverAmountTextChanged(string value)
+    {
+        // 用户手工键入（非自动回填）时记录手改标记：异步试算返回后不覆盖手改值，直至起止月再次变化重置。
+        if (!_applyingAutoAmount && IsRecover)
+            _recoverAmountManualOverride = true;
+    }
+
+    /// <summary>追缴金额自动试算进行中</summary>
+    [ObservableProperty]
+    private bool _recoverCalcLoading;
+
+    /// <summary>追缴金额自动试算提示（自动计算说明 / 暂无多发月份 / 反向区间提示）</summary>
+    [ObservableProperty]
+    private string _recoverCalcHint = string.Empty;
+
+    /// <summary>追缴金额自动试算失败提示（此时请手工填写金额）</summary>
+    [ObservableProperty]
+    private string _recoverCalcError = string.Empty;
+
     [ObservableProperty]
     private string _remark = string.Empty;
+
+    // ── 追缴金额自动试算内部状态 ──
+    private bool _suppressRecoverCalc;
+    private bool _applyingAutoAmount;
+    private bool _recoverAmountManualOverride;
+    private bool _wasDeceasedForRecover;
+    private int _recoverCalcVersion;
 
     public ElderlyStopViewModel(
         IElderlyApplicationService applicationService,
@@ -143,7 +220,7 @@ public partial class ElderlyStopViewModel : ViewModelBase
 
         var now = DateTime.Today;
         var startYear = ElderlyBenefitConstants.PolicyStartDate.Year;
-        for (var y = startYear; y <= now.Year; y++)
+        for (var y = startYear; y <= now.Year + 1; y++)
         {
             RecoverStartYearOptions.Add(y);
             RecoverEndYearOptions.Add(y);
@@ -156,26 +233,41 @@ public partial class ElderlyStopViewModel : ViewModelBase
 
     public void LoadApplication(ElderlyApplication app)
     {
-        _applicationId = app.Id;
-        _certificationTaskId = null;
-        ApplicantName = app.Name;
-        ApplicantIdCard = app.IdCard;
-        ApplicationNo = app.ApplicationNo;
-        CategoryName = ElderlyBenefitConstants.GetCategoryName(app.Category);
-        IssueStartMonth = app.IssueStartMonth ?? string.Empty;
-        IssueAmount = app.IssueAmount;
-        Gender = app.Gender ?? string.Empty;
-        AgeDisplay = app.BirthDate.HasValue
-            ? $"{(DateTime.Today.Year - app.BirthDate.Value.Year)} 周岁"
-            : string.Empty;
-        DueStopDate = DateTime.Today;
-        SelectedStopReason = null;
-        OtherReasonText = string.Empty;
-        IsDeathDateVisible = false;
-        DeathDate = DateTime.Today;
-        IsRecover = false;
-        RecoverAmountText = string.Empty;
-        Remark = string.Empty;
+        _suppressRecoverCalc = true;
+        try
+        {
+            _applicationId = app.Id;
+            _certificationTaskId = null;
+            ApplicantName = app.Name;
+            ApplicantIdCard = app.IdCard;
+            ApplicationNo = app.ApplicationNo;
+            CategoryName = ElderlyBenefitConstants.GetCategoryName(app.Category);
+            IssueStartMonth = app.IssueStartMonth ?? string.Empty;
+            IssueAmount = app.IssueAmount;
+            Gender = app.Gender ?? string.Empty;
+            AgeDisplay = app.BirthDate.HasValue
+                ? $"{(DateTime.Today.Year - app.BirthDate.Value.Year)} 周岁"
+                : string.Empty;
+            DueStopDate = DateTime.Today;
+            SelectedStopReason = null;
+            OtherReasonText = string.Empty;
+            IsDeathDateVisible = false;
+            DeathDate = DateTime.Today;
+            IsRecover = false;
+            RecoverAmountText = string.Empty;
+            Remark = string.Empty;
+
+            var now = DateTime.Today;
+            SetRecoverMonths(now.Year, now.Month, now.Year, now.Month);
+            _recoverAmountManualOverride = false;
+            _applyingAutoAmount = false;
+            _wasDeceasedForRecover = false;
+            CancelRecoverCalculation();
+        }
+        finally
+        {
+            _suppressRecoverCalc = false;
+        }
     }
 
     public bool CanConfirm =>
@@ -183,22 +275,35 @@ public partial class ElderlyStopViewModel : ViewModelBase
 
     /// <summary>
     /// 跨流程联动预填（死亡情况说明「高龄停发」卡片跳转）：
-    /// 预选停发原因=去世、死亡日期与建议应停日期回填申报值；追缴金额不预填（人工核定，§9-7）。
-    /// 仍走本页自身校验与确认。
+    /// 预选停发原因=去世、死亡日期与建议应停日期回填申报值；追缴默认起止月按「死亡次月 ~ 当前月」预置，
+    /// 勾选需要追缴后自动试算金额。仍走本页自身校验与确认。
     /// </summary>
     public void ApplyDeathPrefill(DateTime? deathDate, string? deathReason)
     {
-        // 普通死亡联动不是认证停发来源，清掉可能残留的认证任务ID，避免误回写。
-        _certificationTaskId = null;
-
-        var deceased = StopReasonOptions.FirstOrDefault(o => o.Key == ElderlyBenefitConstants.StopReasonDeceased);
-        if (!string.IsNullOrEmpty(deceased.Key))
-            SelectedStopReason = deceased;
-
-        if (deathDate is { } date && date != default)
+        _suppressRecoverCalc = true;
+        try
         {
-            DeathDate = date;
-            DueStopDate = date;
+            // 普通死亡联动不是认证停发来源，清掉可能残留的认证任务ID，避免误回写。
+            _certificationTaskId = null;
+
+            var deceased = StopReasonOptions.FirstOrDefault(o => o.Key == ElderlyBenefitConstants.StopReasonDeceased);
+            if (!string.IsNullOrEmpty(deceased.Key))
+            {
+                SelectedStopReason = deceased;
+                _wasDeceasedForRecover = true;
+            }
+
+            if (deathDate is { } date && date != default)
+            {
+                DeathDate = date;
+                DueStopDate = date;
+            }
+
+            ApplyDeathRecoverMonths();
+        }
+        finally
+        {
+            _suppressRecoverCalc = false;
         }
     }
 
@@ -214,28 +319,239 @@ public partial class ElderlyStopViewModel : ViewModelBase
         DateTime? deathDate,
         string? note = null)
     {
-        _certificationTaskId = certificationTaskId;
-
-        if (!string.IsNullOrWhiteSpace(stopReason))
+        _suppressRecoverCalc = true;
+        try
         {
-            var option = StopReasonOptions.FirstOrDefault(o =>
-                string.Equals(o.Key, stopReason, StringComparison.Ordinal));
-            if (!string.IsNullOrEmpty(option.Key))
-                SelectedStopReason = option;
+            _certificationTaskId = certificationTaskId;
+
+            if (!string.IsNullOrWhiteSpace(stopReason))
+            {
+                var option = StopReasonOptions.FirstOrDefault(o =>
+                    string.Equals(o.Key, stopReason, StringComparison.Ordinal));
+                if (!string.IsNullOrEmpty(option.Key))
+                {
+                    SelectedStopReason = option;
+                    _wasDeceasedForRecover = option.Key == ElderlyBenefitConstants.StopReasonDeceased;
+                }
+            }
+
+            if (dueStopDate is { } due && due != default)
+                DueStopDate = due.Date;
+
+            if (deathDate is { } death && death != default)
+            {
+                DeathDate = death.Date;
+                if (dueStopDate is null)
+                    DueStopDate = death.Date;
+            }
+
+            if (!string.IsNullOrWhiteSpace(note))
+                Remark = note.Trim();
+
+            ApplyDeathRecoverMonths();
+        }
+        finally
+        {
+            _suppressRecoverCalc = false;
+        }
+    }
+
+    /// <summary>
+    /// 去世人员追缴默认月份：起算月 = 死亡次月，止算月 = 办理当月（与 Web 端 applyDeathRecoverMonths 同口径）。
+    /// 仅在停发原因为「去世」时生效。
+    /// </summary>
+    private void ApplyDeathRecoverMonths()
+    {
+        if (SelectedStopReason?.Key != ElderlyBenefitConstants.StopReasonDeceased) return;
+
+        var minStart = ElderlyRecoverPeriod.GetStartMonthAfterDeath(DeathDate);
+        if (!TryParseYearMonth(minStart, out var startYear, out var startMonth)) return;
+
+        EnsureYearOption(RecoverStartYearOptions, startYear);
+        EnsureYearOption(RecoverEndYearOptions, startYear);
+
+        var now = DateTime.Today;
+        SetRecoverMonths(startYear, startMonth, now.Year, now.Month);
+    }
+
+    private static void EnsureYearOption(ObservableCollection<int> options, int year)
+    {
+        if (year >= 1 && !options.Contains(year))
+        {
+            var insertAt = 0;
+            while (insertAt < options.Count && options[insertAt] < year) insertAt++;
+            options.Insert(insertAt, year);
+        }
+    }
+
+    /// <summary>在抑制自动试算的前提下一次性设置起止年月（避免逐项赋值触发多次重复试算）。</summary>
+    private void SetRecoverMonths(int startYear, int startMonth, int endYear, int endMonth)
+    {
+        var previous = _suppressRecoverCalc;
+        _suppressRecoverCalc = true;
+        try
+        {
+            EnsureYearOption(RecoverStartYearOptions, startYear);
+            EnsureYearOption(RecoverEndYearOptions, endYear);
+
+            if (RecoverStartYear != startYear) RecoverStartYear = startYear;
+            if (RecoverStartMonth != startMonth) RecoverStartMonth = startMonth;
+            if (RecoverEndYear != endYear) RecoverEndYear = endYear;
+            if (RecoverEndMonth != endMonth) RecoverEndMonth = endMonth;
+        }
+        finally
+        {
+            _suppressRecoverCalc = previous;
+        }
+    }
+
+    private void ScheduleIfRecoverChanged()
+    {
+        if (_suppressRecoverCalc || !IsRecover) return;
+        ScheduleRecoverAmountRecalc(resetManualOverride: true);
+    }
+
+    private void ScheduleRecoverAmountRecalc(bool resetManualOverride)
+    {
+        if (_suppressRecoverCalc) return;
+        _ = RecalculateRecoverAmountAsync(resetManualOverride);
+    }
+
+    private void CancelRecoverCalculation()
+    {
+        _recoverCalcVersion++;
+        RecoverCalcLoading = false;
+        RecoverCalcHint = string.Empty;
+        RecoverCalcError = string.Empty;
+    }
+
+    /// <summary>
+    /// 高龄多发追缴金额自动试算（与 Web 端 useElderlyRecoverAmount 同口径）：
+    /// 按起止月逐月取年龄档月标准分段累计；去世人员死亡当月不计算；
+    /// 起止月变化时重置手改标记并重算，异步返回时若用户已手改金额则不覆盖手改值。
+    /// </summary>
+    private async Task RecalculateRecoverAmountAsync(bool resetManualOverride)
+    {
+        var version = ++_recoverCalcVersion;
+        if (resetManualOverride) _recoverAmountManualOverride = false;
+        RecoverCalcError = string.Empty;
+
+        if (!IsRecover)
+        {
+            RecoverCalcHint = string.Empty;
+            RecoverCalcLoading = false;
+            return;
         }
 
-        if (dueStopDate is { } due && due != default)
-            DueStopDate = due.Date;
-
-        if (deathDate is { } death && death != default)
+        if (string.IsNullOrWhiteSpace(ApplicantIdCard)
+            || RecoverStartYear < 1 || RecoverStartMonth < 1
+            || RecoverEndYear < 1 || RecoverEndMonth < 1)
         {
-            DeathDate = death.Date;
-            if (dueStopDate is null)
-                DueStopDate = death.Date;
+            RecoverCalcHint = string.Empty;
+            RecoverCalcLoading = false;
+            return;
         }
 
-        if (!string.IsNullOrWhiteSpace(note))
-            Remark = note.Trim();
+        var startMonthText = $"{RecoverStartYear}-{RecoverStartMonth:D2}";
+        var endMonthText = $"{RecoverEndYear}-{RecoverEndMonth:D2}";
+        var isDeceased = SelectedStopReason?.Key == ElderlyBenefitConstants.StopReasonDeceased;
+        DateTime? deathDate = isDeceased ? DeathDate.Date : null;
+
+        if (deathDate is { } death)
+        {
+            var deathMonth = $"{death.Year}-{death.Month:D2}";
+            if (string.CompareOrdinal(endMonthText, deathMonth) <= 0)
+            {
+                RecoverCalcHint = ElderlyRecoverPeriod.NoOverdueMonthsMessage;
+                RecoverCalcLoading = false;
+                ApplyAutoAmount(0m);
+                return;
+            }
+        }
+
+        if (string.CompareOrdinal(startMonthText, endMonthText) > 0)
+        {
+            RecoverCalcHint = "追缴止算月不能早于起算月";
+            RecoverCalcLoading = false;
+            return;
+        }
+
+        RecoverCalcLoading = true;
+        try
+        {
+            var result = await _applicationService.PreviewRecoverAmountAsync(
+                ApplicantIdCard, startMonthText, endMonthText, deathDate, null, CancellationToken);
+            if (version != _recoverCalcVersion) return;
+
+            if (result.IsFailure || result.Value is null)
+            {
+                RecoverCalcHint = string.Empty;
+                RecoverCalcError = result.Message ?? "自动计算失败，请手工填写追缴金额";
+                return;
+            }
+
+            var preview = result.Value;
+            if (!string.IsNullOrWhiteSpace(preview.StartMonth)
+                && preview.StartMonth != startMonthText
+                && TryParseYearMonth(preview.StartMonth, out var normalizedStartYear, out var normalizedStartMonth))
+            {
+                // 服务端按死亡次月修正了起算月：回填到年月选择器（抑制重复试算）
+                SetRecoverMonths(normalizedStartYear, normalizedStartMonth, RecoverEndYear, RecoverEndMonth);
+            }
+
+            if (string.IsNullOrWhiteSpace(preview.StartMonth)
+                || string.IsNullOrWhiteSpace(preview.EndMonth)
+                || preview.TotalMonths <= 0)
+            {
+                RecoverCalcHint = ElderlyRecoverPeriod.NoOverdueMonthsMessage;
+                ApplyAutoAmount(0m);
+                return;
+            }
+
+            ApplyAutoAmount(preview.TotalAmount);
+            RecoverCalcHint = $"自动计算：{preview.StartMonth} 至 {preview.EndMonth}，共 {preview.TotalMonths} 个月（按年龄档分段），可手工修改";
+        }
+        catch (Exception ex)
+        {
+            if (version != _recoverCalcVersion) return;
+            _logger.LogError(ex, "高龄多发追缴金额自动试算失败");
+            RecoverCalcHint = string.Empty;
+            RecoverCalcError = "自动计算失败，请手工填写追缴金额";
+        }
+        finally
+        {
+            if (version == _recoverCalcVersion) RecoverCalcLoading = false;
+        }
+    }
+
+    private void ApplyAutoAmount(decimal amount)
+    {
+        if (_recoverAmountManualOverride) return;
+        _applyingAutoAmount = true;
+        try
+        {
+            RecoverAmountText = Math.Round(amount, 2).ToString("0.00");
+        }
+        finally
+        {
+            _applyingAutoAmount = false;
+        }
+    }
+
+    private static bool TryParseYearMonth(string? value, out int year, out int month)
+    {
+        year = 0;
+        month = 0;
+        if (!DateTime.TryParseExact((value ?? string.Empty).Trim(), "yyyy-MM",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var parsed))
+        {
+            return false;
+        }
+
+        year = parsed.Year;
+        month = parsed.Month;
+        return true;
     }
 
     /// <summary>办理权限校验（异常按无权限处理，保守拒绝）</summary>
@@ -288,6 +604,8 @@ public partial class ElderlyStopViewModel : ViewModelBase
             stopReasonValue = SelectedStopReason.Value.Key;
         }
 
+        var recoverStartMonth = string.Empty;
+        var recoverEndMonth = string.Empty;
         if (IsRecover)
         {
             if (RecoverStartYear < 1 || RecoverStartMonth < 1 || RecoverEndYear < 1 || RecoverEndMonth < 1)
@@ -295,6 +613,23 @@ public partial class ElderlyStopViewModel : ViewModelBase
                 await _dialogService.DisplayAlertAsync("提示", "请选择追缴起止月份", "确定");
                 return;
             }
+
+            recoverStartMonth = $"{RecoverStartYear}-{RecoverStartMonth:D2}";
+            recoverEndMonth = $"{RecoverEndYear}-{RecoverEndMonth:D2}";
+
+            // 高龄多发：去世人员死亡当月不计算，追缴起算月不得早于死亡次月（先于通用起止顺序校验，与 Web 同口径）
+            var isDeceased = SelectedStopReason.Value.Key == ElderlyBenefitConstants.StopReasonDeceased;
+            var deathRuleError = ElderlyRecoverPeriod.ValidateRange(
+                isDeceased ? ElderlyBenefitConstants.StopReasonDeceased : null,
+                isDeceased ? DeathDate.Date : null,
+                recoverStartMonth,
+                recoverEndMonth);
+            if (deathRuleError is not null)
+            {
+                await _dialogService.DisplayAlertAsync("提示", deathRuleError, "确定");
+                return;
+            }
+
             if (RecoverEndYear < RecoverStartYear ||
                 (RecoverEndYear == RecoverStartYear && RecoverEndMonth < RecoverStartMonth))
             {
@@ -303,15 +638,17 @@ public partial class ElderlyStopViewModel : ViewModelBase
             }
         }
 
-        var recoverStartMonth = IsRecover ? $"{RecoverStartYear}-{RecoverStartMonth:D2}" : string.Empty;
-        var recoverEndMonth = IsRecover ? $"{RecoverEndYear}-{RecoverEndMonth:D2}" : string.Empty;
-
         decimal recoverAmount = 0;
         if (IsRecover && !string.IsNullOrWhiteSpace(RecoverAmountText))
         {
             if (!decimal.TryParse(RecoverAmountText, out recoverAmount))
             {
                 await _dialogService.DisplayAlertAsync("提示", "追缴金额格式不正确", "确定");
+                return;
+            }
+            if (recoverAmount < 0)
+            {
+                await _dialogService.DisplayAlertAsync("提示", "追缴金额不能为负数", "确定");
                 return;
             }
         }

@@ -169,4 +169,76 @@ public class ElderlyPaybackCalculatorTests
     {
         Assert.Equal(expected, ElderlyPaybackCalculator.IsEffectiveAtMonth(new DateTime(2026, 12, 1), effectiveMonth));
     }
+
+    [Fact]
+    public void CalculateRange_同一年龄档_按起止月含首尾月累计()
+    {
+        // 2026-09 至 2026-12 共 4 个月，未跨 90/100 岁档
+        var r = ElderlyPaybackCalculator.CalculateRange(
+            new DateTime(1940, 1, 1), null, "2026-09", "2026-12", StandardByCategory);
+
+        Assert.Equal("2026-09", r.StartMonth);
+        Assert.Equal("2026-12", r.EndMonth);
+        Assert.Equal(4, r.TotalMonths);
+        Assert.Equal(100m, r.TotalAmount);  // 25 × 4
+        Assert.Single(r.Segments);
+        Assert.Equal(ElderlyBenefitConstants.CatOtherElderly, r.Segments[0].CategoryCode);
+    }
+
+    [Fact]
+    public void CalculateRange_区间跨90岁生日次月_按两段分算()
+    {
+        // 1936-10-15 生日：2026-09、2026-10 仍 89 岁（其他高龄 25），
+        // 2026-11 起按上月末已满 90 岁进 90-99 档（80）
+        var r = ElderlyPaybackCalculator.CalculateRange(
+            new DateTime(1936, 10, 15), null, "2026-09", "2026-12",
+            category => category == ElderlyBenefitConstants.Cat90To99 ? 80m : 25m);
+
+        Assert.Equal(4, r.TotalMonths);
+        Assert.Equal(210m, r.TotalAmount);  // 25×2 + 80×2
+        Assert.Equal(2, r.Segments.Count);
+        Assert.Equal(ElderlyBenefitConstants.CatOtherElderly, r.Segments[0].CategoryCode);
+        Assert.Equal("2026-09", r.Segments[0].SegmentStartMonth);
+        Assert.Equal("2026-10", r.Segments[0].SegmentEndMonth);
+        Assert.Equal(2, r.Segments[0].Months);
+        Assert.Equal(50m, r.Segments[0].SegmentAmount);
+        Assert.Equal(ElderlyBenefitConstants.Cat90To99, r.Segments[1].CategoryCode);
+        Assert.Equal("2026-11", r.Segments[1].SegmentStartMonth);
+        Assert.Equal("2026-12", r.Segments[1].SegmentEndMonth);
+        Assert.Equal(2, r.Segments[1].Months);
+        Assert.Equal(160m, r.Segments[1].SegmentAmount);
+    }
+
+    [Fact]
+    public void CalculateRange_身份生效月在区间中间_前段普通后段高补贴()
+    {
+        // 80-89 档：普通 25，低保高补贴 100；身份 2026-11 起生效
+        var r = ElderlyPaybackCalculator.CalculateRange(
+            new DateTime(1944, 9, 9), ElderlyBenefitConstants.IdentityLowSubsidy,
+            "2026-09", "2026-12", StandardByCategory, "2026-11");
+
+        Assert.Equal(4, r.TotalMonths);
+        Assert.Equal(250m, r.TotalAmount);  // 25×2 + 100×2
+        Assert.Equal(2, r.Segments.Count);
+        Assert.Equal(ElderlyBenefitConstants.CatOtherElderly, r.Segments[0].CategoryCode);
+        Assert.Equal("2026-09", r.Segments[0].SegmentStartMonth);
+        Assert.Equal("2026-10", r.Segments[0].SegmentEndMonth);
+        Assert.Equal(ElderlyBenefitConstants.CatLowSubsidy, r.Segments[1].CategoryCode);
+        Assert.Equal("2026-11", r.Segments[1].SegmentStartMonth);
+        Assert.Equal("2026-12", r.Segments[1].SegmentEndMonth);
+    }
+
+    [Fact]
+    public void CalculateRange_起止月非法或倒置_返回空结果()
+    {
+        var badFormat = ElderlyPaybackCalculator.CalculateRange(
+            new DateTime(1940, 1, 1), null, "2026-9", "2026-12", StandardByCategory);
+        var reversed = ElderlyPaybackCalculator.CalculateRange(
+            new DateTime(1940, 1, 1), null, "2026-12", "2026-09", StandardByCategory);
+
+        Assert.Equal(0, badFormat.TotalMonths);
+        Assert.Empty(badFormat.Segments);
+        Assert.Equal(0, reversed.TotalMonths);
+        Assert.Empty(reversed.Segments);
+    }
 }
