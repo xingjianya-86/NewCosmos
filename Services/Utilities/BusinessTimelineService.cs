@@ -44,7 +44,7 @@ public class TimelineResult
 
 /// <summary>
 /// 业务时间线服    /// A线（经济核查）：每月10号结算，上月11日~本月10    /// B线（业务线）：结算日由 BusinessCycleHelper.SettleDay 提供（app.ini BCycleSettleDay，默认15）；
-/// 周期起点 = 上月(结算日+1)日，终点 = 本月结算日（遇法定节假日提前5天、周末再前移至工作日）；
+/// 周期起点 = 上月实际终点+1日，终点 = 本月结算日（遇法定节假日提前5天；周末不顺延不提前，完整覆盖至结算日）；
 /// 会议7日（顺延工作日），受理截止 = 会议前3个工作日，公示 = 会议次日起7天。
 /// </summary>
 public interface IBusinessTimelineService
@@ -392,9 +392,9 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
         => CalculateBLineCore(year, month, BusinessCycleHelper.SettleDay, _holidayService);
 
     /// <summary>
-    /// B 线（业务线）周期纯计算：终点 = 本月结算日（法定节假日提前 5 天、周末/假日再前移至上一工作日），
-    /// 起点 = 上月实际终点 + 1 天 —— 相邻月份严格首尾相接，结算日遇周末/节假日提前时不产生日期空缺。
-    /// 例：结算日 20，2026-12-20 为周日 → 12 月周期终点 12-18；2027-01 周期起点随之为 12-19（而非 12-21）。
+    /// B 线（业务线）周期纯计算：终点 = 本月结算日（遇法定节假日提前 5 天；普通周末不提前，
+    /// 保证统计周期完整覆盖至结算日），起点 = 上月实际终点 + 1 天 —— 相邻月份严格首尾相接。
+    /// 例：结算日 20，2026-12-20 为周日 → 12 月周期仍为 11-21 至 12-20；2027-01 周期起点 12-21。
     /// </summary>
     public static TimelineResult CalculateBLineCore(
         int year, int month, int settleDay, IHolidayService holidayService)
@@ -438,8 +438,8 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
     }
 
     /// <summary>
-    /// B 线某月实际周期终点：结算日所在窗口 [结算日-5, 结算日] 内有法定节假日则提前 5 天，
-    /// 再遇周末/非工作日提前至上一工作日。只认法定节假日，周末由工作日判定统一处理。
+    /// B 线某月实际周期终点：结算日所在窗口 [结算日-5, 结算日] 内有法定节假日则提前 5 天；
+    /// 普通周末不顺延、不提前，直接取结算日（结算日是周末/尚未结束也计入本月周期，保证完整覆盖）。
     /// </summary>
     public static DateTime ResolveBLineEndDate(
         int year, int month, int settleDay, IHolidayService holidayService, out bool isHolidayAffected)
@@ -448,8 +448,7 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
         var endDay = settleDay;
 
         // 检查结算日前5天至结算日是否有**法定节假日**（如20号结算则检查15~20号）。
-        // 只认法定节假日：周末由下方 GetPreviousWorkDay 统一处理；
-        // 若把周末也算进本窗口，6 天窗口内必含周末 → 惩罚恒触发 → 结算日永远被压到 settle-5。
+        // 只认法定节假日：普通周末不移动周期终点，避免 12-19/12-20 被提前切到下一周期。
         for (int d = Math.Max(1, endDay - 5); d <= endDay; d++)
         {
             if (holidayService.IsLegalHoliday(new DateTime(year, month, d)))
@@ -460,10 +459,7 @@ public class BusinessTimelineService : BaseService, IBusinessTimelineService
             }
         }
 
-        var endDate = new DateTime(year, month, endDay);
-        if (!holidayService.IsWorkDay(endDate))
-            endDate = holidayService.GetPreviousWorkDay(endDate);
-        return endDate;
+        return new DateTime(year, month, endDay);
     }
 
     /// <summary>

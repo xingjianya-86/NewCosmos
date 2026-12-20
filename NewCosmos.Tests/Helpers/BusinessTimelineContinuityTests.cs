@@ -60,23 +60,24 @@ public class BusinessTimelineContinuityTests
     }
 
     [Fact]
-    public void B线_结算日遇周末_12月19日归入次年1月周期()
+    public void B线_结算日遇周末_周期完整覆盖至结算日()
     {
         var holiday = new FakeHolidayService();
 
         var dec = BusinessTimelineService.CalculateBLineCore(2026, 12, 20, holiday);
         var jan = BusinessTimelineService.CalculateBLineCore(2027, 1, 20, holiday);
 
-        // 2026-12-20 周日 → 12 月终点提前到 12-18（周五）。
-        Assert.Equal(new DateTime(2026, 12, 18), dec.CycleEndDate);
-        // 2027-01 起点紧接 12-18 的次日，而不是固定 12-21。
-        Assert.Equal(new DateTime(2026, 12, 19), jan.CycleStartDate);
+        // 2026-12-20 周日：周末不提前，12 月周期终点仍为 12-20。
+        Assert.Equal(new DateTime(2026, 11, 21), dec.CycleStartDate);
+        Assert.Equal(new DateTime(2026, 12, 20), dec.CycleEndDate);
+        // 2027-01 起点紧接 12-20 的次日。
+        Assert.Equal(new DateTime(2026, 12, 21), jan.CycleStartDate);
         Assert.Equal(new DateTime(2027, 1, 20), jan.CycleEndDate);
 
-        // 赵生业 stop_date=2026-12-19：不属 12 月周期，归 2027-01 周期。
+        // 赵生业 stop_date=2026-12-19：属于 12 月周期，完整覆盖。
         var stopDate = new DateTime(2026, 12, 19);
-        Assert.False(stopDate >= dec.CycleStartDate && stopDate <= dec.CycleEndDate);
-        Assert.True(stopDate >= jan.CycleStartDate && stopDate <= jan.CycleEndDate);
+        Assert.True(stopDate >= dec.CycleStartDate && stopDate <= dec.CycleEndDate);
+        Assert.False(stopDate >= jan.CycleStartDate && stopDate <= jan.CycleEndDate);
     }
 
     [Fact]
