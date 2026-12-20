@@ -51,7 +51,7 @@
                     <!-- 村列表 -->
                     <Border Style="{StaticResource CardBorder}">
                         <VerticalStackLayout Spacing="8">
-                            <Label Text="按村分组" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                            <Label Text="按户籍地（村）分组" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                             <CollectionView ItemsSource="{Binding VillageGroups}"
                                             SelectedItem="{Binding SelectedVillage}"
                                             SelectionMode="Single"
@@ -78,7 +78,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="公示名单预览" Style="{StaticResource SectionTitleLabel}" Margin="0" VerticalOptions="Center"/>
-                        <Label Grid.Column="1" Text="{Binding SelectedVillage.Village, StringFormat='{0} 村'}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
+                        <Label Grid.Column="1" Text="{Binding SelectedVillage.Village}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"
                                TextColor="{StaticResource Warning}" FontAttributes="Bold" VerticalOptions="Center"/>
                     </Grid>
 
@@ -113,7 +113,7 @@
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
                             <CollectionView.EmptyView>
-                                <Label Text="请先在左侧选择村" Style="{StaticResource EmptyStateLabel}" Margin="0,16"/>
+                                <Label Text="请先在左侧选择户籍地（村）" Style="{StaticResource EmptyStateLabel}" Margin="0,16"/>
                             </CollectionView.EmptyView>
                         </CollectionView>
                     </Border>
@@ -123,7 +123,7 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                                 <Label Text="{Binding OutputHint}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource WarningDark}"/>
-                                <Label Text="按村逐份输出《公共_每月公示名单》，输出目录「输出\公示文件」" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                                <Label Text="按户籍地（村）逐份输出《公共_每月公示名单》，户籍缺失归入「未分组」，输出目录「输出\公示文件」" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
                                 <Label Text="{Binding OutputMessage}" FontSize="14" TextColor="{StaticResource Success}" IsVisible="{Binding HasOutputMessage}"
                                        LineBreakMode="WordWrap"/>
                             </VerticalStackLayout>

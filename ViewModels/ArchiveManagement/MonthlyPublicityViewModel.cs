@@ -71,7 +71,7 @@ public partial class MonthlyPublicityViewModel : ViewModelBase
     public bool IsOutputAvailable => true;
 
     /// <summary>输出提示文案</summary>
-    public string OutputHint => "按村逐份生成《公共_每月公示名单》（每页 22 户，超出自动拆页）";
+    public string OutputHint => "按户籍地（村）逐份生成《公共_每月公示名单》（每页 22 户，超出自动拆页；户籍缺失归入「未分组」）";
 
     /// <summary>是否正在生成公示文档</summary>
     [ObservableProperty]
@@ -128,7 +128,7 @@ public partial class MonthlyPublicityViewModel : ViewModelBase
             }
 
             var value = result.Value;
-            OutputMessage = $"已生成 {value.VillageCount} 个村、{value.Files.Count} 个文件\n输出目录：{value.OutputDirectory}";
+            OutputMessage = $"已生成 {value.VillageCount} 个户籍地（村）分组、{value.Files.Count} 个文件\n输出目录：{value.OutputDirectory}";
             await _dialogService.DisplayAlertAsync("生成完成", OutputMessage, "确定");
         }
         catch (OperationCanceledException)

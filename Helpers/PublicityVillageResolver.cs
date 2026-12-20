@@ -22,8 +22,11 @@ public static class PublicityVillageResolver
         ["土甸村"] = "土甸子村",
         ["做木村"] = "柞木村",
         ["土侭子村"] = "土甸子村",   // 错别字（侭应为甸），当前库历史数据
+        ["土侭村"] = "土甸子村",
         ["土仍子村"] = "土甸子村",   // 错别字变体（防御）
-        ["土旬子村"] = "土甸子村"    // 错别字变体（防御）
+        ["土仍村"] = "土甸子村",
+        ["土旬子村"] = "土甸子村",   // 错别字变体（防御）
+        ["土旬村"] = "土甸子村"
     };
 
     /// <summary>自然村/屯 → 所属行政村</summary>
@@ -63,6 +66,29 @@ public static class PublicityVillageResolver
         if (string.IsNullOrWhiteSpace(raw))
             return "未分组";
         return Normalize(raw);
+    }
+
+    /// <summary>
+    /// 按户籍地解析公示村名（严格口径）：区划村名 → 户籍地址文本 → 未分组。
+    /// 不回退现住地址/社区；户籍字段缺失或无法解析到村时归入「未分组」。
+    /// </summary>
+    public static string ResolveByHukou(string? hukouVillage, string? hukouAddress)
+    {
+        if (!string.IsNullOrWhiteSpace(hukouVillage))
+        {
+            var fromVillage = ResolveRaw(null, hukouVillage);
+            if (!string.IsNullOrWhiteSpace(fromVillage))
+                return Normalize(fromVillage);
+        }
+
+        if (!string.IsNullOrWhiteSpace(hukouAddress))
+        {
+            var fromAddress = ResolveRaw(hukouAddress, null);
+            if (!string.IsNullOrWhiteSpace(fromAddress))
+                return Normalize(fromAddress);
+        }
+
+        return "未分组";
     }
 
     private static string ResolveRaw(string? address, string? community)
