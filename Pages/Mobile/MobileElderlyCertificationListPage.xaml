@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
+             x:Class="NewCosmos.Pages.Mobile.MobileElderlyCertificationListPage"
+             x:DataType="ElderlyCertificationListViewModel"
+             Title="高龄年度认证"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource MobileBackground}">
+
+    <ContentPage.Resources>
+        <DataTemplate x:Key="CertTaskCard" x:DataType="ent:ElderlyCertTask">
+            <Border Style="{StaticResource MobileCard}" Padding="14" Margin="0,5">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                        <Label Text="{Binding AgeDisplay}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}"/>
+                        <Label Text="{Binding IdCard}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="TailTruncation"/>
+                        <Label Text="{Binding CategoryName}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="TailTruncation"/>
+                        <Label Text="{Binding CertStatusName}" FontSize="13" TextColor="{StaticResource MobilePrimary}"/>
+                        <Label Text="{Binding EvidenceStatusName}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}"/>
+                        <Label Text="{Binding StopDecisionName}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}"/>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                        <Button Text="查看" FontSize="13" Padding="12,0" HeightRequest="32" CornerRadius="8"
+                                BackgroundColor="{StaticResource ModuleElderly}" TextColor="White"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=OpenDetailCommand}"
+                                CommandParameter="{Binding .}"/>
+                        <Button Text="导出报告" FontSize="13" Padding="10,0" HeightRequest="32" CornerRadius="8"
+                                BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=ExportPersonReportCommand}"
+                                CommandParameter="{Binding .}"/>
+                        <Button Text="信息变更" FontSize="13" Padding="10,0" HeightRequest="32" CornerRadius="8"
+                                BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationListViewModel}}, Path=OpenInfoChangeCommand}"
+                                CommandParameter="{Binding .}"/>
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*">
+        <components:PageHeaderView Grid.Row="0"
+                                   Title="高龄年度认证"
+                                   Subtitle="认证任务 / 凭证 / 年度报送"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回工作台"/>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12" Spacing="12">
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="认证任务" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                        <Picker ItemsSource="{Binding Campaigns}"
+                                ItemDisplayBinding="{Binding DisplayName, x:DataType=ent:ElderlyCertCampaign}"
+                                SelectedItem="{Binding SelectedCampaign}"
+                                HeightRequest="44" FontSize="14"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                            <Button Grid.Row="0" Grid.Column="0" Text="新建任务" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding CreateCampaignCommand}" IsEnabled="{Binding CanManage}"/>
+                            <Button Grid.Row="0" Grid.Column="1" Text="生成名单" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                    Command="{Binding GenerateRosterCommand}" IsEnabled="{Binding CanManage}"/>
+                            <Button Grid.Row="1" Grid.Column="0" Text="导入结果" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding OpenImportCommand}" IsEnabled="{Binding CanManage}"/>
+                            <Button Grid.Row="1" Grid.Column="1" Text="认证报告" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding OpenReportCommand}" IsEnabled="{Binding CanView}"/>
+                            <Button Grid.Row="2" Grid.Column="0" Text="停发预览" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding OpenStopPreviewCommand}" IsEnabled="{Binding CanView}"/>
+                            <Button Grid.Row="2" Grid.Column="1" Text="信息变更" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding OpenInfoChangeListCommand}" IsEnabled="{Binding CanView}"/>
+                        </Grid>
+                        <Label Text="{Binding CampaignInfo}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}" LineBreakMode="WordWrap"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Border Grid.Column="0" Style="{StaticResource MobileCard}" Padding="10">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding TotalText}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource MobilePrimary}" HorizontalOptions="Center"/>
+                            <Label Text="应认证" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center"/>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource MobileCard}" Padding="10">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding VerifiedText}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" HorizontalOptions="Center"/>
+                            <Label Text="已通过" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center"/>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource MobileCard}" Padding="10">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding CompletionRateText}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource MobilePrimary}" HorizontalOptions="Center"/>
+                            <Label Text="完成率" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center"/>
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Entry Placeholder="姓名 / 身份证号" Text="{Binding SearchText}"
+                               FontSize="14" HeightRequest="42" ReturnCommand="{Binding SearchCommand}"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Picker Grid.Column="0" ItemsSource="{Binding CertStatusOptions}"
+                                    SelectedItem="{Binding SelectedCertStatus}" FontSize="14" HeightRequest="42"/>
+                            <Picker Grid.Column="1" ItemsSource="{Binding EvidenceStatusOptions}"
+                                    SelectedItem="{Binding SelectedEvidenceStatus}" FontSize="14" HeightRequest="42"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="查询" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                    Command="{Binding SearchCommand}"/>
+                            <Button Grid.Column="1" Text="重置" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding ResetSearchCommand}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <CollectionView ItemsSource="{Binding Tasks}"
+                                ItemTemplate="{StaticResource CertTaskCard}"
+                                SelectionMode="None">
+                    <CollectionView.EmptyView>
+                        <Label Text="暂无认证任务，请先在任务区域新建任务并导入结果"
+                               FontSize="14" TextColor="{StaticResource MobileTextTertiary}"
+                               HorizontalOptions="Center" Margin="0,24"/>
+                    </CollectionView.EmptyView>
+                </CollectionView>
+
+                <HorizontalStackLayout HorizontalOptions="Center" Spacing="12" Margin="0,6">
+                    <Button Text="上一页" FontSize="14" Padding="14,0" HeightRequest="38" CornerRadius="8"
+                            BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                            BorderColor="{StaticResource MobileLine}" BorderWidth="1"
+                            Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}"/>
+                    <Label Text="{Binding PageStatusText}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
+                    <Button Text="下一页" FontSize="14" Padding="14,0" HeightRequest="38" CornerRadius="8"
+                            BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}"
+                            BorderColor="{StaticResource MobileLine}" BorderWidth="1"
+                            Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}"/>
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

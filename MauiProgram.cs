@@ -551,6 +551,7 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyStopListPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyStopPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyReviewListPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileElderlyCertificationListPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyReviewPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyPendingListPage>();
         // P2：保障对象动态管理手机端
