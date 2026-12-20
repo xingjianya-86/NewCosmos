@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
+             x:Class="NewCosmos.Pages.Mobile.MobileElderlyCertificationReportPage"
+             x:DataType="ElderlyCertificationReportViewModel"
+             Title="认证报告"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource MobileBackground}">
+    <Grid RowDefinitions="Auto,*">
+        <components:PageHeaderView Grid.Row="0" Title="认证报告" Subtitle="导出 Excel / PDF / 个人报告单"
+                                   BackCommand="{Binding GoBackCommand}" BackText="返回认证列表"/>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12" Spacing="12">
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="认证任务" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                        <Picker ItemsSource="{Binding Campaigns}" ItemDisplayBinding="{Binding DisplayName, x:DataType=ent:ElderlyCertCampaign}"
+                                SelectedItem="{Binding SelectedCampaign}" FontSize="14" HeightRequest="44"/>
+                        <Label Text="{Binding CampaignInfo}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}" LineBreakMode="WordWrap"/>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="导出内容" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding ExportRoster}"/>
+                            <Label Text="认证对象名册（ROSTER）" VerticalOptions="Center" FontSize="14"/>
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding ExportSummary}"/>
+                            <Label Text="认证汇总表（SUMMARY）" VerticalOptions="Center" FontSize="14"/>
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding ExportUnverified}"/>
+                            <Label Text="未认证人员清单（UNVERIFIED）" VerticalOptions="Center" FontSize="14"/>
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="输出位置" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                        <Label Text="{Binding OutputFolder}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="WordWrap"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                            <Button Grid.Row="0" Grid.Column="0" Text="导出 Excel" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                    Command="{Binding ExportCommand}" IsEnabled="{Binding CanView}"/>
+                            <Button Grid.Row="0" Grid.Column="1" Text="导出 PDF" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding ExportPdfCommand}" IsEnabled="{Binding CanView}"/>
+                            <Button Grid.Row="1" Grid.Column="0" Text="打印 PDF" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding PrintPdfCommand}" IsEnabled="{Binding CanView}"/>
+                            <Button Grid.Row="1" Grid.Column="1" Text="打开目录" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding OpenOutputFolderCommand}"/>
+                            <Button Grid.Row="2" Grid.Column="0" Text="个人报告单" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding ExportPersonReportsCommand}" IsEnabled="{Binding CanView}"/>
+                            <Button Grid.Row="2" Grid.Column="1" Text="打开报告单目录" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding OpenPersonReportFolderCommand}"/>
+                        </Grid>
+                        <Label Text="{Binding LastExportText}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="WordWrap"/>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

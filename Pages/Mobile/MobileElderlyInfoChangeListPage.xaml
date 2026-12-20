@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ent="clr-namespace:NewCosmos.Models.Entities"
+             x:Class="NewCosmos.Pages.Mobile.MobileElderlyInfoChangeListPage"
+             x:DataType="ElderlyInfoChangeListViewModel"
+             Title="认证信息变更审核"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource MobileBackground}">
+
+    <ContentPage.Resources>
+        <DataTemplate x:Key="InfoChangeCard" x:DataType="ent:ElderlyInfoChangeRecord">
+            <Border Style="{StaticResource MobileCard}" Padding="12" Margin="0,4">
+                <VerticalStackLayout Spacing="5">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                        <Button Grid.Column="1" Text="查看/审核" FontSize="12" HeightRequest="32" Padding="10,0" CornerRadius="8"
+                                BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyInfoChangeListViewModel}}, Path=OpenReviewCommand}"
+                                CommandParameter="{Binding .}"/>
+                    </Grid>
+                    <Label Text="{Binding StatusName}" FontSize="13" TextColor="{StaticResource MobilePrimary}"/>
+                    <Label Text="{Binding RiskName}" FontSize="13" TextColor="{StaticResource MobileWarningText}" IsVisible="{Binding IsHighRisk}"/>
+                    <Label Text="{Binding ChangeNo}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                    <Label Text="{Binding IdCard}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                    <Label Text="{Binding CreatedAtDisplay}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                    <Label Text="{Binding DetailsSummary}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="WordWrap"/>
+                    <Label Text="{Binding Reason}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}" LineBreakMode="WordWrap"/>
+                </VerticalStackLayout>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*">
+        <components:PageHeaderView Grid.Row="0" Title="认证信息变更审核" Subtitle="审核认证信息变更申请"
+                                   BackCommand="{Binding GoBackCommand}" BackText="返回认证"/>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12" Spacing="10">
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Entry Placeholder="姓名 / 身份证号 / 变更编号" Text="{Binding SearchText}" ReturnCommand="{Binding SearchCommand}" FontSize="14" HeightRequest="42"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Picker Grid.Column="0" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding SelectedStatus}" FontSize="14" HeightRequest="42"/>
+                            <Button Grid.Column="1" Text="查询" HeightRequest="42" CornerRadius="8" Padding="14,0"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                    Command="{Binding SearchCommand}"/>
+                        </Grid>
+                        <Label Text="{Binding PageStatusText}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource MobileCard}" IsVisible="{Binding IsReviewPanelVisible}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding ReviewHeader}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                        <Label Text="{Binding ReviewSubHeader}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="WordWrap"/>
+                        <Label Text="{Binding ReviewReason}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="WordWrap"/>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectedRecord.Details}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="ent:ElderlyInfoChangeDetail">
+                                    <Border StrokeShape="RoundRectangle 8" StrokeThickness="1" Stroke="{StaticResource MobileLine}" Padding="8">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding Label}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                                            <Label Text="{Binding RiskName}" FontSize="12" TextColor="{StaticResource MobileWarningText}"/>
+                                            <Label Text="{Binding OldValueDisplay, StringFormat='原值：{0}'}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                                            <Label Text="{Binding NewValueDisplay, StringFormat='新值：{0}'}" FontSize="13" TextColor="{StaticResource MobileTextPrimary}"/>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Label Text="审核意见（选填）" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                        <Editor Text="{Binding ReviewOpinion}" HeightRequest="72" FontSize="14"/>
+                        <Label Text="银行卡生效月（YYYY-MM）" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" IsVisible="{Binding RequiresEffectiveMonth}"/>
+                        <Entry Text="{Binding EffectiveMonth}" Placeholder="2026-12" MaxLength="7" IsVisible="{Binding RequiresEffectiveMonth}" FontSize="14" HeightRequest="42"/>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0" Text="关闭" HeightRequest="38" CornerRadius="8" BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}" Command="{Binding CloseReviewCommand}"/>
+                            <Button Grid.Column="1" Text="退回" HeightRequest="38" CornerRadius="8" BackgroundColor="{StaticResource MobileWarningSoft}" TextColor="{StaticResource MobileWarningText}" Command="{Binding RejectCommand}" IsEnabled="{Binding CanReview}"/>
+                            <Button Grid.Column="2" Text="通过" HeightRequest="38" CornerRadius="8" BackgroundColor="{StaticResource MobilePrimary}" TextColor="White" Command="{Binding ApproveCommand}" IsEnabled="{Binding CanReview}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <CollectionView ItemsSource="{Binding Items}" ItemTemplate="{StaticResource InfoChangeCard}" SelectionMode="None">
+                    <CollectionView.EmptyView>
+                        <Label Text="当前没有待审核的认证信息变更记录" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" HorizontalOptions="Center" Margin="0,24"/>
+                    </CollectionView.EmptyView>
+                </CollectionView>
+
+                <HorizontalStackLayout HorizontalOptions="Center" Spacing="12" Margin="0,6">
+                    <Button Text="上一页" FontSize="14" HeightRequest="38" Padding="14,0" BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}" BorderColor="{StaticResource MobileLine}" BorderWidth="1" Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}"/>
+                    <Label Text="{Binding PageStatusText}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
+                    <Button Text="下一页" FontSize="14" HeightRequest="38" Padding="14,0" BackgroundColor="Transparent" TextColor="{StaticResource MobileTextSecondary}" BorderColor="{StaticResource MobileLine}" BorderWidth="1" Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}"/>
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

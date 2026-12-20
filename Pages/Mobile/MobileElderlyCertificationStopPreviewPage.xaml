@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:results="clr-namespace:NewCosmos.Models.Results"
+             x:Class="NewCosmos.Pages.Mobile.MobileElderlyCertificationStopPreviewPage"
+             x:DataType="ElderlyCertificationStopPreviewViewModel"
+             Title="停发预览"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource MobileBackground}">
+
+    <ContentPage.Resources>
+        <DataTemplate x:Key="StopPreviewCard" x:DataType="results:ElderlyCertificationStopPreviewItem">
+            <Border Style="{StaticResource MobileCard}" Padding="12" Margin="0,4">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                            <Label Text="{Binding IdCard}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                        </VerticalStackLayout>
+                        <Label Grid.Column="1" Text="{Binding DecisionDisplay}" FontSize="13" TextColor="{StaticResource MobilePrimary}" VerticalOptions="Start"/>
+                    </Grid>
+                    <Label Text="{Binding CertStatusName}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                    <Label Text="{Binding PendingHint}" FontSize="13" TextColor="{StaticResource MobileWarningText}" IsVisible="{Binding HasPendingHint}"/>
+                    <Label Text="{Binding EvidenceStatusName, StringFormat='凭证：{0}'}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                    <Label Text="{Binding SuggestedStopReasonName, StringFormat='建议停发原因：{0}'}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                    <Label Text="{Binding StopDisabledHint}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}"/>
+                    <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
+                        <Button Text="立即停发" FontSize="12" HeightRequest="32" Padding="10,0" CornerRadius="8" Margin="0,0,6,4"
+                                BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                IsVisible="{Binding CanStop}" IsEnabled="{Binding CanStop}"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationStopPreviewViewModel}}, Path=StopCommand}"
+                                CommandParameter="{Binding .}"/>
+                        <Button Text="延后" FontSize="12" HeightRequest="32" Padding="10,0" CornerRadius="8" Margin="0,0,6,4"
+                                BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationStopPreviewViewModel}}, Path=DeferCommand}"
+                                CommandParameter="{Binding .}"/>
+                        <Button Text="排除" FontSize="12" HeightRequest="32" Padding="10,0" CornerRadius="8" Margin="0,0,6,4"
+                                BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationStopPreviewViewModel}}, Path=ExcludeCommand}"
+                                CommandParameter="{Binding .}"/>
+                        <Button Text="恢复待停发" FontSize="12" HeightRequest="32" Padding="10,0" CornerRadius="8" Margin="0,0,6,4"
+                                BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                IsVisible="{Binding CanResetDecision}"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationStopPreviewViewModel}}, Path=ResetDecisionCommand}"
+                                CommandParameter="{Binding .}"/>
+                        <Button Text="凭证" FontSize="12" HeightRequest="32" Padding="10,0" CornerRadius="8" Margin="0,0,6,4"
+                                BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type ElderlyCertificationStopPreviewViewModel}}, Path=ViewEvidenceCommand}"
+                                CommandParameter="{Binding .}"/>
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <components:PageHeaderView Grid.Row="0" Title="停发预览" Subtitle="认证异常人员停发决定"
+                                   BackCommand="{Binding GoBackCommand}" BackText="返回认证列表"/>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12" Spacing="10">
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="{Binding CampaignInfo}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="WordWrap"/>
+                        <Label Text="{Binding SummaryText}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                        <Entry Placeholder="姓名 / 身份证号" Text="{Binding SearchText}" ReturnCommand="{Binding SearchCommand}" FontSize="14" HeightRequest="42"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Picker Grid.Column="0" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding SelectedStatus}" FontSize="14" HeightRequest="42"/>
+                            <Button Grid.Column="1" Text="查询" HeightRequest="42" CornerRadius="8" Padding="14,0"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                    Command="{Binding SearchCommand}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <CollectionView ItemsSource="{Binding Items}" ItemTemplate="{StaticResource StopPreviewCard}" SelectionMode="None">
+                    <CollectionView.EmptyView>
+                        <Label Text="当前批次没有需要停发的认证异常人员" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"
+                               HorizontalOptions="Center" Margin="0,24"/>
+                    </CollectionView.EmptyView>
+                </CollectionView>
+            </VerticalStackLayout>
+        </ScrollView>
+        <HorizontalStackLayout Grid.Row="2" HorizontalOptions="Center" Spacing="12" Padding="0,8">
+            <Button Text="上一页" FontSize="14" HeightRequest="38" Padding="14,0" BackgroundColor="Transparent"
+                    TextColor="{StaticResource MobileTextSecondary}" BorderColor="{StaticResource MobileLine}" BorderWidth="1"
+                    Command="{Binding PreviousPageCommand}" IsEnabled="{Binding CanGoPrevious}"/>
+            <Label Text="{Binding PageStatusText}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center"/>
+            <Button Text="下一页" FontSize="14" HeightRequest="38" Padding="14,0" BackgroundColor="Transparent"
+                    TextColor="{StaticResource MobileTextSecondary}" BorderColor="{StaticResource MobileLine}" BorderWidth="1"
+                    Command="{Binding NextPageCommand}" IsEnabled="{Binding CanGoNext}"/>
+        </HorizontalStackLayout>
+    </Grid>
+</ContentPage>
