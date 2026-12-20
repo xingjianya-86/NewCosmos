@@ -26,7 +26,7 @@ public class TempReliefReprintProvider : IReprintDomainProvider
     public ReprintDomainMode Mode => ReprintDomainMode.ArchiveSet;
     public ReprintMonthWindow MonthWindow => ReprintMonthWindow.TempReliefFull;
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default, string? direction = null)
     {
         // keyword 为空 = 默认最近名单（已确认+已终止按时间倒序）
         var kw = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
@@ -46,7 +46,7 @@ public class TempReliefReprintProvider : IReprintDomainProvider
         return Result.Success(items);
     }
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default, string? direction = null)
     {
         // 服务端按月查询（业务时间 COALESCE 口径，与名单业务时间一致）
         var result = await _tempReliefService.GetByMonthPagedAsync(year, month, 1, limit, ct);
@@ -65,7 +65,7 @@ public class TempReliefReprintProvider : IReprintDomainProvider
         return Result.Success(items);
     }
 
-    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default)
+    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default, string? direction = null)
     {
         var fullResult = await _tempReliefService.GetByIdAsync(businessId, ct);
         if (fullResult.IsFailure || fullResult.Value == null)

@@ -54,7 +54,7 @@
                                     HeightRequest="36" Padding="14,0" VerticalOptions="Center"
                                     Command="{Binding RefreshPersonsCommand}"/>
                         </Grid>
-                        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                 <Label Text="年份" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
                                 <Picker Grid.Column="1" ItemsSource="{Binding FilterYearOptions}"
@@ -70,8 +70,13 @@
                                 <Picker Grid.Column="1" ItemsSource="{Binding DomainFilterOptions}"
                                         SelectedIndex="{Binding DomainFilterIndex}" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
                             </Grid>
+                            <Grid Grid.Row="3" ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding ShowDirectionFilter}">
+                                <Label Text="名单类型" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                                <Picker Grid.Column="1" ItemsSource="{Binding DirectionFilterOptions}"
+                                        SelectedIndex="{Binding DirectionFilterIndex}" HeightRequest="36" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}"/>
+                            </Grid>
                         </Grid>
-                        <Label Text="月份按各域自身周期筛选（低收入人口/动态管理=B线，资产核查=A线，普惠高龄=自然月，临时救助=C线；低收入人口含当月建档的户主死亡/户主变更接续新档），具体区间见下方提示；分类可单独筛选名单" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
+                        <Label Text="月份按各域自身周期筛选（低收入人口/动态管理=B线，资产核查=A线，普惠高龄=自然月，临时救助=C线；低收入人口含当月建档的户主死亡/户主变更接续新档），具体区间见下方提示；分类可单独筛选名单；普惠高龄可选名单类型（新增=受理日期，停发=实际停发日期）" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
                     </VerticalStackLayout>
                 </Border>
 
@@ -159,6 +164,7 @@
                                         </Border.GestureRecognizers>
                                         <VerticalStackLayout Spacing="1">
                                             <Label Text="{Binding BusinessTime, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                            <Label Text="{Binding DirectionText}" FontSize="12" TextColor="{StaticResource Primary}" FontAttributes="Bold" IsVisible="{Binding HasDirection}"/>
                                             <Label Text="{Binding ArchiveVersionText}" FontSize="12" TextColor="{StaticResource WarningDark}" IsVisible="{Binding HasArchiveVersion}"/>
                                             <Label Text="{Binding Extra}" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextSecondary}" LineBreakMode="TailTruncation"/>
                                         </VerticalStackLayout>
@@ -444,8 +450,8 @@
                                     HeightRequest="36" Padding="20,0" Command="{Binding BatchSearchCommand}"/>
                         </Grid>
 
-                        <!-- 两列标签-控件：业务域 | 批量方式 · 年份 | 月份 · 关键词 · 模板 -->
-                        <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto,*" RowSpacing="10" ColumnSpacing="10">
+                        <!-- 两列标签-控件：业务域 | 批量方式 · 年份 | 月份 · 关键词 · 模板 · 名单类型（普惠高龄） -->
+                        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*,Auto,*" RowSpacing="10" ColumnSpacing="10">
                             <!-- 行1：业务域 | 批量方式 -->
                             <Label Grid.Row="0" Grid.Column="0" Text="业务域" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"/>
                             <Picker Grid.Row="0" Grid.Column="1" ItemsSource="{Binding BatchDomainOptions}"
@@ -478,10 +484,17 @@
                                     SelectedItem="{Binding SelectedBatchTemplate}"
                                     ItemDisplayBinding="{Binding Name, x:DataType=TemplateSelectItem}"
                                     HeightRequest="38" IsVisible="{Binding ShowBatchTemplatePicker}"/>
+
+                            <!-- 行5：名单类型（仅普惠高龄：全部 / 新增 / 停发） -->
+                            <Label Grid.Row="4" Grid.Column="0" Text="名单类型" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" VerticalOptions="Center" TextColor="{StaticResource TextSecondary}"
+                                   IsVisible="{Binding ShowBatchDirectionFilter}"/>
+                            <Picker Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" ItemsSource="{Binding BatchDirectionOptions}"
+                                    SelectedIndex="{Binding BatchDirectionIndex}" HeightRequest="38"
+                                    IsVisible="{Binding ShowBatchDirectionFilter}"/>
                         </Grid>
 
                         <!-- 月份口径：B线业务周期（结算日由 app.ini BCycleSettleDay 配置，不写死日期） -->
-                        <Label Text="月份按B线业务周期（上月结算日次日~本月结算日，结算日由系统配置）筛选；选「全部」不限定时间（动态管理域需选具体月份）"
+                        <Label Text="月份按各域自身周期筛选（普惠高龄=自然月、名单类型停发按实际停发日期、新增按受理日期，指定模板批量需先选名单类型）；选「全部」不限定时间（动态管理域需选具体月份）"
                                FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
                         <Label Text="{Binding BatchResultSummary}" FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"/>
                     </VerticalStackLayout>
@@ -504,6 +517,7 @@
                                             <Label Text="{Binding Name}" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
                                             <VerticalStackLayout Grid.Column="1" Spacing="1">
                                                 <Label Text="{Binding IdCard}" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextSecondary}"/>
+                                                <Label Text="{Binding DirectionText}" FontSize="12" TextColor="{StaticResource Primary}" FontAttributes="Bold" IsVisible="{Binding HasDirection}"/>
                                                 <Label Text="{Binding Extra}" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}" LineBreakMode="TailTruncation"/>
                                             </VerticalStackLayout>
                                             <Label Grid.Column="2" Text="{Binding BusinessTime, StringFormat='{0:yyyy-MM-dd}'}" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>

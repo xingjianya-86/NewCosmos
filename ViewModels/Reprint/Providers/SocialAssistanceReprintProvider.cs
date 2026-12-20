@@ -39,7 +39,7 @@ public class SocialAssistanceReprintProvider : IReprintDomainProvider
     public ReprintDomainMode Mode => ReprintDomainMode.ArchiveSet;
     public ReprintMonthWindow MonthWindow => ReprintMonthWindow.BusinessProcess;
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default, string? direction = null)
     {
         // GetPagedAsync(page, size, status=null, keyword) —— status 为空=全状态（含在享/停保）；
         // keyword 为空 = 默认最近名单（各域按业务时间倒序 LIMIT）。
@@ -60,7 +60,7 @@ public class SocialAssistanceReprintProvider : IReprintDomainProvider
         return Result.Success(items);
     }
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default, string? direction = null)
     {
         // 服务端按月查询（普通档案 first_approved_at；户主死亡/户主变更接续新档按建档/首次审批较晚者）
         var result = await _applicationService.GetByMonthPagedAsync(year, month, 1, limit, ct);
@@ -79,7 +79,7 @@ public class SocialAssistanceReprintProvider : IReprintDomainProvider
         return Result.Success(items);
     }
 
-    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default)
+    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default, string? direction = null)
     {
         await _prepareGate.WaitAsync(ct);
         try

@@ -39,6 +39,26 @@ public enum ReprintMonthWindow
 }
 
 /// <summary>
+/// 补打记录业务方向：普惠高龄区分「新增 / 停发」两个业务事件
+/// （同一档案可能在不同月份分别出现；同月既有新增又有停发时两条并存）。其他域不使用方向。
+/// </summary>
+public static class ReprintDirections
+{
+    public const string New = "New";
+    public const string Stop = "Stop";
+
+    /// <summary>规范化方向；空值或非法值返回 null（按未传方向处理）。</summary>
+    public static string? Normalize(string? direction)
+    {
+        var text = direction?.Trim();
+        if (string.IsNullOrEmpty(text)) return null;
+        if (string.Equals(text, New, StringComparison.OrdinalIgnoreCase)) return New;
+        if (string.Equals(text, Stop, StringComparison.OrdinalIgnoreCase)) return Stop;
+        return null;
+    }
+}
+
+/// <summary>
 /// 统一列表项：五域记录的统一投影（跨域按人聚合后仍能定位回原记录）。
 /// BusinessTime 为该域业务时间（档案=首次审批时间，户主死亡/户主变更接续新档=建档与首次审批较晚者；
 /// 临时救助=申请时间/高龄=申请时间/核查=创建时间/动态管理=最近变更时间）。
@@ -49,7 +69,8 @@ public sealed class ReprintArchiveItem : ObservableObject
 {
     public ReprintArchiveItem(
         string DomainKey, long BusinessId, string Name, string IdCard,
-        string No, string Status, DateTime BusinessTime, string Extra)
+        string No, string Status, DateTime BusinessTime, string Extra,
+        string? direction = null)
     {
         this.DomainKey = DomainKey;
         this.BusinessId = BusinessId;
@@ -59,6 +80,7 @@ public sealed class ReprintArchiveItem : ObservableObject
         this.Status = Status;
         this.BusinessTime = BusinessTime;
         this.Extra = Extra;
+        this.Direction = direction;
     }
 
     public string DomainKey { get; }
@@ -69,6 +91,20 @@ public sealed class ReprintArchiveItem : ObservableObject
     public string Status { get; }
     public DateTime BusinessTime { get; }
     public string Extra { get; }
+
+    /// <summary>业务方向（New=新增 / Stop=停发）；仅普惠高龄有值，其他域为 null。</summary>
+    public string? Direction { get; }
+
+    /// <summary>方向中文标签（新增/停发）；无方向时为空。</summary>
+    public string DirectionText => Direction == ReprintDirections.Stop ? "停发"
+        : Direction == ReprintDirections.New ? "新增" : string.Empty;
+
+    public bool HasDirection => !string.IsNullOrEmpty(Direction);
+
+    /// <summary>同档案同月新增、停发两条事件的项目键（含方向）；其他域退化为 BusinessId。</summary>
+    public string RecordKey => string.IsNullOrEmpty(Direction)
+        ? BusinessId.ToString()
+        : $"{BusinessId}:{Direction}";
 
     /// <summary>档案链类型（chain_type）：CategoryRebuild/HeadChange/HouseholdDeath/SingleRescue/ImportedArchive</summary>
     public string ChainType { get; set; } = string.Empty;
@@ -133,16 +169,21 @@ public interface IReprintDomainProvider
 
     /// <summary>
     /// 按关键词（姓名/身份证）搜索该域记录（全状态聚合；草稿等无补打意义的记录由各域自行排除）。
+    /// direction 仅普惠高龄解释（New=在享新增 / Stop=已停发），其余域忽略。
     /// </summary>
-    Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default);
+    Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default, string? direction = null);
 
     /// <summary>
     /// 按月查询该域记录（服务端整月口径，与名单业务时间一致；用于月份筛选覆盖"最近 N 条"缓存之外的记录）。
+    /// direction 仅普惠高龄解释（New=当月新增 / Stop=当月停发），其余域忽略。
     /// </summary>
-    Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default);
+    Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default, string? direction = null);
 
-    /// <summary>选中记录后构建打印数据（ArchiveSet 模式供 Output 输出；DynamicRecord 模式返回字段供重新生成）</summary>
-    Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default);
+    /// <summary>
+    /// 选中记录后构建打印数据（ArchiveSet 模式供 Output 输出；DynamicRecord 模式返回字段供重新生成）。
+    /// direction 仅普惠高龄解释：决定模板分类走新增还是停发（未传时按当前档案状态）。
+    /// </summary>
+    Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default, string? direction = null);
 }
 
 /// <summary>资产核查域扩展能力（单模板直打/跨户批量）</summary>

@@ -48,7 +48,7 @@
                                     HeightRequest="38" Padding="14,0" VerticalOptions="Center"
                                     Command="{Binding RefreshPersonsCommand}" />
                         </Grid>
-                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
                             <VerticalStackLayout Spacing="2">
                                 <Label Text="年份" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" />
                                 <Picker ItemsSource="{Binding FilterYearOptions}" SelectedItem="{Binding FilterYear}" HeightRequest="36" />
@@ -60,6 +60,10 @@
                             <VerticalStackLayout Grid.Row="1" Grid.ColumnSpan="2" Spacing="2">
                                 <Label Text="分类" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" />
                                 <Picker ItemsSource="{Binding DomainFilterOptions}" SelectedIndex="{Binding DomainFilterIndex}" HeightRequest="36" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="2" IsVisible="{Binding ShowDirectionFilter}">
+                                <Label Text="名单类型（普惠高龄：停发按实际停发日期、新增按受理日期）" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" />
+                                <Picker ItemsSource="{Binding DirectionFilterOptions}" SelectedIndex="{Binding DirectionFilterIndex}" HeightRequest="36" />
                             </VerticalStackLayout>
                         </Grid>
                         <Label Text="{Binding MonthFilterHint}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" LineBreakMode="WordWrap" />
@@ -139,6 +143,7 @@
                                         </Border.GestureRecognizers>
                                         <VerticalStackLayout Spacing="1">
                                             <Label Text="{Binding BusinessTime, StringFormat='{0:yyyy-MM-dd}'}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" />
+                                            <Label Text="{Binding DirectionText}" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource MobilePrimary}" IsVisible="{Binding HasDirection}" />
                                             <Label Text="{Binding ArchiveVersionText}" FontSize="12" TextColor="{StaticResource MobileWarningText}" IsVisible="{Binding HasArchiveVersion}" />
                                             <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="TailTruncation" />
                                         </VerticalStackLayout>
@@ -341,7 +346,7 @@
                             <Label Text="批量条件" Style="{StaticResource MobileSectionTitle}" Margin="0" VerticalOptions="Center" />
                             <Button Grid.Column="1" Text="刷新名单" Style="{StaticResource MobileButtonPrimary}" HeightRequest="36" Padding="14,0" Command="{Binding BatchSearchCommand}" />
                         </Grid>
-                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8" ColumnSpacing="8">
                             <Label Text="业务域" FontSize="13" VerticalOptions="Center" />
                             <Picker Grid.Column="1" ItemsSource="{Binding BatchDomainOptions}" SelectedIndex="{Binding BatchDomainIndex}" HeightRequest="36" />
                             <Label Grid.Row="1" Text="批量方式" FontSize="13" VerticalOptions="Center" IsVisible="{Binding IsBatchDynamicMode, Converter={StaticResource BoolToInverseConverter}}" />
@@ -350,6 +355,8 @@
                             <Picker Grid.Row="2" Grid.Column="1" ItemsSource="{Binding BatchYearOptions}" SelectedItem="{Binding BatchYear}" HeightRequest="36" />
                             <Label Grid.Row="3" Text="月份" FontSize="13" VerticalOptions="Center" />
                             <Picker Grid.Row="3" Grid.Column="1" ItemsSource="{Binding BatchMonthOptions}" SelectedIndex="{Binding BatchMonthIndex}" HeightRequest="36" />
+                            <Label Grid.Row="4" Text="名单类型" FontSize="13" VerticalOptions="Center" IsVisible="{Binding ShowBatchDirectionFilter}" />
+                            <Picker Grid.Row="4" Grid.Column="1" ItemsSource="{Binding BatchDirectionOptions}" SelectedIndex="{Binding BatchDirectionIndex}" HeightRequest="36" IsVisible="{Binding ShowBatchDirectionFilter}" />
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasBatchKeywordInput}">
                             <Label Text="关键词" FontSize="13" VerticalOptions="Center" />
@@ -380,6 +387,7 @@
                                             <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}" VerticalOptions="Center" />
                                             <VerticalStackLayout Grid.Column="1" Spacing="1">
                                                 <Label Text="{Binding IdCard}" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" />
+                                                <Label Text="{Binding DirectionText}" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource MobilePrimary}" IsVisible="{Binding HasDirection}" />
                                                 <Label Text="{Binding Extra}" FontSize="12" TextColor="{StaticResource MobileTextTertiary}" LineBreakMode="TailTruncation" />
                                             </VerticalStackLayout>
                                             <Label Grid.Column="2" Text="{Binding BusinessTime, StringFormat='{0:MM-dd}'}" FontSize="12" TextColor="{StaticResource MobileTextSecondary}" VerticalOptions="Center" />

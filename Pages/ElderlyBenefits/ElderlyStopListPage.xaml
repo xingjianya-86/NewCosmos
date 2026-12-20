@@ -57,13 +57,6 @@
         <converters:AlternatingRowTemplateSelector x:Key="ActiveStopSelector"
             EvenTemplate="{StaticResource ElderlyStopEvenRow}"
             OddTemplate="{StaticResource ElderlyStopOddRow}"/>
-        <!-- 搜索结果（当前库 + 导入库）单列表模板选择器：按条目类型选模板、按索引奇偶交替行色 -->
-        <converters:ElderlyStopSearchTemplateSelector x:Key="SearchStopSelector"
-            CurrentEvenTemplate="{StaticResource ElderlyStopEvenRow}"
-            CurrentOddTemplate="{StaticResource ElderlyStopOddRow}"
-            ImportedEvenTemplate="{StaticResource ImportedStopEvenRow}"
-            ImportedOddTemplate="{StaticResource ImportedStopOddRow}"/>
-
         <!-- 导入库搜索列表交替行色 -->
         <DataTemplate x:Key="ImportedStopEvenRow" x:DataType="ent:ElderlyImportedSearchItem">
             <Grid Padding="16"
@@ -109,6 +102,13 @@
                 </HorizontalStackLayout>
             </Grid>
         </DataTemplate>
+        <!-- 搜索结果（当前库 + 导入库）单列表模板选择器：按条目类型选模板、按索引奇偶交替行色。
+             StaticResource 要求资源先定义后引用：必须放在四个行模板之后。 -->
+        <converters:ElderlyStopSearchTemplateSelector x:Key="SearchStopSelector"
+            CurrentEvenTemplate="{StaticResource ElderlyStopEvenRow}"
+            CurrentOddTemplate="{StaticResource ElderlyStopOddRow}"
+            ImportedEvenTemplate="{StaticResource ImportedStopEvenRow}"
+            ImportedOddTemplate="{StaticResource ImportedStopOddRow}"/>
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Padding="0">

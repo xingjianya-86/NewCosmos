@@ -39,6 +39,13 @@ public partial class UnifiedReprintViewModel
     [ObservableProperty]
     private int _batchMonthIndex;
 
+    /// <summary>批量名单类型索引（0=全部，1=新增，2=停发；仅「普惠高龄」生效）</summary>
+    [ObservableProperty]
+    private int _batchDirectionIndex;
+
+    /// <summary>批量名单类型选项</summary>
+    public List<string> BatchDirectionOptions { get; } = new() { "全部", "新增", "停发" };
+
     /// <summary>批量核查模板集</summary>
     [ObservableProperty]
     private ObservableCollection<TemplateSelectItem> _batchTemplates = new();
@@ -133,9 +140,13 @@ public partial class UnifiedReprintViewModel
             _ = LoadBatchTemplatesAsync();
     }
 
-    /// <summary>模板 Picker 可见性：核查域恒显；档案集域仅「指定模板」模式；动态域不显</summary>
+    /// <summary>
+    /// 模板 Picker 可见性：核查域恒显；档案集域「指定模板」模式；动态域不显。
+    /// 普惠高龄「指定模板」批量须先选定名单类型（新增/停发），未选时隐藏（整份档案按户自动匹配模板）。
+    /// </summary>
     public bool ShowBatchTemplatePicker =>
-        !IsBatchDynamicMode && BatchTemplates.Count > 0 && (IsBatchAssetMode || BatchModeIndex == 1);
+        !IsBatchDynamicMode && BatchTemplates.Count > 0
+        && (IsBatchAssetMode || (BatchModeIndex == 1 && !(IsBatchElderlyDomain && SelectedBatchDirection == null)));
 
     /// <summary>批量域显示名列表（Picker）</summary>
     public List<string> BatchDomainOptions => _providers.Select(p => p.DisplayName).ToList();
@@ -170,13 +181,54 @@ public partial class UnifiedReprintViewModel
         }
     }
 
+    /// <summary>批量模式当前域是否为普惠高龄（名单类型筛选仅此域可用）</summary>
+    public bool IsBatchElderlyDomain =>
+        _providers.ElementAtOrDefault(BatchDomainIndex)?.DomainKey == ElderlyReprintProvider.DomainKeyConst;
+
+    /// <summary>批量名单类型筛选是否可见（仅普惠高龄）</summary>
+    public bool ShowBatchDirectionFilter => IsBatchElderlyDomain;
+
+    /// <summary>当前批量名单类型（未选/非普惠高龄 = null）</summary>
+    private string? SelectedBatchDirection => BatchDirectionIndex switch
+    {
+        1 => ReprintDirections.New,
+        2 => ReprintDirections.Stop,
+        _ => null
+    };
+
+    /// <summary>仅普惠高龄解释方向，其他域传 null 保持原行为</summary>
+    private string? SelectedBatchDirectionFor(IReprintDomainProvider provider)
+        => provider.DomainKey == ElderlyReprintProvider.DomainKeyConst ? SelectedBatchDirection : null;
+
+    partial void OnBatchDirectionIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(ShowBatchTemplatePicker));
+        if (!IsBatchElderlyDomain) return;
+        // 名单类型变化会改变可选模板范围（新增类/停止类），先重载模板再重载名单
+        _ = ReloadBatchForDirectionAsync();
+    }
+
+    private async Task ReloadBatchForDirectionAsync()
+    {
+        await LoadBatchTemplatesAsync();
+        await BatchSearchAsync();
+    }
+
     partial void OnBatchDomainIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsBatchAssetMode));
         OnPropertyChanged(nameof(IsBatchDynamicMode));
         OnPropertyChanged(nameof(IsBatchArchiveSetMode));
+        OnPropertyChanged(nameof(IsBatchElderlyDomain));
+        OnPropertyChanged(nameof(ShowBatchDirectionFilter));
         OnPropertyChanged(nameof(ShowBatchTemplateChecklist));
         OnPropertyChanged(nameof(HasBatchKeywordInput));
+        // 切换离开普惠高龄时复位名单类型，防止残留方向误过滤其他域
+        if (!IsBatchElderlyDomain && BatchDirectionIndex != 0)
+        {
+            _batchDirectionIndex = 0;
+            OnPropertyChanged(nameof(BatchDirectionIndex));
+        }
         OnPropertyChanged(nameof(ShowBatchTemplatePicker));
         if (BatchDomainIndex >= 0 && BatchDomainIndex < _providers.Count)
         {
@@ -517,7 +569,10 @@ public partial class UnifiedReprintViewModel
         // 按模板分类（与档案制作同源）；未接入域（scope=null）→ 全量放行（保守，宁多不漏）。
         // 2026-11-18 方案B：原 MatchesDomainTemplate 名称前缀兜底已删——DynamicManagementRecord 已
         // 接入 GetReprintDomainCategories（「变更档案」分类），名称模糊过滤全库废除。
-        var scope = ArchiveCategoryResolver.GetReprintDomainCategories(provider.DomainKey);
+        // 普惠高龄选定名单类型（新增/停发）时，只列对应分类的模板（新增→普惠高龄/新增，停发→普惠高龄/停止）。
+        var scope = provider.DomainKey == ElderlyReprintProvider.DomainKeyConst && SelectedBatchDirection is { } direction
+            ? ArchiveCategoryResolver.GetRecordCategories(provider.DomainKey, direction)
+            : ArchiveCategoryResolver.GetReprintDomainCategories(provider.DomainKey);
         foreach (var t in all.Where(t => scope is null
                      || t.Categories.Intersect(scope).Any()))
         {
@@ -602,8 +657,8 @@ public partial class UnifiedReprintViewModel
             List<ReprintArchiveItem> records;
             if (range == null)
             {
-                // 全部月份：默认最近名单（关键词可空）
-                var search = await provider.SearchByPersonAsync(keyword!, 500, CancellationToken);
+                // 全部月份：默认最近名单（关键词可空）；方向仅普惠高龄解释
+                var search = await provider.SearchByPersonAsync(keyword!, 500, CancellationToken, SelectedBatchDirectionFor(provider));
                 if (search.IsFailure)
                 {
                     await _dialogService.DisplayAlertAsync("提示", search.Message ?? "批量筛选失败", "确定");
@@ -614,7 +669,8 @@ public partial class UnifiedReprintViewModel
             else
             {
                 // 指定月份：按域自身时间轴周期区间合并自然月查询后过滤
-                var listResult = await SearchByBusinessRangeAsync(provider, range.Value.From, range.Value.To, CancellationToken);
+                var listResult = await SearchByBusinessRangeAsync(
+                    provider, range.Value.From, range.Value.To, CancellationToken, SelectedBatchDirectionFor(provider));
                 if (listResult.IsFailure)
                 {
                     await _dialogService.DisplayAlertAsync("提示", listResult.Message ?? "批量筛选失败", "确定");
@@ -650,27 +706,28 @@ public partial class UnifiedReprintViewModel
     /// 单域按月搜索：根据域的 MonthWindow 计算窗口区间，再调用 SearchByBusinessRangeAsync。
     /// </summary>
     private async Task<Result<List<ReprintArchiveItem>>> SearchByProviderMonthAsync(
-        IReprintDomainProvider provider, int year, int month, CancellationToken ct)
+        IReprintDomainProvider provider, int year, int month, CancellationToken ct, string? direction = null)
     {
         var range = await GetMonthWindowAsync(year, month, provider.MonthWindow);
         if (range == null)
             return Result.Success(new List<ReprintArchiveItem>());
-        return await SearchByBusinessRangeAsync(provider, range.Value.From, range.Value.To, ct);
+        return await SearchByBusinessRangeAsync(provider, range.Value.From, range.Value.To, ct, direction);
     }
 
     /// <summary>
     /// 按时间轴周期区间查询：合并区间所跨自然月的服务端查询，再按 [from, to] 过滤并去重。
     /// （各域服务端仅有自然月查询，周期区间必然落在相邻两个月。）
+    /// 方向仅普惠高龄解释；去重键含方向，同档案同月既有新增又有停发时保留两条。
     /// </summary>
     private async Task<Result<List<ReprintArchiveItem>>> SearchByBusinessRangeAsync(
-        IReprintDomainProvider provider, DateTime from, DateTime to, CancellationToken ct)
+        IReprintDomainProvider provider, DateTime from, DateTime to, CancellationToken ct, string? direction = null)
     {
         var all = new List<ReprintArchiveItem>();
         var failed = false;
         string? failMsg = null;
         foreach (var (year, month) in SpannedMonths(from, to))
         {
-            var r = await provider.SearchByMonthAsync(year, month, 500, ct);
+            var r = await provider.SearchByMonthAsync(year, month, 500, ct, direction);
             if (r.HasValue) all.AddRange(r.Value);
             else { failed = true; failMsg = r.Message; }
         }
@@ -681,7 +738,7 @@ public partial class UnifiedReprintViewModel
         var filtered = all
             .Where(x => x.BusinessTime == DateTime.MinValue
                         || (x.BusinessTime.Date >= from.Date && x.BusinessTime.Date < hiExclusive))
-            .GroupBy(x => (x.DomainKey, x.BusinessId))
+            .GroupBy(x => (x.DomainKey, x.BusinessId, x.Direction ?? string.Empty))
             .Select(g => g.First())
             .ToList();
         return Result.Success(filtered);
@@ -820,6 +877,13 @@ public partial class UnifiedReprintViewModel
             return;
         }
 
+        // 普惠高龄「指定模板」批量：必须明确名单类型（新增/停发），否则无法保证模板与记录方向一致
+        if (provider.DomainKey == ElderlyReprintProvider.DomainKeyConst && IsBatchTemplateMode && SelectedBatchDirection == null)
+        {
+            await _dialogService.DisplayAlertAsync("提示", "普惠高龄按「指定模板」批量打印前，请先选择名单类型（新增 / 停发）；或改用「整份档案」按户自动匹配模板", "确定");
+            return;
+        }
+
         // 「指定模板」模式：运行前解析模板（下拉未同步时兜底取首个），避免误报未选择模板
         var batchTemplate = IsBatchTemplateMode
             ? (SelectedBatchTemplate ?? BatchTemplates.FirstOrDefault())
@@ -860,7 +924,8 @@ public partial class UnifiedReprintViewModel
 
             try
             {
-                var prepare = await provider.PrepareAsync(record.BusinessId, CancellationToken);
+                // 方向随记录带入：普惠高龄按方向取模板分类（新增/停发）
+                var prepare = await provider.PrepareAsync(record.BusinessId, CancellationToken, record.Direction);
                 if (prepare.IsFailure || prepare.Value == null)
                 {
                     failedItems.Add((record.Name, prepare.Message ?? "构建打印数据失败"));
@@ -894,9 +959,14 @@ public partial class UnifiedReprintViewModel
                     // Output.InitializeAsync 已按本户分类重建模板行（copiesByClassification 已生效），
                     // 必须优先用本户模板项打印，避免按分类配置份数的模板（如邻里访问调查表）退回 1 份。
                     var recordTemplate = Output.Templates.FirstOrDefault(
-                        t => t.TemplateId > 0 && t.TemplateId == batchTemplate.TemplateId)
-                        ?? batchTemplate;
-                    await Output.PrintTemplateForBatchAsync(recordTemplate);
+                        t => t.TemplateId > 0 && t.TemplateId == batchTemplate.TemplateId);
+                    // 普惠高龄按方向取模板：指定模板不适用于本户方向时跳过，绝不回退成另一个方向的模板误打。
+                    if (recordTemplate == null && provider.DomainKey == ElderlyReprintProvider.DomainKeyConst)
+                    {
+                        skippedCount++;
+                        continue;
+                    }
+                    await Output.PrintTemplateForBatchAsync(recordTemplate ?? batchTemplate);
                 }
                 else
                 {

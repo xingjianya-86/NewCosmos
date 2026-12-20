@@ -61,7 +61,7 @@ public class AssetVerificationReprintProvider : IReprintDomainProvider, IAssetVe
     public ReprintDomainMode Mode => ReprintDomainMode.AssetVerification;
     public ReprintMonthWindow MonthWindow => ReprintMonthWindow.EconomicReview;
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default, string? direction = null)
     {
         // keyword 为空 = 默认最近名单（按批次，每批一条，不折叠历史月份）
         var kw = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
@@ -90,7 +90,7 @@ public class AssetVerificationReprintProvider : IReprintDomainProvider, IAssetVe
             .ToList();
     }
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default, string? direction = null)
     {
         // 服务端按月查询（创建时间范围，与名单业务时间一致）
         var dateFrom = new DateTime(year, month, 1);
@@ -102,7 +102,7 @@ public class AssetVerificationReprintProvider : IReprintDomainProvider, IAssetVe
         return Result.Success(ToReprintItems(result.Value ?? new List<AssetVerificationTask>()));
     }
 
-    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default)
+    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default, string? direction = null)
     {
         // AssetVerification 模式的打印走能力接口（按模板构建引擎），此处仅返回基础信息供中栏展示
         var headResult = await _verificationService.GetTasksPagedAsync(1, 1, null, null, ct: ct);

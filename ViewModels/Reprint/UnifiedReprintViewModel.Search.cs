@@ -73,6 +73,13 @@ public partial class UnifiedReprintViewModel
     [ObservableProperty]
     private int _domainFilterIndex;
 
+    /// <summary>名单类型筛选索引（0=全部，1=新增，2=停发；仅「普惠高龄」生效）</summary>
+    [ObservableProperty]
+    private int _directionFilterIndex;
+
+    /// <summary>名单类型选项</summary>
+    public List<string> DirectionFilterOptions { get; } = new() { "全部", "新增", "停发" };
+
     /// <summary>分类筛选选项（"全部" + 各域显示名，构造时按 Providers 顺序生成）</summary>
     public List<string> DomainFilterOptions { get; }
 
@@ -80,11 +87,40 @@ public partial class UnifiedReprintViewModel
     private IReprintDomainProvider? ActiveDomainFilter =>
         DomainFilterIndex > 0 && DomainFilterIndex <= _providers.Count ? _providers[DomainFilterIndex - 1] : null;
 
+    /// <summary>仅选中「普惠高龄」分类时展示名单类型筛选（新增/停发）</summary>
+    public bool ShowDirectionFilter => ActiveDomainFilter?.DomainKey == ElderlyReprintProvider.DomainKeyConst;
+
+    /// <summary>当前名单类型（未选/非普惠高龄 = null）</summary>
+    private string? SelectedDirection => DirectionFilterIndex switch
+    {
+        1 => ReprintDirections.New,
+        2 => ReprintDirections.Stop,
+        _ => null
+    };
+
+    /// <summary>仅普惠高龄解释方向，其他域传 null 保持原行为</summary>
+    private string? SelectedDirectionFor(IReprintDomainProvider provider)
+        => provider.DomainKey == ElderlyReprintProvider.DomainKeyConst ? SelectedDirection : null;
+
     partial void OnDomainFilterIndexChanged(int value)
     {
         OnPropertyChanged(nameof(MonthFilterHint));
+        OnPropertyChanged(nameof(ShowDirectionFilter));
+        // 切换离开普惠高龄时复位名单类型，防止残留方向误过滤其他域
+        if (!ShowDirectionFilter && DirectionFilterIndex != 0)
+        {
+            _directionFilterIndex = 0;
+            OnPropertyChanged(nameof(DirectionFilterIndex));
+        }
         // 分类切换 = 仅查询所选域（全部=五域），并重建名单
         _ = RefreshPersonsAsync();
+    }
+
+    partial void OnDirectionFilterIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(MonthFilterHint));
+        if (ShowDirectionFilter)
+            _ = RefreshPersonsAsync();
     }
 
     /// <summary>本次搜索参与的域：选中分类时仅该域，否则全部</summary>
@@ -97,6 +133,8 @@ public partial class UnifiedReprintViewModel
         get
         {
             var scope = ActiveDomainFilter is { } d ? d.DisplayName : "全部业务";
+            if (ShowDirectionFilter && SelectedDirection is { } direction)
+                scope += direction == ReprintDirections.Stop ? "（停发）" : "（新增）";
             if (MonthFilterIndex <= 0)
                 return $"{scope} · 当前名单 {PersonResults.Count} 人（全部月份，默认各业务最近记录）";
             var monthPart = _personSingleDomain && _personBusinessRange is { } r
@@ -141,19 +179,38 @@ public partial class UnifiedReprintViewModel
     {
         OnPropertyChanged(nameof(MonthFilterHint));
         if (MonthFilterIndex > 0)
-            _ = SearchPersonsByMonthAsync();
+            _ = RefreshPersonsAsync();
     }
 
-    /// <summary>统一刷新入口：选中月=服务端按月查询，否则默认名单/关键词搜索</summary>
-    private Task RefreshPersonsAsync() => MonthFilterIndex > 0 ? SearchPersonsByMonthAsync() : SearchPersonsAsync();
+    private bool _personSearchInFlight;
+    private bool _personSearchPending;
+
+    /// <summary>
+    /// 统一刷新入口：选中月=服务端按月查询，否则默认名单/关键词搜索。
+    /// 查询进行中再次切换条件（如分类后立即切名单类型）时挂起一次补查，避免新条件的结果被 IsBusy 丢掉。
+    /// </summary>
+    private Task RefreshPersonsAsync()
+    {
+        // 搜索或其他补打操作用占中：挂起一次「按最新条件」的补查，由当前操作收尾时触发。
+        if (_personSearchInFlight || IsBusy)
+        {
+            _personSearchPending = true;
+            return Task.CompletedTask;
+        }
+        _personSearchPending = false;
+        return MonthFilterIndex > 0 ? SearchPersonsByMonthAsync() : SearchPersonsAsync();
+    }
+
+    private void RunPendingPersonSearch()
+    {
+        if (!_personSearchPending) return;
+        _personSearchPending = false;
+        _ = RefreshPersonsAsync();
+    }
 
     /// <summary>搜索命令（SearchBar/按钮入口；月份选中时自动走按月查询）</summary>
     [RelayCommand]
-    private async Task RefreshPersons()
-    {
-        if (MonthFilterIndex > 0) { await SearchPersonsByMonthAsync(); return; }
-        await SearchPersonsAsync();
-    }
+    private Task RefreshPersons() => RefreshPersonsAsync();
 
     /// <summary>
     /// 搜索结果落名单（跨域记录 → 按人聚合 → 重建 PersonResults → 保持/清空选中）。
@@ -316,18 +373,19 @@ public partial class UnifiedReprintViewModel
     [RelayCommand]
     private async Task SearchPersonsAsync()
     {
+        if (IsBusy) return;
         var keyword = SearchKeyword?.Trim() ?? string.Empty;
 
+        IsBusy = true;
+        _personSearchInFlight = true;
         try
         {
-            if (IsBusy) return;
-            IsBusy = true;
             _logger.LogBusiness("统一补打中心·按人搜索",
                 string.IsNullOrEmpty(keyword) ? ("Mode", "默认名单") : ("Keyword", keyword));
 
             // 参与域并行（分类筛选时单域；单源失败容忍为该域无数据，全部失败才提示）
             var providerList = GetActiveProviders();
-            var tasksArray = providerList.Select(p => p.SearchByPersonAsync(keyword, 20, CancellationToken)).ToArray();
+            var tasksArray = providerList.Select(p => p.SearchByPersonAsync(keyword, 20, CancellationToken, SelectedDirectionFor(p))).ToArray();
             await Task.WhenAll(tasksArray);
 
             var allRecords = new List<ReprintArchiveItem>();
@@ -350,6 +408,8 @@ public partial class UnifiedReprintViewModel
         finally
         {
             IsBusy = false;
+            _personSearchInFlight = false;
+            RunPendingPersonSearch();
         }
     }
 
@@ -359,13 +419,13 @@ public partial class UnifiedReprintViewModel
     /// </summary>
     private async Task SearchPersonsByMonthAsync()
     {
+        if (IsBusy) return;
         var keyword = SearchKeyword?.Trim() ?? string.Empty;
 
+        IsBusy = true;
+        _personSearchInFlight = true;
         try
         {
-            if (IsBusy) return;
-            IsBusy = true;
-
             var providerList = GetActiveProviders();
             if (providerList.Count == 0) return;
 
@@ -384,7 +444,7 @@ public partial class UnifiedReprintViewModel
 
             // 各域按自身月份窗口分别搜索
             var tasksArray = providerList
-                .Select(p => SearchByProviderMonthAsync(p, FilterYear, MonthFilterIndex, CancellationToken))
+                .Select(p => SearchByProviderMonthAsync(p, FilterYear, MonthFilterIndex, CancellationToken, SelectedDirectionFor(p)))
                 .ToArray();
             await Task.WhenAll(tasksArray);
 
@@ -417,6 +477,8 @@ public partial class UnifiedReprintViewModel
         finally
         {
             IsBusy = false;
+            _personSearchInFlight = false;
+            RunPendingPersonSearch();
         }
     }
 
@@ -599,12 +661,15 @@ public partial class UnifiedReprintViewModel
         finally
         {
             IsBusy = false;
+            // 准备期间被挂起的名单刷新（如分类/名单类型/月份切换）在收尾后按最新条件补查
+            RunPendingPersonSearch();
         }
     }
 
     private async Task PrepareArchiveSetAsync(ReprintArchiveItem record)
     {
-        var prepare = await _activeProvider!.PrepareAsync(record.BusinessId, CancellationToken);
+        // 方向（record.Direction）随记录带入：普惠高龄按方向取模板分类（新增/停发）
+        var prepare = await _activeProvider!.PrepareAsync(record.BusinessId, CancellationToken, record.Direction);
         if (prepare.IsFailure || prepare.Value == null)
         {
             await _dialogService.DisplayAlertAsync("提示", prepare.Message ?? "加载打印数据失败", "确定");

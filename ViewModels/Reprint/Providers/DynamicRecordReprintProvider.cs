@@ -38,7 +38,7 @@ public class DynamicRecordReprintProvider : IReprintDomainProvider, IDynamicReco
     public ReprintDomainMode Mode => ReprintDomainMode.DynamicRecord;
     public ReprintMonthWindow MonthWindow => ReprintMonthWindow.BusinessProcess;
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByPersonAsync(string keyword, int limit = 20, CancellationToken ct = default, string? direction = null)
     {
         // 不归一：逐档案返回（含历史旧档案 + 现役档案），供补打中心新旧选择
         var result = await _recordService.SearchChangedArchivesRawAsync(keyword, limit, ct);
@@ -57,7 +57,7 @@ public class DynamicRecordReprintProvider : IReprintDomainProvider, IDynamicReco
         return Result.Success(items);
     }
 
-    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default)
+    public async Task<Result<List<ReprintArchiveItem>>> SearchByMonthAsync(int year, int month, int limit = 200, CancellationToken ct = default, string? direction = null)
     {
         // 服务端按月查询（变更日期范围，档案链归一现役）
         var result = await _recordService.SearchMonthlyChangedArchivesAsync(year, month, ct);
@@ -79,7 +79,7 @@ public class DynamicRecordReprintProvider : IReprintDomainProvider, IDynamicReco
         return Result.Success(items);
     }
 
-    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default)
+    public async Task<Result<ReprintArchivePayload>> PrepareAsync(long businessId, CancellationToken ct = default, string? direction = null)
     {
         // 档案链归一 + 字段装配（DynamicRecord 模式不进 ArchiveOutput，字段供展示/重新生成）
         var normalizeResult = await _recordService.NormalizeToLatestApplicationIdAsync(businessId, ct);
