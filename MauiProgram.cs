@@ -555,6 +555,8 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyCertificationDetailPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyCertificationStopPreviewPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyCertificationReportPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileElderlyReportPage>();
+        builder.Services.AddTransient<Pages.Mobile.MobileElderlyCertificationImportPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyInfoChangeListPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyReviewPage>();
         builder.Services.AddTransient<Pages.Mobile.MobileElderlyPendingListPage>();

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="NewCosmos.Pages.Mobile.MobileElderlyReportPage"
+             x:DataType="ElderlyReportViewModel"
+             Title="高龄津贴月报"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{StaticResource MobileBackground}">
+    <Grid RowDefinitions="Auto,*">
+        <components:PageHeaderView Grid.Row="0"
+                                   Title="高龄津贴月报"
+                                   Subtitle="月度统计、明细勾选与导出"
+                                   BackCommand="{Binding GoBackCommand}"
+                                   BackText="返回高龄津贴"/>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="12" Spacing="12">
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="统计月份" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                        <Grid ColumnDefinitions="*,Auto,*,Auto" ColumnSpacing="6">
+                            <Picker Grid.Column="0" ItemsSource="{Binding YearOptions}" SelectedItem="{Binding SelectedYear}" FontSize="14" HeightRequest="44"/>
+                            <Label Grid.Column="1" Text="年" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
+                            <Picker Grid.Column="2" ItemsSource="{Binding MonthOptions}" SelectedItem="{Binding SelectedMonth}" FontSize="14" HeightRequest="44"/>
+                            <Label Grid.Column="3" Text="月" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
+                        </Grid>
+                        <Label Text="{Binding CycleRangeText}" FontSize="13" TextColor="{StaticResource MobilePrimary}"/>
+                        <Label Text="{Binding ReportTitleText}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}" LineBreakMode="WordWrap"/>
+                        <Button Text="刷新数据" HeightRequest="42" CornerRadius="8"
+                                BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                Command="{Binding LoadRecordsCommand}"/>
+                        <Label Text="{Binding StatusText}" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource MobileCard}">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Border Grid.Column="0" BackgroundColor="{StaticResource MobilePrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12,8">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="新增" FontSize="13" TextColor="{StaticResource MobilePrimaryDark}"/>
+                                <Label Text="{Binding NewCount}" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource MobilePrimaryDark}"/>
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="1" BackgroundColor="{StaticResource MobileBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="12,8">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="停止" FontSize="13" TextColor="{StaticResource MobileTextSecondary}"/>
+                                <Label Text="{Binding StopCount}" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"/>
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Label Text="明细表" Style="{StaticResource MobileSectionTitle}" Margin="0" VerticalOptions="Center"/>
+                            <Button Grid.Column="1" Text="全选" HeightRequest="32" Padding="10,0" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding SelectAllFormsCommand}"/>
+                            <Button Grid.Column="2" Text="清空" HeightRequest="32" Padding="10,0" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding ClearFormSelectionCommand}"/>
+                        </Grid>
+                        <CollectionView ItemsSource="{Binding Forms}" SelectionMode="None" HeightRequest="300">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="MonthlyFormOption">
+                                    <Grid ColumnDefinitions="Auto,*" Padding="4,2">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalOptions="Center"/>
+                                        <Label Grid.Column="1" Text="{Binding Label}" FontSize="14" VerticalOptions="Center" TextColor="{StaticResource MobileTextPrimary}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="打印份数" FontSize="14" VerticalOptions="Center" TextColor="{StaticResource MobileTextSecondary}"/>
+                            <Entry Grid.Column="1" Text="{Binding Copies}" Keyboard="Numeric" WidthRequest="70" HeightRequest="40" HorizontalTextAlignment="Center"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="双面打印" FontSize="14" VerticalOptions="Center" TextColor="{StaticResource MobileTextSecondary}"/>
+                            <Switch Grid.Column="1" IsToggled="{Binding IsDuplex}" OnColor="{StaticResource MobilePrimary}" HorizontalOptions="End"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource MobileCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="导出 / 打印" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                            <Button Grid.Row="0" Grid.Column="0" Text="预览所选" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimary}" TextColor="White"
+                                    Command="{Binding PreviewSelectedCommand}"/>
+                            <Button Grid.Row="0" Grid.Column="1" Text="打印所选" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding PrintSelectedCommand}"/>
+                            <Button Grid.Row="1" Grid.Column="0" Text="保存所选" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding SaveSelectedCommand}"/>
+                            <Button Grid.Row="1" Grid.Column="1" Text="全部保存" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding SaveAllCommand}"/>
+                            <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Text="打开输出目录" HeightRequest="40" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding OpenOutputFolderCommand}"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
