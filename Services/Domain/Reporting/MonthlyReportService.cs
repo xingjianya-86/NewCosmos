@@ -260,7 +260,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 COUNT(*) FILTER (WHERE status = $4 AND (stop_date IS NULL OR stop_date >= $3::date)) AS total_archives,
                 COUNT(*) FILTER (WHERE status = $4 AND {NewArchiveFilter.IsNewArchiveExpr("nc_biz_applications")} AND first_approved_at >= $1::timestamp AND first_approved_at < $2::timestamp) AS new_archives,
                 COUNT(*) FILTER (WHERE status = $5 AND stop_date >= $1::date AND stop_date < $2::date
-                    {StoppedArchiveFilter.NotRebuildContinuationSql("nc_biz_applications")}
+                    {StoppedArchiveFilter.NotRebuildContinuationForExitSql("nc_biz_applications")}
                     {StoppedArchiveFilter.NotGraceContinuationSql("nc_biz_applications")}
                     -- 真·首拒（从未享受）不是停保（app110 实测错例）
                     {StoppedArchiveFilter.NotFirstRefusalSql("nc_biz_applications")}) AS stopped_archives,
@@ -899,8 +899,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
 
         // 停保日期在 nc_biz_applications.stop_date；初次享受日期：导入库建档户取纳入时间，其余取首次审批时间（LoadApprovalDateMapAsync）
         // 户月保障金=household_monthly_guarantee_amount（不含分类施保），分类施保独立列
-        // （唯一例外：本方法输出到「停保汇总表（最低生活保障）」城市页时，保障金额/月 = 户月保障金 + 分类施保，
-        //   2026-11-20 县里口径，见出参组装处 MonthAmount 注释）
+        // 「停保汇总表（最低生活保障）」农保/城保页：保障金额/月 = 户月保障金 + 分类施保
+        // （2026-12-21 口径，见出参组装处 MonthAmount 注释）
         var sql = $@"SELECT a.applicant_name AS head_name, a.applicant_id_card AS head_id_card,
                             {MemberCountSql("a")},
                             a.address, a.classification_result,
@@ -913,8 +913,9 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                      WHERE a.status = $4 AND a.stop_date >= $1 AND a.stop_date < $2 AND a.deleted_at IS NULL
                        AND ($3 = '' OR {ReportTownNameSql} = $3)
                        {categorySql}
-                       -- 停旧建新接续（同大类继续享受，如成员变更/同类别复核/户主变更）不算停保
-                       {StoppedArchiveFilter.NotRebuildContinuationSql("a")}
+                       -- 同大类停旧建新接续不算停保；户主死亡直接停旧建新除外（原户主真实退出，
+                       -- 如黄金玉 826→827），渐退期接续仍由下方 NotGraceContinuationSql 排除
+                       {StoppedArchiveFilter.NotRebuildContinuationForExitSql("a")}
                        -- 渐退期接续（跨大类但仍在渐退期内按原额续发，如户主死亡 低保→低收入）不算停保，
                        -- 该户由「退出对象兜底情况纠治表」承载（樊万河 68→80 实测错例）
                        {StoppedArchiveFilter.NotGraceContinuationSql("a")}
@@ -1015,9 +1016,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
             var categoryCode = item.ClassificationResult ?? "";
             var display = StopCategoryDisplay(categoryCode);
             var enjoy = dateMap.TryGetValue(item.HeadIdCard ?? "", out var dt) ? dt : cycleEnd.ToString("yyyy-MM-dd");
-            // 仅「停保汇总表（最低生活保障）」的城市页行合并分类施保进保障金额（见下方 MonthAmount 注释）
-            var isUrbanSubsistenceStop = string.Equals(category, "最低生活保障", StringComparison.Ordinal)
-                && !ClassificationConstants.IsCodeRural(categoryCode);
+            // 「停保汇总表（最低生活保障）」农保/城保页统一将分类施保并入保障金额/月
+            var isSubsistenceStop = string.Equals(category, "最低生活保障", StringComparison.Ordinal);
             outRows.Add(new MonthlyStoppedRow
             {
                 HeadName = item.HeadName ?? "",
@@ -1028,10 +1028,10 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                 Category = display,
                 // 分类施保列=户分类施保金额（贺传波等停保户=208.00），独立列始终显示原值
                 Classification = (item.ClassifiedSubsidyAmount ?? 0).ToString("F2"),
-                // 2026-11-20 县里口径：停保汇总表（最低生活保障）**城市页**「保障金额/月」须含分类施保
-                // （虞德芳 685+142=827）；农村页与其他表维持"户月保障金不含分类施保"原口径。
-                // 城乡是同一次查询后按 IsRural 拆页，故用行自身分类码判城市页（单人保码也在 RuralCodes/UrbanCodes 内）。
-                MonthAmount = (isUrbanSubsistenceStop
+                // 2026-12-21 口径：停保汇总表（最低生活保障）农保/城保页「保障金额/月」均含分类施保
+                // （黄金玉 615+208=823、虞德芳 685+142=827）；其他表维持"户月保障金不含分类施保"原口径。
+                // 农保/城保是同一次查询后按 IsRural 拆页，按报表类别（最低生活保障）统一处理，不再区分城乡。
+                MonthAmount = (isSubsistenceStop
                         ? (item.TotalGuaranteeAmount ?? 0) + (item.ClassifiedSubsidyAmount ?? 0)
                         : (item.TotalGuaranteeAmount ?? 0)).ToString("F2"),
                 StopReason = item.StopReason ?? "",

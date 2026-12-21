@@ -18,6 +18,39 @@ public static class StoppedArchiveFilter
     /// 其分类非空且非停保类，且与旧档案属于同一大类。
     /// </summary>
     public static string NotRebuildContinuationSql(string alias)
+        => $@"
+        AND NOT EXISTS (
+            {SameCategoryDownstreamSql(alias)}
+        )";
+
+    /// <summary>
+    /// "退出/停保统计用同大类停旧建新接续"排除子句。
+    /// 与 <see cref="NotRebuildContinuationSql"/> 相同，但户主死亡直接导致的停旧建新除外：
+    /// 原户主已死亡并退出保障，旧档在死亡当日被置 Stopped 且生成新户主接续档案；
+    /// 若仍按同大类接续排除，停保汇总表/退出统计会漏掉已故原户主
+    /// （黄金玉 826→827、贺传波 40→41 实测错例）。
+    /// 仅认旧档自身当日生效的 HouseholdDeath 停保记录（渐退期满后才停保的历史链 38、
+    /// 成员变更等非死亡接续 836 仍按原规则排除）；渐退期接续继续由
+    /// <see cref="NotGraceContinuationSql"/> 排除，避免跨口径重复计数。
+    /// </summary>
+    public static string NotRebuildContinuationForExitSql(string alias)
+        => $@"
+        AND (
+            EXISTS (
+                SELECT 1 FROM nc_biz_change_records hd
+                WHERE hd.application_id = {alias}.id
+                  AND hd.change_type = '{DictionaryConstants.ChangeType.HOUSEHOLD_DEATH}'
+                  AND hd.triggered_stop = TRUE
+                  AND hd.new_application_id IS NOT NULL
+                  AND hd.change_date = {alias}.stop_date
+                  AND hd.deleted_at IS NULL
+            )
+            OR NOT EXISTS (
+                {SameCategoryDownstreamSql(alias)}
+            )
+        )";
+
+    private static string SameCategoryDownstreamSql(string alias)
     {
         var subsistence = Literals(ClassificationConstants.SubsistenceCategoryCodes);
         var lowIncome = Literals(ClassificationConstants.LowIncomeCategoryCodes);
@@ -25,9 +58,7 @@ public static class StoppedArchiveFilter
         var rigid = Literals(ClassificationConstants.RigidExpenditureCategoryCodes);
         var stops = Literals(ClassificationConstants.StopCategoryCodes);
 
-        return $@"
-        AND NOT EXISTS (
-            SELECT 1 FROM nc_biz_applications n
+        return $@"SELECT 1 FROM nc_biz_applications n
             WHERE n.original_application_id = {alias}.id
               AND n.deleted_at IS NULL
               AND n.classification_result IS NOT NULL AND n.classification_result <> ''
@@ -37,8 +68,7 @@ public static class StoppedArchiveFilter
                  OR ({alias}.classification_result IN ({lowIncome}) AND n.classification_result IN ({lowIncome}))
                  OR ({alias}.classification_result IN ({destitute}) AND n.classification_result IN ({destitute}))
                  OR ({alias}.classification_result IN ({rigid}) AND n.classification_result IN ({rigid}))
-              )
-        )";
+              )";
     }
 
     /// <summary>

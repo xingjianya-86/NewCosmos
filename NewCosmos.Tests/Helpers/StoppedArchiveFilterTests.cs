@@ -49,4 +49,41 @@ public class StoppedArchiveFilterTests
 
         Assert.StartsWith("AND NOT (", sql);
     }
+
+    [Fact]
+    public void 退出停保接续片段_户主死亡当日停旧建新放行()
+    {
+        var sql = StoppedArchiveFilter.NotRebuildContinuationForExitSql("a").TrimStart();
+
+        Assert.StartsWith("AND (", sql);
+        Assert.Contains("nc_biz_change_records hd", sql);
+        Assert.Contains("hd.change_type = 'HouseholdDeath'", sql);
+        Assert.Contains("hd.triggered_stop = TRUE", sql);
+        Assert.Contains("hd.new_application_id IS NOT NULL", sql);
+        Assert.Contains("hd.change_date = a.stop_date", sql);
+        Assert.Contains("hd.deleted_at IS NULL", sql);
+        Assert.Contains("EXISTS", sql);
+        Assert.Contains("n.original_application_id = a.id", sql);
+    }
+
+    [Fact]
+    public void 退出停保接续片段_按别名替换()
+    {
+        var sql = StoppedArchiveFilter.NotRebuildContinuationForExitSql("nc_biz_applications");
+
+        Assert.Contains("hd.application_id = nc_biz_applications.id", sql);
+        Assert.Contains("hd.change_date = nc_biz_applications.stop_date", sql);
+        Assert.Contains("n.original_application_id = nc_biz_applications.id", sql);
+        Assert.DoesNotContain(" a.", sql);
+    }
+
+    [Fact]
+    public void 通用同大类接续片段_不含户主死亡放行()
+    {
+        var sql = StoppedArchiveFilter.NotRebuildContinuationSql("a");
+
+        Assert.Contains("AND NOT EXISTS", sql);
+        Assert.Contains("n.original_application_id = a.id", sql);
+        Assert.DoesNotContain("HouseholdDeath", sql);
+    }
 }

@@ -141,7 +141,7 @@ public class StatisticsService : BaseService, IStatisticsService
                 FROM
                     (SELECT COUNT(*) FILTER (WHERE status = $5 AND first_approved_at >= $1 AND first_approved_at < $2) AS monthly_new_additions,
                             COUNT(*) FILTER (WHERE status = $6 AND stop_date >= $1::date AND stop_date < $2::date
-                                {StoppedArchiveFilter.NotRebuildContinuationSql("nc_biz_applications")}
+                                {StoppedArchiveFilter.NotRebuildContinuationForExitSql("nc_biz_applications")}
                                 {StoppedArchiveFilter.NotGraceContinuationSql("nc_biz_applications")}
                                 -- 真·首拒（从未享受）不是退出（app110 实测错例）
                                 {StoppedArchiveFilter.NotFirstRefusalSql("nc_biz_applications")}) AS monthly_exits
@@ -213,7 +213,7 @@ public class StatisticsService : BaseService, IStatisticsService
                     COUNT(*) FILTER (WHERE status = $3) AS active_count,
                     COUNT(*) FILTER (WHERE status = $3 AND first_approved_at >= $1 AND first_approved_at < $2) AS monthly_new_additions,
                     COUNT(*) FILTER (WHERE status = $4 AND stop_date >= $1::date AND stop_date < $2::date
-                        {StoppedArchiveFilter.NotRebuildContinuationSql("nc_biz_applications")}
+                        {StoppedArchiveFilter.NotRebuildContinuationForExitSql("nc_biz_applications")}
                         {StoppedArchiveFilter.NotGraceContinuationSql("nc_biz_applications")}
                         -- 真·首拒（从未享受）不是退出（app110 实测错例）
                         {StoppedArchiveFilter.NotFirstRefusalSql("nc_biz_applications")}) AS monthly_exits
