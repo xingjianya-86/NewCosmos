@@ -118,6 +118,18 @@ public interface IMonthlyReportService
     /// </summary>
     Task<Result<List<MonthlyDeathRow>>> GetDeathRowsAsync(int year, int month, string town, string? category = null, CancellationToken ct = default);
 
+    /// <summary>读取单条申请的月报归属信息（实际停保/死亡日期 + report_date）。</summary>
+    Task<Result<MonthlyReportAttributionInfo>> GetReportAttributionAsync(long applicationId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 设置/清除月报补报归属（report_date）：仅已停保档案可设置；year/month 为空或 &lt;=0 表示清除恢复按实际日期。
+    /// 仅调整月报归属，不改真实停保/死亡/变更日期。
+    /// </summary>
+    Task<Result<MonthlyReportAttributionInfo>> AdjustReportAttributionAsync(long applicationId, int? year, int? month, string operatorName, CancellationToken ct = default);
+
+    /// <summary>本月含补报归属（report_date 非空）的停保人员名单。</summary>
+    Task<Result<List<MonthlyLateReportRow>>> GetLateReportRowsAsync(int year, int month, string town, CancellationToken ct = default);
+
     /// <summary>
     /// 退出对象兜底纠治表（本月停保 + 渐退期满 + 经济复核降档退出对象；停保源排除停旧建新接续与真·首拒档；核查渐退期/纳入低保/特困/边缘/刚性/直接退出）。
     /// category 为空出「全部」；传分类名时按「退出前享受类别」过滤，停止码（收入超标/不符合）与空分类行只进「全部」。
@@ -392,6 +404,33 @@ public class MonthlyDeathRow
     public string NewHeadName { get; set; } = string.Empty; // 新户主姓名
     public string CategoryCode { get; set; } = string.Empty;
     public bool IsRural { get; set; }
+    /// <summary>是否补报归属（report_date 非空）：输出时在死亡时间后标注“（补报）”。</summary>
+    public bool IsLateReport { get; set; }
+}
+
+/// <summary>单条申请的月报归属信息（实际日期 + report_date）。</summary>
+public class MonthlyReportAttributionInfo
+{
+    public long ApplicationId { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime? StopDate { get; set; }
+    public string StopReason { get; set; } = string.Empty;
+    public DateTime? ReportDate { get; set; }
+    public DateTime? DeathDate { get; set; }
+}
+
+/// <summary>月报补报归属名单行。</summary>
+public class MonthlyLateReportRow
+{
+    public long ApplicationId { get; set; }
+    public string ApplicantName { get; set; } = string.Empty;
+    public string ApplicantIdCard { get; set; } = string.Empty;
+    public string ClassificationResult { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string StopReason { get; set; } = string.Empty;
+    public DateTime? StopDate { get; set; }
+    public DateTime? DeathDate { get; set; }
+    public DateTime? ReportDate { get; set; }
 }
 
 /// <summary>

@@ -360,6 +360,10 @@ tables:
         type: VARCHAR(200)
         nullable: true
         comment: 停保备注
+      - name: report_date
+        type: DATE
+        nullable: true
+        comment: 月报补报归属日期（漏报补报时人工指定；NULL 按 stop_date/death_date 归属，不改真实业务日期）
       
       # ── 状态与流程 ──
       - name: status

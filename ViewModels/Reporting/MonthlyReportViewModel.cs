@@ -94,6 +94,13 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
     [ObservableProperty]
     private int _deathCount;
 
+    /// <summary>本月含月报补报归属人员（report_date 非空）的提示文本与显隐。</summary>
+    [ObservableProperty]
+    private bool _hasLateReports;
+
+    [ObservableProperty]
+    private string _lateReportText = string.Empty;
+
     [ObservableProperty]
     private string _totalAmountText = "-";
 
@@ -466,6 +473,16 @@ public partial class MonthlyReportMainViewModel : ViewModelBase
         var death = await _reportService.GetDeathRowsAsync(SelectedYear, SelectedMonth, town, null, ct);
         if (death.IsFailure) { await ShowErrorAsync(death.Message); return; }
         DeathCount = death.Value?.Count ?? 0;
+
+        var late = await _reportService.GetLateReportRowsAsync(SelectedYear, SelectedMonth, town, ct);
+        if (late.IsFailure) { await ShowErrorAsync(late.Message); return; }
+        var lateRows = late.Value ?? new List<MonthlyLateReportRow>();
+        HasLateReports = lateRows.Count > 0;
+        LateReportText = HasLateReports
+            ? $"本月含月报补报归属 {lateRows.Count} 人（仅调整归属周期，实际日期未改）："
+              + string.Join("、", lateRows.Select(r =>
+                  $"{r.ApplicantName}（{r.Category}，实际死亡 {r.DeathDate:yyyy-MM-dd}，归属 {r.ReportDate:yyyy-MM-dd}）"))
+            : string.Empty;
 
         var stats = await _reportService.GetStatisticsAsync(SelectedYear, SelectedMonth, ct);
         if (stats.IsFailure)

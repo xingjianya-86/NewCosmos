@@ -254,12 +254,13 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
         //   original_application_id 非空的接续档案，但放行户内单人保 SingleRescue——旧户档案继续有效，
         //   新档案属真正新增）且 first_approved_at∈周期
         //   （用不可变的首次审批时间，避免编辑/变更把老档案重算成"新增"）
-        // - 停保 = status=ApplicationStatusCodes.STOPPED 且 stop_date∈周期
+        // - 停保 = status=ApplicationStatusCodes.STOPPED 且 COALESCE(report_date, stop_date)∈周期
+        //   （report_date=漏报补报归属日，空按 stop_date；不改真实业务日期）
         // - 在保 = status<>ApplicationStatusCodes.STOPPED 且 (stop_date IS NULL OR stop_date>=月末)
         var aggregateSql = $@"SELECT
                 COUNT(*) FILTER (WHERE status = $4 AND (stop_date IS NULL OR stop_date >= $3::date)) AS total_archives,
                 COUNT(*) FILTER (WHERE status = $4 AND {NewArchiveFilter.IsNewArchiveExpr("nc_biz_applications")} AND first_approved_at >= $1::timestamp AND first_approved_at < $2::timestamp) AS new_archives,
-                COUNT(*) FILTER (WHERE status = $5 AND stop_date >= $1::date AND stop_date < $2::date
+                COUNT(*) FILTER (WHERE status = $5 AND COALESCE(report_date, stop_date) >= $1::date AND COALESCE(report_date, stop_date) < $2::date
                     {StoppedArchiveFilter.NotRebuildContinuationForExitSql("nc_biz_applications")}
                     {StoppedArchiveFilter.NotGraceContinuationSql("nc_biz_applications")}
                     -- 真·首拒（从未享受）不是停保（app110 实测错例）
@@ -897,7 +898,8 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
             categorySql = " AND a.classification_result = ANY($5::text[])";
         }
 
-        // 停保日期在 nc_biz_applications.stop_date；初次享受日期：导入库建档户取纳入时间，其余取首次审批时间（LoadApprovalDateMapAsync）
+        // 停保日期在 nc_biz_applications.stop_date；漏报补报按 report_date 归属本月（空按 stop_date，不改真实停保日期）
+        // 初次享受日期：导入库建档户取纳入时间，其余取首次审批时间（LoadApprovalDateMapAsync）
         // 户月保障金=household_monthly_guarantee_amount（不含分类施保），分类施保独立列
         // 「停保汇总表（最低生活保障）」农保/城保页：保障金额/月 = 户月保障金 + 分类施保
         // （2026-12-21 口径，见出参组装处 MonthAmount 注释）
@@ -906,11 +908,11 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                             a.address, a.classification_result,
                             a.household_monthly_guarantee_amount AS total_guarantee_amount,
                             a.classified_subsidy_amount,
-                            COALESCE(a.stop_reason, '') AS stop_reason, a.stop_date, a.first_approved_at,
+                            COALESCE(a.stop_reason, '') AS stop_reason, COALESCE(a.report_date, a.stop_date) AS stop_date, a.first_approved_at,
                             a.district, a.town, a.community
                      FROM nc_biz_applications a
                      {ReportTownJoinSql}
-                     WHERE a.status = $4 AND a.stop_date >= $1 AND a.stop_date < $2 AND a.deleted_at IS NULL
+                     WHERE a.status = $4 AND COALESCE(a.report_date, a.stop_date) >= $1 AND COALESCE(a.report_date, a.stop_date) < $2 AND a.deleted_at IS NULL
                        AND ($3 = '' OR {ReportTownNameSql} = $3)
                        {categorySql}
                        -- 同大类停旧建新接续不算停保；户主死亡直接停旧建新除外（原户主真实退出，
@@ -923,7 +925,7 @@ public partial class MonthlyReportService : BaseService, IMonthlyReportService
                        {StoppedArchiveFilter.TerminalRebuildArchiveSql("a")}
                        -- 真·首拒（从未审批享受、链上无在保前分类）不是停保（app110 实测错例）
                        {StoppedArchiveFilter.NotFirstRefusalSql("a")}
-                     ORDER BY a.stop_date ASC, a.first_approved_at DESC";
+                     ORDER BY COALESCE(a.report_date, a.stop_date) ASC, a.first_approved_at DESC";
         var result = await _db.QueryAsync<StoppedRowData>(sql, ct, parameters.ToArray());
         if (result.IsFailure)
             return Result.Failure<List<MonthlyStoppedRow>>(result.ErrorCode!, result.Message!);

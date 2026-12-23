@@ -121,7 +121,8 @@ public class StatisticsService : BaseService, IStatisticsService
             // 口径（2026-08 与用户确认，依托 B 线业务时间轴）：
             // - 本月总新增 = nc_biz_applications 中 status=ApplicationStatusCodes.APPROVED 且 first_approved_at∈B线周期（月报"新增救助明细"口径；
             //   用不可变的首次审批时间，避免任何一次编辑/变更把老档案重算成"本月新增"）
-            // - 本月总退出 = status=ApplicationStatusCodes.STOPPED 且 stop_date∈B线周期（月报"停保汇总"口径）
+            // - 本月总退出 = status=ApplicationStatusCodes.STOPPED 且 COALESCE(report_date, stop_date)∈B线周期
+            //   （月报"停保汇总"口径；report_date=漏报补报归属日，空按 stop_date）
             // - 新申请资产核查 = nc_biz_asset_checks 中 status='0'（已申请未出授权报告）且 application_date∈B线周期
             // - 本月新增高龄老人 = nc_biz_elderly_applications 满足「当月真正新增」单点口径
             //   （ElderlyNewArchiveFilter：status∈(Confirmed,Stopped) 且 source_type IS NULL 且 建档时未死亡）
@@ -140,7 +141,7 @@ public class StatisticsService : BaseService, IStatisticsService
                     e.monthly_new_elderly
                 FROM
                     (SELECT COUNT(*) FILTER (WHERE status = $5 AND first_approved_at >= $1 AND first_approved_at < $2) AS monthly_new_additions,
-                            COUNT(*) FILTER (WHERE status = $6 AND stop_date >= $1::date AND stop_date < $2::date
+                            COUNT(*) FILTER (WHERE status = $6 AND COALESCE(report_date, stop_date) >= $1::date AND COALESCE(report_date, stop_date) < $2::date
                                 {StoppedArchiveFilter.NotRebuildContinuationForExitSql("nc_biz_applications")}
                                 {StoppedArchiveFilter.NotGraceContinuationSql("nc_biz_applications")}
                                 -- 真·首拒（从未享受）不是退出（app110 实测错例）
@@ -204,7 +205,7 @@ public class StatisticsService : BaseService, IStatisticsService
             // 口径与 GetDashboardStatisticsAsync 完全一致（B 线周期，统一走 BusinessTimelineService）：
             // - 在享保障对象 = status=APPROVED
             // - 本月总新增   = status=APPROVED 且 first_approved_at∈B线周期
-            // - 本月总退出   = status=STOPPED 且 stop_date∈B线周期
+            // - 本月总退出   = status=STOPPED 且 COALESCE(report_date, stop_date)∈B线周期
             var now = DateTime.Now;
             var (bStart, bEnd) = await GetBCycleWindowAsync(now, ct); // B 线周期 [起, 止)
 
@@ -212,7 +213,7 @@ public class StatisticsService : BaseService, IStatisticsService
                 SELECT
                     COUNT(*) FILTER (WHERE status = $3) AS active_count,
                     COUNT(*) FILTER (WHERE status = $3 AND first_approved_at >= $1 AND first_approved_at < $2) AS monthly_new_additions,
-                    COUNT(*) FILTER (WHERE status = $4 AND stop_date >= $1::date AND stop_date < $2::date
+                    COUNT(*) FILTER (WHERE status = $4 AND COALESCE(report_date, stop_date) >= $1::date AND COALESCE(report_date, stop_date) < $2::date
                         {StoppedArchiveFilter.NotRebuildContinuationForExitSql("nc_biz_applications")}
                         {StoppedArchiveFilter.NotGraceContinuationSql("nc_biz_applications")}
                         -- 真·首拒（从未享受）不是退出（app110 实测错例）

@@ -47,6 +47,20 @@
                         <Label Text="{Binding RemoteMarkerText}" FontSize="12" FontAttributes="Bold"
                                TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
                     </Border>
+                    <!-- 月报补报归属（仅已停保档案显示）：展示归属 + 设置入口；真实死亡/停保日期不变 -->
+                    <Label Text="{Binding ReportAttributionText}"
+                           IsVisible="{Binding IsReportAttributionVisible}"
+                           FontSize="12" TextColor="{StaticResource TextSecondary}"
+                           VerticalOptions="Center" MaximumWidthRequest="380"
+                           LineBreakMode="TailTruncation"/>
+                    <Button Text="设置月报归属"
+                            Style="{StaticResource ButtonSmall}"
+                            Command="{Binding AdjustReportAttributionCommand}"
+                            IsVisible="{Binding IsReportAttributionVisible}"
+                            BackgroundColor="{StaticResource White}"
+                            TextColor="{StaticResource Primary}"
+                            BorderColor="{StaticResource Primary}"
+                            VerticalOptions="Center"/>
                     <Button Text="出文书"
                             Style="{StaticResource ButtonSmall}"
                             Command="{Binding OpenRemoteDocumentsCommand}"

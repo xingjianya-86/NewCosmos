@@ -99,6 +99,13 @@
                                 </Border>
                             </Grid>
                             <Label HorizontalOptions="End" TextColor="{StaticResource TextSecondary}" FontSize="{OnPlatform WinUI=16, Android=15, Default=16}" Text="{Binding SummaryText}"/>
+                            <Border IsVisible="{Binding HasLateReports}"
+                                    BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 8" Padding="12,8">
+                                <Label Text="{Binding LateReportText}"
+                                       FontSize="{OnPlatform WinUI=14, Android=13, Default=14}"
+                                       TextColor="{StaticResource WarningDark}" LineBreakMode="WordWrap"/>
+                            </Border>
                         </VerticalStackLayout>
                     </Border>
 

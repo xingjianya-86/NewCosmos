@@ -1413,6 +1413,9 @@ public partial class ApplicationFormViewModel
                         .DisplayAlertAsync("警告", $"加载经济明细失败: {economicResult.Message}", "确定");
                 }
 
+                // 月报补报归属（已停保档案显示归属 + 设置入口；失败不阻断表单加载）
+                await LoadReportAttributionAsync(_applicationId, CancellationToken.None);
+
                 _logger.LogBusiness("申请详情加载成功");
             }
             else

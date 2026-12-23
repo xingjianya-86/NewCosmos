@@ -412,7 +412,8 @@ public partial class MonthlyReportService
 
         // 死亡记录表无乡镇列，乡镇过滤借道 nc_biz_applications.town（join application_id）
         // 2026-11-08 P1-7 双源合并：「只申报未办变更」的死亡也计入月报死亡人数——
-        //   源① nc_biz_death_records（既有口径，已办变更）；
+        //   源① nc_biz_death_records（既有口径，已办变更；归属日优先取档案 report_date 漏报补报归属，空按 death_date；
+        //       展示仍用真实死亡日期 death_date）；
         //   源② nc_biz_death_declarations（未作废、且该身份证在源①无任何登记 → NOT EXISTS 按人去重防双计，
         //       归属月份以登记为准、无登记时以申报为准）。
         //   申报无关联档案时：户主列回落死者本人、乡镇借道 nc_regions_towns（town_id）、分类为空
@@ -421,11 +422,11 @@ public partial class MonthlyReportService
             SELECT a.applicant_name AS head_name, a.applicant_id_card AS head_id_card,
                    a.address, d.member_name AS deceased_name, d.member_id_card,
                    d.death_date, d.new_head_name,
-                   a.classification_result, a.district, a.town, a.community
+                   a.classification_result, a.district, a.town, a.community, a.report_date
             FROM nc_biz_death_records d
             LEFT JOIN nc_biz_applications a ON d.application_id = a.id
             {ReportTownJoinSql}
-            WHERE d.death_date >= $1 AND d.death_date < $2
+            WHERE COALESCE(a.report_date, d.death_date) >= $1 AND COALESCE(a.report_date, d.death_date) < $2
               AND ($3 = '' OR {ReportTownNameSql} = $3)
               {categorySql}
         )
@@ -436,7 +437,7 @@ public partial class MonthlyReportService
                    a.address, s.deceased_name, s.deceased_id_card,
                    s.death_date, ''::text AS new_head_name,
                    a.classification_result, a.district,
-                   COALESCE({ReportTownNameSql}, rt.town_name) AS town, a.community
+                   COALESCE({ReportTownNameSql}, rt.town_name) AS town, a.community, a.report_date
             FROM nc_biz_death_declarations s
             LEFT JOIN nc_biz_applications a ON a.id = s.application_id AND a.deleted_at IS NULL
             {ReportTownJoinSql}
@@ -474,7 +475,8 @@ public partial class MonthlyReportService
                 EnjoyDate = enjoy,
                 NewHeadName = item.NewHeadName ?? "",
                 CategoryCode = item.ClassificationResult ?? "",
-                IsRural = ClassificationConstants.IsCodeRural(item.ClassificationResult ?? "")
+                IsRural = ClassificationConstants.IsCodeRural(item.ClassificationResult ?? ""),
+                IsLateReport = item.ReportDate.HasValue
             });
         }
         return Result.Success(outRows);
@@ -505,13 +507,13 @@ public partial class MonthlyReportService
         var eventSql = $@"
             SELECT x.application_id, x.event_date, x.event_type, x.exit_reason, x.old_classification, x.head_id_card
             FROM (
-                SELECT a.id AS application_id, a.stop_date AS event_date, '停保' AS event_type,
+                SELECT a.id AS application_id, COALESCE(a.report_date, a.stop_date) AS event_date, '停保' AS event_type,
                        COALESCE(a.stop_reason, '') AS exit_reason,
                        a.classification_result AS old_classification,
                        a.applicant_id_card AS head_id_card
                 FROM nc_biz_applications a
                 {ReportTownJoinSql}
-                WHERE a.status = $6 AND a.stop_date >= $1 AND a.stop_date < $2
+                WHERE a.status = $6 AND COALESCE(a.report_date, a.stop_date) >= $1 AND COALESCE(a.report_date, a.stop_date) < $2
                   AND a.deleted_at IS NULL AND ($3 = '' OR {ReportTownNameSql} = $3)
                   -- 停旧建新接续（同大类继续享受）不算退出对象
                   {StoppedArchiveFilter.NotRebuildContinuationSql("a")}
@@ -680,18 +682,19 @@ public partial class MonthlyReportService
                     stopReasonTypeMap[row.ApplicationId.Value] = row.ChangeReasonType!;
         }
 
-        // 3.9 死亡识别：周期内户主死亡记录（死亡日期落在本月周期内）→ 退保原因记"人员死亡"，
+        // 3.9 死亡识别：周期内户主死亡记录（归属日优先取档案 report_date，空按死亡日期）→ 退保原因记"人员死亡"，
         //     家属兜底（渐退期/纳入类别）仍按下链档案如实计算（不再短路置"直接退出"）。
         // 仅认"周期内死亡"：佟淑华户 2 月前户主吴克学死亡但家庭继续保障、8 月渐退期满重新核算纳入低保，
         // 该户死亡不在本月周期，不会被误判为死亡退出。
         var deathAppIds = new HashSet<long>();
         if (ids.Length > 0)
         {
-            var deathSql = @"SELECT DISTINCT application_id
-                             FROM nc_biz_death_records
-                             WHERE is_household_head = true
-                               AND death_date >= $1 AND death_date < $2
-                               AND application_id = ANY($3)";
+            var deathSql = @"SELECT DISTINCT d.application_id
+                             FROM nc_biz_death_records d
+                             JOIN nc_biz_applications a ON a.id = d.application_id
+                             WHERE d.is_household_head = true
+                               AND COALESCE(a.report_date, d.death_date) >= $1 AND COALESCE(a.report_date, d.death_date) < $2
+                               AND d.application_id = ANY($3)";
             var deathResult = await _db.QueryAsync<HeadChangeAppRow>(deathSql, ct, c.Start, c.End, ids);
             if (deathResult.IsFailure)
                 return Result.Failure<List<MonthlyExitRectificationRow>>(deathResult.ErrorCode!, deathResult.Message!);
@@ -1676,6 +1679,7 @@ public partial class MonthlyReportService
         public string? District { get; set; }
         public string? Town { get; set; }
         public string? Community { get; set; }
+        public DateTime? ReportDate { get; set; }
     }
 
     /// <summary>退出事件行（三源 UNION 识别退出对象）</summary>

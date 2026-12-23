@@ -15,6 +15,7 @@ using NewCosmos.Services.Core;
 using NewCosmos.Services.Database;
 using NewCosmos.Services.Domain.AssetVerification;
 using NewCosmos.Services.Domain.ChangeManagement;
+using NewCosmos.Services.Domain.Reporting;
 using NewCosmos.Services.Domain.SocialAssistance;
 
 using NewCosmos.Services.Domain.UserManagement;
@@ -57,6 +58,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     private readonly ICaregiverService _caregiverService;
     private readonly IHouseholdSurveyService _householdSurveyService;
     private readonly IChangeService _changeService;
+    private readonly IMonthlyReportService _monthlyReportService;
     private readonly ILoggerService _logger;
 
     /// <summary>文书装配串行闸（静态跨实例）：ArchiveProductionViewModel 实例状态不可并发（原 DocumentSheetService 语义）。</summary>
@@ -2371,6 +2373,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         ICaregiverService caregiverService,
         IHouseholdSurveyService householdSurveyService,
         IChangeService changeService,
+        IMonthlyReportService monthlyReportService,
         IVisitRecordService visitRecordService,
         IAddressScopeService addressScopeService,
         Services.Domain.SevereDisease.ISevereDiseaseAdviceService severeDiseaseAdviceService,
@@ -2399,6 +2402,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         _caregiverService = caregiverService;
         _householdSurveyService = householdSurveyService;
         _changeService = changeService;
+        _monthlyReportService = monthlyReportService;
         _visitRecordService = visitRecordService;
         _severeDiseaseAdvice = severeDiseaseAdviceService;
         _logger = logger;
