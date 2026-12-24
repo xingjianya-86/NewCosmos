@@ -94,6 +94,289 @@ tables:
           columns: [id]
         onDelete: CASCADE
 
+  # ── 轮转线名单表（2027-01-01 新规范：按组 + 日期类型独立顺序；旧组顺序表保留用于历史月份） ──
+  - name: nc_duty_line_rosters
+    comment: "[值班] 轮转线名单表 - 每(组,日期类型)一条轮转队列；2027-01-01 起白班/夜班的节假日顺序与名单独立于工作日及周末（旧 nc_duty_member_groups 保留用于历史月份）"
+    columns:
+      - name: id
+        type: BIGSERIAL
+        nullable: false
+        primaryKey: true
+        comment: 主键ID
+      - name: group_code
+        type: character varying(20)
+        nullable: false
+        comment: 组编码：LEADER/MIDDLE/MALE/FEMALE
+      - name: date_type
+        type: character varying(20)
+        nullable: false
+        comment: 日期类型：WORKDAY/RESTDAY/HOLIDAY
+      - name: member_id
+        type: BIGINT
+        nullable: false
+        comment: 成员ID，关联 nc_duty_members.id
+      - name: sort_order
+        type: integer
+        nullable: false
+        defaultValue: 0
+        comment: 该轮转线内顺序号（按值升序轮转）
+      - name: created_at
+        type: timestamp without time zone
+        nullable: true
+        defaultValue: NOW()
+        comment: 创建时间
+    indexes:
+      - name: uq_duty_line_rosters_member
+        columns: [group_code, date_type, member_id]
+        unique: true
+      - name: idx_duty_line_rosters_line
+        columns: [group_code, date_type, sort_order]
+    foreignKeys:
+      - name: fk_duty_line_rosters_member
+        columns: [member_id]
+        references:
+          table: nc_duty_members
+          columns: [id]
+        onDelete: CASCADE
+
+  # ── 轮转名单批次表（名单版本与导入留痕） ──
+  - name: nc_duty_roster_batches
+    comment: "[值班] 名单批次表 - 记录每次名单导入的生效区间、修订版本、导入时间与来源文件；旧批次保留快照"
+    columns:
+      - name: id
+        type: BIGSERIAL
+        nullable: false
+        primaryKey: true
+        comment: 主键ID
+      - name: batch_no
+        type: character varying(40)
+        nullable: false
+        comment: 批次编号（如 B20270101-02）
+      - name: batch_name
+        type: character varying(100)
+        nullable: false
+        comment: 批次名称
+      - name: rule_version
+        type: character varying(20)
+        nullable: false
+        defaultValue: NEW_2027
+        comment: 规则版本：LEGACY=旧四组规范、NEW_2027=2027新规范
+      - name: effective_from
+        type: date
+        nullable: false
+        comment: 生效日期（自该值班日起适用）
+      - name: effective_to
+        type: date
+        nullable: true
+        comment: 失效日期（下一批次生效日前一天；空=长期有效）
+      - name: anchor_date
+        type: date
+        nullable: true
+        comment: 轮转锚点日期
+      - name: revision_no
+        type: integer
+        nullable: false
+        defaultValue: 1
+        comment: 同生效日期的修订号
+      - name: supersedes_id
+        type: BIGINT
+        nullable: true
+        comment: 被替代的上一修订批次ID
+      - name: status
+        type: character varying(20)
+        nullable: false
+        defaultValue: CURRENT
+        comment: 状态：CURRENT=当前生效、SUPERSEDED=已被替代、HISTORICAL=历史批次
+      - name: imported_at
+        type: timestamp without time zone
+        nullable: true
+        comment: 导入/记录时间（历史补录可空）
+      - name: imported_by
+        type: character varying(50)
+        nullable: true
+        comment: 导入操作人
+      - name: source_file_name
+        type: character varying(255)
+        nullable: true
+        comment: 来源文件名
+      - name: source_file_hash
+        type: character varying(64)
+        nullable: true
+        comment: 来源文件哈希
+      - name: remark
+        type: character varying(500)
+        nullable: true
+        comment: 备注
+      - name: created_at
+        type: timestamp without time zone
+        nullable: true
+        defaultValue: NOW()
+        comment: 创建时间
+    indexes:
+      - name: uq_duty_roster_batches_no
+        columns: [batch_no]
+        unique: true
+      - name: idx_duty_roster_batches_effective
+        columns: [effective_from, status]
+
+  # ── 批次轮转线名单快照表（新规范六名单展开后的不可变快照） ──
+  - name: nc_duty_batch_line_rosters
+    comment: "[值班] 批次轮转线名单快照 - 每次新规范导入保存一份不可变名单（按组+日期类型+顺序）"
+    columns:
+      - name: id
+        type: BIGSERIAL
+        nullable: false
+        primaryKey: true
+        comment: 主键ID
+      - name: batch_id
+        type: BIGINT
+        nullable: false
+        comment: 批次ID，关联 nc_duty_roster_batches.id
+      - name: group_code
+        type: character varying(20)
+        nullable: false
+        comment: 组编码
+      - name: date_type
+        type: character varying(20)
+        nullable: false
+        comment: 日期类型
+      - name: member_id
+        type: BIGINT
+        nullable: true
+        comment: 成员ID（成员删除后置空，保留姓名快照）
+      - name: member_name
+        type: character varying(50)
+        nullable: false
+        comment: 成员姓名快照
+      - name: sort_order
+        type: integer
+        nullable: false
+        defaultValue: 0
+        comment: 该轮转线内顺序号
+    indexes:
+      - name: idx_duty_batch_line_rosters_batch
+        columns: [batch_id, group_code, date_type, sort_order]
+    foreignKeys:
+      - name: fk_duty_batch_line_rosters_batch
+        columns: [batch_id]
+        references:
+          table: nc_duty_roster_batches
+          columns: [id]
+        onDelete: CASCADE
+      - name: fk_duty_batch_line_rosters_member
+        columns: [member_id]
+        references:
+          table: nc_duty_members
+          columns: [id]
+        onDelete: SET NULL
+
+  # ── 批次旧规范四组名单快照表 ──
+  - name: nc_duty_batch_group_rosters
+    comment: "[值班] 批次旧规范四组名单快照 - 保存 2027 前旧规范批次的人员分组顺序"
+    columns:
+      - name: id
+        type: BIGSERIAL
+        nullable: false
+        primaryKey: true
+        comment: 主键ID
+      - name: batch_id
+        type: BIGINT
+        nullable: false
+        comment: 批次ID，关联 nc_duty_roster_batches.id
+      - name: group_code
+        type: character varying(20)
+        nullable: false
+        comment: 组编码
+      - name: member_id
+        type: BIGINT
+        nullable: true
+        comment: 成员ID（成员删除后置空）
+      - name: member_name
+        type: character varying(50)
+        nullable: false
+        comment: 成员姓名快照
+      - name: sort_order
+        type: integer
+        nullable: false
+        defaultValue: 0
+        comment: 组内轮转顺序号
+    indexes:
+      - name: idx_duty_batch_group_rosters_batch
+        columns: [batch_id, group_code, sort_order]
+    foreignKeys:
+      - name: fk_duty_batch_group_rosters_batch
+        columns: [batch_id]
+        references:
+          table: nc_duty_roster_batches
+          columns: [id]
+        onDelete: CASCADE
+      - name: fk_duty_batch_group_rosters_member
+        columns: [member_id]
+        references:
+          table: nc_duty_members
+          columns: [id]
+        onDelete: SET NULL
+
+  # ── 名单导入/操作日志表 ──
+  - name: nc_duty_import_logs
+    comment: "[值班] 导入与操作日志表 - 区分名单导入、起点校准、重生成等操作时间节点"
+    columns:
+      - name: id
+        type: BIGSERIAL
+        nullable: false
+        primaryKey: true
+        comment: 主键ID
+      - name: batch_id
+        type: BIGINT
+        nullable: true
+        comment: 关联批次ID（可空）
+      - name: operation_type
+        type: character varying(30)
+        nullable: false
+        comment: 操作类型：IMPORT=导入名单、ANCHOR_CALIBRATE=起点校准、REGENERATE=重生成、BACKFILL=历史回填
+      - name: operated_at
+        type: timestamp without time zone
+        nullable: false
+        defaultValue: NOW()
+        comment: 操作时间
+      - name: operated_by
+        type: character varying(50)
+        nullable: true
+        comment: 操作人/来源
+      - name: file_name
+        type: character varying(255)
+        nullable: true
+        comment: 来源文件名
+      - name: effective_date
+        type: date
+        nullable: true
+        comment: 本次操作涉及生效日期
+      - name: anchor_date
+        type: date
+        nullable: true
+        comment: 本次操作涉及锚点日期
+      - name: summary
+        type: character varying(1000)
+        nullable: true
+        comment: 操作摘要
+      - name: result
+        type: character varying(20)
+        nullable: false
+        defaultValue: SUCCESS
+        comment: 结果：SUCCESS/FAILED
+    indexes:
+      - name: idx_duty_import_logs_time
+        columns: [operated_at]
+      - name: idx_duty_import_logs_batch
+        columns: [batch_id]
+    foreignKeys:
+      - name: fk_duty_import_logs_batch
+        columns: [batch_id]
+        references:
+          table: nc_duty_roster_batches
+          columns: [id]
+        onDelete: SET NULL
+
   # ── 请假记录表 ──
   - name: nc_duty_leaves
     comment: "[值班] 请假记录表 - 成员请假区间（含长期请假），生成值班表时该区间内顺延跳过并消耗轮次"
@@ -207,6 +490,10 @@ tables:
         type: character varying(50)
         nullable: false
         comment: 值班成员姓名快照（成员删除后历史仍可显示）
+      - name: roster_batch_id
+        type: BIGINT
+        nullable: true
+        comment: 生成该班次时使用的名单批次ID（关联 nc_duty_roster_batches.id；旧月份可空）
       - name: year
         type: integer
         nullable: false

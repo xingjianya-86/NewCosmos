@@ -388,7 +388,7 @@ public partial class DutyAdjustViewModel : ViewModelBase
 
         // 班次未选前先列出甲方所在组的候选，避免"乙方"下拉空白（选定班次后按班次组收窄）
         if (value is not null)
-            FillShiftTargets(SwapTargetOptions, value.Id, value.Groups.Select(g => g.GroupCode));
+            FillShiftTargets(SwapTargetOptions, value.Id, value.AllGroupCodes);
     }
 
     partial void OnSelectedSwapScheduleChanged(DutyFutureSchedule? value)
@@ -399,7 +399,7 @@ public partial class DutyAdjustViewModel : ViewModelBase
         if (value is null) return;
         var targets = _allMembers
             .Where(m => m.IsActive && m.Id != value.MemberId)
-            .Where(m => m.Groups.Any(g => g.GroupCode == value.GroupCode))
+            .Where(m => m.InGroup(value.GroupCode))
             .OrderBy(m => m.Name);
         foreach (var t in targets)
         {
@@ -542,7 +542,7 @@ public partial class DutyAdjustViewModel : ViewModelBase
 
         // 班次未选前先列出被代班人所在组的候选，避免"代班人"下拉空白（选定班次后按班次组收窄）
         if (value is not null)
-            FillShiftTargets(SubstituteTargetOptions, value.Id, value.Groups.Select(g => g.GroupCode));
+            FillShiftTargets(SubstituteTargetOptions, value.Id, value.AllGroupCodes);
     }
 
     partial void OnSelectedSubstituteScheduleChanged(DutyFutureSchedule? value) =>
@@ -811,7 +811,7 @@ public partial class DutyAdjustViewModel : ViewModelBase
 
         foreach (var member in _allMembers
             .Where(m => m.IsActive && m.Id != excludeMemberId)
-            .Where(m => m.Groups.Any(g => groups.Contains(g.GroupCode)))
+            .Where(m => m.AllGroupCodes.Any(groups.Contains))
             .OrderBy(m => m.Name))
         {
             options.Add(member);

@@ -188,8 +188,10 @@
                     <VerticalStackLayout Spacing="4">
                         <Label Text="轮转规则说明" FontAttributes="Bold" FontSize="15" TextColor="{StaticResource TextPrimary}"/>
                         <Label Text="· 工作日/休息日：领导组 + 男生组 + 女生组各 1 人；法定节假日：另加中层管理组 1 人" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
-                        <Label Text="· 每组在每种日期类型下独立轮转（领导组最多 3 条轮转线，中层仅节假日轮转）" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
-                        <Label Text="· 同一人同一天只值一个班：节假日若中层轮到的人同时也是男生/女生组当前轮到者，男生/女生组自动顺延下一位（被跳过者视为已消耗轮次）" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                        <Label Text="· 2027-01-01 起：白班/夜班区分「工作日及周末」与「节假日」两套顺序；法定节假日所有机关干部参加白班/夜班轮转（中层成员不再跳过）" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                        <Label Text="· 节假日中层 24 小时带班为挂名，不占用同日「一人一班」名额，允许中层挂名 + 白班/夜班同日；白班与夜班、领导组与其他实际班组同日仍互斥" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                        <Label Text="· 工作日/休息日/法定节假日三条轮转线独立游标（工作日线与周末线可共用同一名单顺序）；2027-01-01 前的历史月份保留旧规则" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                        <Label Text="· 同一人同一天只值一个实际班：冲突时顺延下一位（被跳过者视为已消耗轮次）；点击姓名可手工换人，手工换人不影响轮转" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
                         <Label Text="· 开启「周六周日同一带班领导」后，休息日领导以周末对轮转（周日复用周六人选）；男生/女生组仍每天轮转" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
                         <Label Text="· 点击表格中的姓名可手工换人（不影响轮转）；重新生成整月将按本月之前最近一次真实班次接续推演" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
                     </VerticalStackLayout>

@@ -40,6 +40,22 @@ public class DutyGroupAssignment
 }
 
 /// <summary>
+/// 轮转线名单归属（nc_duty_line_rosters，2027-01-01 新规范起按组+日期类型独立维护轮转顺序）
+/// </summary>
+public class DutyLineRosterAssignment
+{
+    public long Id { get; set; }
+    public long MemberId { get; set; }
+    public string GroupCode { get; set; } = string.Empty;
+    public string DateType { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+
+    /// <summary>所属名单编码（LEADER/FEMALE_REGULAR/MALE_REGULAR/MIDDLE_HOLIDAY/FEMALE_HOLIDAY/MALE_HOLIDAY）</summary>
+    public string ScopeCode => DutyConstants.LineScopes.ForLine(GroupCode, DateType);
+    public string ScopeName => DutyConstants.LineScopes.DisplayName(ScopeCode);
+}
+
+/// <summary>
 /// 值班成员视图（成员 + 分组归属，用于列表展示与编辑回填）
 /// </summary>
 public class DutyMemberView
@@ -55,17 +71,38 @@ public class DutyMemberView
     public int SortOrder { get; set; }
     public string Remark { get; set; } = string.Empty;
     public List<DutyGroupAssignment> Groups { get; set; } = new();
+    /// <summary>轮转线名单归属（2027-01-01 新规范；旧组归属仍保留于 Groups 供历史兼容）</summary>
+    public List<DutyLineRosterAssignment> LineRosters { get; set; } = new();
+    /// <summary>来源批次标签（如 B20270101-02；历史旧组显示历史批次；空=未归档）</summary>
+    public string BatchTag { get; set; } = string.Empty;
 
-    /// <summary>所属组显示文本，如"领导组、男生组"</summary>
-    public string GroupsDisplay => Groups.Count == 0
-        ? "未分组"
-        : string.Join("、", Groups.OrderBy(g => g.SortOrder).Select(g => g.GroupName));
+    /// <summary>所属组显示文本：有轮转线名单归属时显示名单场景（如"带班领导、节假日白班"），否则显示旧分组</summary>
+    public string GroupsDisplay
+    {
+        get
+        {
+            if (LineRosters.Count > 0)
+            {
+                var scopes = LineRosters
+                    .Select(r => r.ScopeCode)
+                    .Where(c => !string.IsNullOrEmpty(c))
+                    .Distinct()
+                    .OrderBy(c => Array.IndexOf(DutyConstants.LineScopes.DisplayOrder, c))
+                    .Select(DutyConstants.LineScopes.DisplayName);
+                return string.Join("、", scopes);
+            }
+            return Groups.Count == 0
+                ? "未分组"
+                : string.Join("、", Groups.OrderBy(g => g.SortOrder).Select(g => g.GroupName));
+        }
+    }
 
     /// <summary>是否停用（UI 徽章用）</summary>
     public bool IsInactive => !IsActive;
 
     /// <summary>是否填写了电话（UI 显隐用）</summary>
     public bool HasPhone => !string.IsNullOrWhiteSpace(Phone);
+    public bool HasBatchTag => !string.IsNullOrWhiteSpace(BatchTag);
 
     /// <summary>入职时间显示（空→"—"）</summary>
     public string JoinDateDisplay => JoinDate?.ToString("yyyy-MM-dd") ?? "—";
@@ -84,12 +121,19 @@ public class DutyMemberView
         return true;
     }
 
-    /// <summary>是否属于指定组</summary>
-    public bool InGroup(string groupCode) => Groups.Any(g => g.GroupCode == groupCode);
+    /// <summary>所有所属组编码（旧分组归属 + 2027 轮转线名单归属去重）</summary>
+    public IEnumerable<string> AllGroupCodes =>
+        Groups.Select(g => g.GroupCode).Concat(LineRosters.Select(r => r.GroupCode)).Distinct();
 
-    /// <summary>在指定组内的轮转顺序号（不在该组时返回 null）</summary>
+    /// <summary>是否属于指定组（兼容旧分组归属与 2027 轮转线名单归属）</summary>
+    public bool InGroup(string groupCode) =>
+        Groups.Any(g => g.GroupCode == groupCode) ||
+        LineRosters.Any(r => r.GroupCode == groupCode);
+
+    /// <summary>在指定组内的轮转顺序号（优先旧组顺序，不在该组时返回 null）</summary>
     public int? GetGroupSortOrder(string groupCode) =>
-        Groups.FirstOrDefault(g => g.GroupCode == groupCode)?.SortOrder;
+        Groups.FirstOrDefault(g => g.GroupCode == groupCode)?.SortOrder
+        ?? LineRosters.Where(r => r.GroupCode == groupCode).OrderBy(r => r.SortOrder).Select(r => (int?)r.SortOrder).FirstOrDefault();
 }
 
 /// <summary>
@@ -481,22 +525,28 @@ public class HolidayDownloadSummary
 /// 值班成员批量导入 DTO（队列名单模式：每组一列名单，从上到下即轮转顺序；全量对齐语义）
 /// </summary>
 
-/// <summary>单个组的导入名单条目：显式序号 + 姓名</summary>
+/// <summary>单个名单条目：显式序号 + 姓名（新格式另带手机号）</summary>
 public class DutyRosterEntry
 {
     /// <summary>组内序号（即轮转 sort_order；按值升序轮转，允许跳号，组内不得重复）</summary>
     public int Seq { get; set; }
     public string Name { get; set; } = string.Empty;
+    /// <summary>手机号（新 6 名单格式从排序表带入；旧格式为空不参与同步）</summary>
+    public string Phone { get; set; } = string.Empty;
 }
 
-/// <summary>单个组的导入名单（条目按序号升序 = 轮转顺序）</summary>
+/// <summary>单份名单（旧格式按组一列；新格式六份名单：领导/工作日及周末白夜班/节假日中层白夜班）</summary>
 public class DutyGroupRoster
 {
     public string GroupCode { get; set; } = string.Empty;
+    /// <summary>名单场景编码（新 6 名单格式；为空表示旧四组格式）</summary>
+    public string ScopeCode { get; set; } = string.Empty;
     /// <summary>名单条目（序号 + 姓名）</summary>
     public List<DutyRosterEntry> Entries { get; set; } = new();
 
     public string GroupName => DutyConstants.Groups.DisplayName(GroupCode);
+    /// <summary>展示名：新格式用名单场景名，旧格式用组名</summary>
+    public string ListName => string.IsNullOrEmpty(ScopeCode) ? GroupName : DutyConstants.LineScopes.DisplayName(ScopeCode);
     public int MemberCount => Entries.Count;
     /// <summary>顺位预览（按序号升序），如 "1.张三、2.李四、3.王五…"</summary>
     public string NamesPreview => string.Join("、",
@@ -510,6 +560,8 @@ public class DutyGroupRoster
 public class DutyMemberImportPreview
 {
     public List<DutyGroupRoster> Rosters { get; set; } = new();
+    /// <summary>是否为新 6 名单（排序）格式：名单顺序按组+日期场景写入 nc_duty_line_rosters</summary>
+    public bool IsLineRosterMode { get; set; }
     /// <summary>去重后 Excel 名单总人数</summary>
     public int TotalMembers { get; set; }
     /// <summary>库内无、名单有 → 将新增</summary>
@@ -547,9 +599,87 @@ public class DutyMemberImportResult
     public int RemoveCount { get; set; }
     /// <summary>已设置的轮转锚点（空=本次导入未设置）</summary>
     public DateTime? AnchorDate { get; set; }
+    /// <summary>本次导入生成的名单批次ID（旧格式导入可为空）</summary>
+    public long? RosterBatchId { get; set; }
+    public string RosterBatchNo { get; set; } = string.Empty;
+    public string RosterBatchName { get; set; } = string.Empty;
     public List<string> Errors { get; set; } = new();
     public string Message { get; set; } = string.Empty;
 
     public string SummaryText => $"导入完成：新增 {NewCount} 人，对齐 {UpdateCount} 人，移出 {RemoveCount} 处归属"
+        + (!string.IsNullOrEmpty(RosterBatchNo) ? $"；批次 {RosterBatchNo}" : string.Empty)
         + (AnchorDate.HasValue ? $"；轮转锚点已设为 {AnchorDate:yyyy-MM-dd}（生成该月值班表时将从此日起）" : string.Empty);
+}
+
+/// <summary>新规范名单导入参数（批次名称与生效日期；留空自动）</summary>
+public class DutyRosterImportOptions
+{
+    public string BatchName { get; set; } = string.Empty;
+    public DateTime? EffectiveDate { get; set; }
+    public string Operator { get; set; } = string.Empty;
+}
+
+/// <summary>名单批次（nc_duty_roster_batches）</summary>
+public class DutyRosterBatch
+{
+    public long Id { get; set; }
+    public string BatchNo { get; set; } = string.Empty;
+    public string BatchName { get; set; } = string.Empty;
+    public string RuleVersion { get; set; } = DutyConstants.RuleVersions.NEW_2027;
+    public DateTime EffectiveFrom { get; set; }
+    public DateTime? EffectiveTo { get; set; }
+    public DateTime? AnchorDate { get; set; }
+    public int RevisionNo { get; set; }
+    public long? SupersedesId { get; set; }
+    public string Status { get; set; } = DutyConstants.BatchStatuses.CURRENT;
+    public DateTime? ImportedAt { get; set; }
+    public string ImportedBy { get; set; } = string.Empty;
+    public string SourceFileName { get; set; } = string.Empty;
+    public string SourceFileHash { get; set; } = string.Empty;
+    public string Remark { get; set; } = string.Empty;
+    public DateTime? CreatedAt { get; set; }
+}
+
+/// <summary>名单批次视图（含展示文案）</summary>
+public class DutyRosterBatchView : DutyRosterBatch
+{
+    public int MemberCount { get; set; }
+    public string StatusText => DutyConstants.BatchStatuses.DisplayName(Status);
+    public string RuleVersionText => DutyConstants.RuleVersions.DisplayName(RuleVersion);
+    public bool IsCurrent => Status == DutyConstants.BatchStatuses.CURRENT;
+    public string EffectiveRangeText => EffectiveTo.HasValue
+        ? $"{EffectiveFrom:yyyy-MM-dd} ～ {EffectiveTo:yyyy-MM-dd}"
+        : $"{EffectiveFrom:yyyy-MM-dd} 起";
+    public string ImportedAtDisplay => ImportedAt.HasValue ? ImportedAt.Value.ToString("yyyy-MM-dd HH:mm:ss") : "历史补录/时间不详";
+    public string DisplayLine => $"{EffectiveRangeText}｜{StatusText}｜{BatchNo} {BatchName}｜导入 {ImportedAtDisplay}{(MemberCount > 0 ? $"｜{MemberCount} 人" : string.Empty)}";
+}
+
+/// <summary>导入/操作日志视图</summary>
+public class DutyImportLogView
+{
+    public long Id { get; set; }
+    public long? BatchId { get; set; }
+    public string BatchNo { get; set; } = string.Empty;
+    public string BatchName { get; set; } = string.Empty;
+    public string OperationType { get; set; } = string.Empty;
+    public DateTime OperatedAt { get; set; }
+    public string OperatedBy { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public DateTime? EffectiveDate { get; set; }
+    public DateTime? AnchorDate { get; set; }
+    public string Summary { get; set; } = string.Empty;
+    public string Result { get; set; } = string.Empty;
+
+    public string OperationTypeName => OperationType switch
+    {
+        "IMPORT" => "导入名单",
+        "ANCHOR_CALIBRATE" => "起点校准",
+        "REGENERATE" => "重新生成",
+        "BACKFILL" => "历史回填",
+        _ => OperationType
+    };
+    public string DisplayLine =>
+        $"{OperatedAt:yyyy-MM-dd HH:mm:ss}｜{OperationTypeName}｜{(string.IsNullOrEmpty(BatchNo) ? "无批次" : BatchNo)}"
+        + (!string.IsNullOrEmpty(FileName) ? $"｜{FileName}" : string.Empty)
+        + (!string.IsNullOrEmpty(Summary) ? $"｜{Summary}" : string.Empty);
 }

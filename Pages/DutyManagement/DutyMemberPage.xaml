@@ -20,7 +20,7 @@
                 <components:PageHeaderView
                                            Glyph="{OnPlatform WinUI='&#xE77B;', Android='&#x1F464;'}"
                                            Title="值班成员管理"
-                                           Subtitle="四组名单维护 · 一人可属多组 · 组内顺序即轮转顺序"
+                                           Subtitle="四组名单维护 · 一人可属多组 · 2027 起白班/夜班区分工作日及周末与节假日顺序"
                                            BackCommand="{Binding GoBackCommand}"
                                            BackText="返回值班表">
                     <components:PageHeaderView.Stats>
@@ -29,20 +29,35 @@
                 </components:PageHeaderView>
 
                 <!-- 工具栏 -->
-                <Grid Margin="20,16,20,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
+                <Grid Margin="20,16,20,0" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                     <Picker Grid.Column="0" ItemsSource="{Binding GroupFilterOptions}"
                             SelectedItem="{Binding SelectedGroupFilter}"
-                            WidthRequest="140" HeightRequest="34"/>
-                    <Button Grid.Column="2" Text="下载导入模板" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34" CornerRadius="8" Padding="14,4"
+                            WidthRequest="120" HeightRequest="34"/>
+                    <Picker Grid.Column="1" ItemsSource="{Binding BatchOptions}"
+                            SelectedItem="{Binding SelectedBatchOption}"
+                            WidthRequest="330" HeightRequest="34"/>
+                    <Button Grid.Column="3" Text="批次记录" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34" CornerRadius="8" Padding="12,4"
+                            Style="{StaticResource ButtonOutline}"
+                            Command="{Binding OpenBatchHistoryCommand}"/>
+                    <Button Grid.Column="4" Text="下载导入模板" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34" CornerRadius="8" Padding="12,4"
                             Style="{StaticResource ButtonOutline}"
                             Command="{Binding DownloadImportTemplateCommand}"/>
-                    <Button Grid.Column="3" Text="批量导入" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34" CornerRadius="8" Padding="14,4"
+                    <Button Grid.Column="5" Text="批量导入" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34" CornerRadius="8" Padding="12,4"
                             Style="{StaticResource ButtonOutline}" Opacity="{Binding ManageOpacity}"
                             Command="{Binding OpenImportPanelCommand}"/>
-                    <Button Grid.Column="4" Text="+ 新增成员" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34" CornerRadius="8" Padding="14,4"
+                    <Button Grid.Column="6" Text="+ 新增成员" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" HeightRequest="34" CornerRadius="8" Padding="12,4"
                             Style="{StaticResource ButtonPrimary}"
                             Command="{Binding StartAddMemberCommand}" Opacity="{Binding ManageOpacity}"/>
                 </Grid>
+
+                <!-- 当前名单批次信息条 -->
+                <Border Margin="20,10,20,0" Style="{StaticResource CardBorder}" Padding="12,8">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding CurrentBatchSummary}" FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap"/>
+                        <Label Text="历史批次名单仅查看（只读），不修改当前轮转名单；点击「批次记录」查看全部批次与导入/校准/重生成时间节点"
+                               FontSize="13" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
+                    </VerticalStackLayout>
+                </Border>
 
                 <!-- 编辑区 -->
                 <Border Margin="20,12,20,0" Style="{StaticResource CardBorder}" Padding="16" IsVisible="{Binding IsEditing}">
@@ -79,8 +94,8 @@
                             <DatePicker Grid.Row="3" Grid.Column="3" Date="{Binding EditExitDate}" IsEnabled="{Binding EditHasExitDate}" HeightRequest="36"/>
                         </Grid>
 
-                        <Label Text="所属组（可多选；中层管理组成员同时属男生/女生组时，值班日冲突自动顺延）" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
-                        <Label Text="入职/离职时间按日精确参与轮转：值班日当天须已入职且未离职；历史班次不受影响。长期请假请在成员列表点「请假」登记；支持补登记过去日期（会删除受影响月份排班、需重新生成，须填写事由）" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                        <Label Text="所属组（可多选；2027-01-01 起节假日中层干部也参与白班/夜班轮转，中层 24 小时带班为挂名、不占用同日班次名额）" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
+                        <Label Text="2027 起白班/夜班的节假日顺序独立，请用「下载导入模板 → 批量导入」按 6 份名单（领导 / 工作日及周末白班夜班 / 节假日中层白班夜班）维护；入职/离职时间按日精确参与轮转；长期请假请在成员列表点「请假」登记（会删除受影响月份排班、需重新生成）" FontSize="14" TextColor="{StaticResource TextTertiary}"/>
                         <HorizontalStackLayout Spacing="16">
                             <HorizontalStackLayout Spacing="4">
                                 <CheckBox IsChecked="{Binding EditInLeader}" VerticalOptions="Center"/>
@@ -128,6 +143,7 @@
 
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                         <Label Text="{Binding GroupsDisplay}" FontSize="{OnPlatform WinUI=15, Android=14, Default=15}" TextColor="{StaticResource TextSecondary}"/>
+                                        <Label Text="{Binding BatchTag, StringFormat='来源批次：{0}'}" FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="#6D28D9" IsVisible="{Binding HasBatchTag}"/>
                                         <Label FontSize="{OnPlatform WinUI=13, Android=12, Default=13}" TextColor="{StaticResource TextTertiary}">
                                             <Label.Text>
                                                 <MultiBinding StringFormat="入职 {0} · 离职 {1}">
@@ -231,8 +247,17 @@
                             <Button Grid.Column="1" Text="{OnPlatform WinUI='&#xE711;', Android='&#x2715;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="14" BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}" Command="{Binding CloseImportPanelCommand}" Padding="4,0"/>
                         </Grid>
 
-                        <Label Text="队列名单模式：每组「序号 + 姓名」成对填写，序号即该组轮转顺序（按值升序、组内唯一、允许跳号）。导入为全量对齐——名单里没列到的库内成员将从其所在组移除（某组全空 = 清空该组）。请使用「下载导入模板」生成的标准模板填写。"
+                        <Label Text="2027 新规范排序模式：模板含 6 份名单（带班领导 / 工作日及周末白班 / 工作日及周末夜班 / 节假日 24 小时中层挂名 / 节假日白班 / 节假日夜班），每份两列「姓名 + 手机号」，从上到下即轮转顺序；也可直接选择单位「排序.xlsx」导入。导入按名单全量对齐轮转线并归档批次快照，不改旧分组与历史月份数据。请使用「下载导入模板」生成的标准模板填写。"
                                FontSize="14" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
+
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                            <Label Grid.Column="0" Text="批次名称" FontSize="14" VerticalOptions="Center"/>
+                            <Entry Grid.Column="1" Text="{Binding BatchName}" Placeholder="选填，如 2027-01-01 新规范名单" HeightRequest="34"/>
+                            <Label Grid.Column="2" Text="生效日期" FontSize="14" VerticalOptions="Center"/>
+                            <DatePicker Grid.Column="3" Date="{Binding ImportEffectiveDate}" Format="yyyy-MM-dd" HeightRequest="34"/>
+                        </Grid>
+                        <Label Text="生效日期默认取模板「轮转设置-起始日期」；导入时间由系统自动记录。同生效日期再次导入会生成新修订版本并保留旧批次快照，历史批次可区分查看。"
+                               FontSize="13" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
 
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                             <Label Grid.Column="0" Text="{Binding ImportFilePath}" FontSize="14" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center" LineBreakMode="MiddleTruncation"/>
@@ -259,6 +284,34 @@
                             <Button Text="开始导入" Style="{StaticResource ButtonPrimary}" HeightRequest="34" Padding="18,4"
                                     Command="{Binding StartImportCommand}" IsEnabled="{Binding IsImportPreviewLoaded}"/>
                             <Button Text="关闭" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="18,4" Command="{Binding CloseImportPanelCommand}"/>
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </Grid>
+
+        <!-- 批次记录与导入/操作时间节点面板 -->
+        <Grid Grid.Row="0" IsVisible="{Binding IsBatchPanelVisible}" BackgroundColor="#66000000">
+            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12">
+                <Border Style="{StaticResource CardBorder}" Padding="20" WidthRequest="820">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Grid.Column="0" Text="名单批次与导入记录" FontAttributes="Bold" FontSize="{OnPlatform WinUI=17, Android=16, Default=17}" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center"/>
+                            <Button Grid.Column="1" Text="{OnPlatform WinUI='&#xE711;', Android='&#x2715;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="14" BackgroundColor="Transparent" TextColor="{StaticResource TextSecondary}" Command="{Binding CloseBatchHistoryCommand}" Padding="4,0"/>
+                        </Grid>
+                        <Label Text="批次区分「生效日期」与「导入时间」；日志区分导入名单、起点校准、重生成等操作时间节点。"
+                               FontSize="13" TextColor="{StaticResource TextTertiary}" LineBreakMode="WordWrap"/>
+                        <Border StrokeShape="RoundRectangle 8" Padding="10" BackgroundColor="#F8FAFC">
+                            <CollectionView ItemsSource="{Binding BatchHistoryLines}" HeightRequest="360">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Label Text="{Binding .}" FontSize="14" TextColor="{StaticResource TextSecondary}" LineBreakMode="WordWrap" Padding="0,2"/>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+                        </Border>
+                        <HorizontalStackLayout Spacing="10" HorizontalOptions="End">
+                            <Button Text="关闭" Style="{StaticResource ButtonOutline}" HeightRequest="34" Padding="18,4" Command="{Binding CloseBatchHistoryCommand}"/>
                         </HorizontalStackLayout>
                     </VerticalStackLayout>
                 </Border>

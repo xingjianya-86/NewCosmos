@@ -208,6 +208,118 @@ public static class DutyConstants
     }
 
     /// <summary>
+    /// 2027-01-01 起执行的新轮转规范（生效日）：
+    /// - 名单顺序按“组 + 日期类型”独立维护（白班/夜班区分工作日及周末、节假日两套顺序与名单）；
+    /// - 法定节假日不再跳过中层干部成员，中层按节假日白班/夜班名册正常参与轮转；
+    /// - 中层管理组 24 小时带班为节假日挂名，不占用同日“一人一班”冲突名额（允许中层挂名 + 白班/夜班同日）；
+    /// - 接续前序班次时以生效日为界，不接续生效日前的旧规则班次。
+    /// 生效日前的月份继续按旧规则与旧组顺序生成/展示，已固化班次不受影响。
+    /// </summary>
+    public static readonly DateTime NewRuleEffectiveDate = new(2027, 1, 1);
+
+    /// <summary>
+    /// 节假日名单（节假日 24 小时 / 节假日白班 / 节假日夜班）</summary>
+    public static class LineScopes
+    {
+        /// <summary>带班领导（24小时，领导组三种日期类型共用一份顺序）</summary>
+        public const string LEADER = "LEADER";
+        /// <summary>工作日及周末 白班（女生组 WORKDAY/RESTDAY 共用顺序）</summary>
+        public const string FEMALE_REGULAR = "FEMALE_REGULAR";
+        /// <summary>工作日及周末 夜班（男生组 WORKDAY/RESTDAY 共用顺序）</summary>
+        public const string MALE_REGULAR = "MALE_REGULAR";
+        /// <summary>节假日 24 小时（中层管理组，仅节假日挂名）</summary>
+        public const string MIDDLE_HOLIDAY = "MIDDLE_HOLIDAY";
+        /// <summary>节假日 白班（女生组 HOLIDAY 独立顺序）</summary>
+        public const string FEMALE_HOLIDAY = "FEMALE_HOLIDAY";
+        /// <summary>节假日 夜班（男生组 HOLIDAY 独立顺序，可含仅节假日参与人员）</summary>
+        public const string MALE_HOLIDAY = "MALE_HOLIDAY";
+
+        /// <summary>排序文件/导入模板的 6 份名单展示顺序（与单位「排序」表一致）</summary>
+        public static readonly string[] DisplayOrder =
+        {
+            LEADER, FEMALE_REGULAR, MALE_REGULAR, MIDDLE_HOLIDAY, FEMALE_HOLIDAY, MALE_HOLIDAY
+        };
+
+        public static bool IsValid(string code) =>
+            code == LEADER || code == FEMALE_REGULAR || code == MALE_REGULAR ||
+            code == MIDDLE_HOLIDAY || code == FEMALE_HOLIDAY || code == MALE_HOLIDAY;
+
+        public static string GroupCode(string scopeCode) => scopeCode switch
+        {
+            LEADER => Groups.LEADER,
+            FEMALE_REGULAR or FEMALE_HOLIDAY => Groups.FEMALE,
+            MALE_REGULAR or MALE_HOLIDAY => Groups.MALE,
+            MIDDLE_HOLIDAY => Groups.MIDDLE,
+            _ => string.Empty
+        };
+
+        /// <summary>该名单适用的轮转线日期类型（顺序固定）</summary>
+        public static string[] DateTypesFor(string scopeCode) => scopeCode switch
+        {
+            LEADER => new[] { DateTypes.WORKDAY, DateTypes.RESTDAY, DateTypes.HOLIDAY },
+            FEMALE_REGULAR => new[] { DateTypes.WORKDAY, DateTypes.RESTDAY },
+            MALE_REGULAR => new[] { DateTypes.WORKDAY, DateTypes.RESTDAY },
+            MIDDLE_HOLIDAY => new[] { DateTypes.HOLIDAY },
+            FEMALE_HOLIDAY => new[] { DateTypes.HOLIDAY },
+            MALE_HOLIDAY => new[] { DateTypes.HOLIDAY },
+            _ => Array.Empty<string>()
+        };
+
+        /// <summary>轮转线 (组, 日期类型) → 所属名单编码</summary>
+        public static string ForLine(string groupCode, string dateType) => (groupCode, dateType) switch
+        {
+            (Groups.LEADER, _) => LEADER,
+            (Groups.MIDDLE, DateTypes.HOLIDAY) => MIDDLE_HOLIDAY,
+            (Groups.FEMALE, DateTypes.WORKDAY or DateTypes.RESTDAY) => FEMALE_REGULAR,
+            (Groups.FEMALE, DateTypes.HOLIDAY) => FEMALE_HOLIDAY,
+            (Groups.MALE, DateTypes.WORKDAY or DateTypes.RESTDAY) => MALE_REGULAR,
+            (Groups.MALE, DateTypes.HOLIDAY) => MALE_HOLIDAY,
+            _ => string.Empty
+        };
+
+        public static string DisplayName(string scopeCode) => scopeCode switch
+        {
+            LEADER => "带班领导",
+            FEMALE_REGULAR => "工作日及周末白班",
+            MALE_REGULAR => "工作日及周末夜班",
+            MIDDLE_HOLIDAY => "节假日24小时（中层挂名）",
+            FEMALE_HOLIDAY => "节假日白班",
+            MALE_HOLIDAY => "节假日夜班",
+            _ => scopeCode
+        };
+    }
+
+    /// <summary>名单批次规则版本</summary>
+    public static class RuleVersions
+    {
+        public const string LEGACY = "LEGACY";
+        public const string NEW_2027 = "NEW_2027";
+
+        public static string DisplayName(string code) => code switch
+        {
+            LEGACY => "旧规范四组名单",
+            NEW_2027 => "2027新规范六名单",
+            _ => code
+        };
+    }
+
+    /// <summary>名单批次状态</summary>
+    public static class BatchStatuses
+    {
+        public const string CURRENT = "CURRENT";
+        public const string SUPERSEDED = "SUPERSEDED";
+        public const string HISTORICAL = "HISTORICAL";
+
+        public static string DisplayName(string code) => code switch
+        {
+            CURRENT => "当前生效",
+            SUPERSEDED => "已替代",
+            HISTORICAL => "历史批次",
+            _ => code
+        };
+    }
+
+    /// <summary>
     /// 政务值班表输出口径
     /// </summary>
     public static class OutputRules

@@ -228,6 +228,11 @@ public partial class DutyService
         if (ensureResult.IsFailure)
             return Result.Failure<DutyMemberImportPreview>(ensureResult.ErrorCode!, ensureResult.Message!);
 
+        // 新规范 6 份名单（排序.xlsx 结构）：领导 / 工作日及周末白班夜班 / 节假日中层白班夜班
+        var sortingParse = DutyRosterSortingParser.Parse(filePath);
+        if (sortingParse.IsNewFormat)
+            return await PreviewSortingRosterImportAsync(sortingParse, ct);
+
         var parseResult = ParseMemberRosterSheetAsync(filePath);
         if (!parseResult.IsSuccess)
             return Result.Failure<DutyMemberImportPreview>(parseResult.ErrorCode!, parseResult.Message!);
@@ -306,11 +311,19 @@ public partial class DutyService
     /// 全量对齐导入：以 Excel 四列名单为准重建各组成员与轮转顺序。
     /// 名单有库无 → 新增；名单有库有 → 对齐归属与位次（仅差异写库）；库内在组但名单未列 → 从组移除（只摘组不删人）。
     /// </summary>
-    public async Task<Result<DutyMemberImportResult>> ImportMembersAsync(string filePath, CancellationToken ct = default)
+    public Task<Result<DutyMemberImportResult>> ImportMembersAsync(string filePath, CancellationToken ct = default) =>
+        ImportMembersAsync(filePath, new DutyRosterImportOptions(), ct);
+
+    public async Task<Result<DutyMemberImportResult>> ImportMembersAsync(string filePath, DutyRosterImportOptions options, CancellationToken ct = default)
     {
         var ensureResult = await EnsureTablesExistAsync(ct);
         if (ensureResult.IsFailure)
             return Result.Failure<DutyMemberImportResult>(ensureResult.ErrorCode!, ensureResult.Message!);
+
+        // 新规范 6 份名单（排序.xlsx 结构）：写入 nc_duty_line_rosters，并归档批次/快照/操作日志
+        var sortingParse = DutyRosterSortingParser.Parse(filePath);
+        if (sortingParse.IsNewFormat)
+            return await ImportSortingRostersAsync(filePath, options, ct);
 
         var parseResult = ParseMemberRosterSheetAsync(filePath);
         if (!parseResult.IsSuccess)
@@ -597,34 +610,53 @@ public partial class DutyService
             ExcelPackage.License.SetNonCommercialOrganization("民政社会救助管理系统");
 
             using var package = new ExcelPackage();
-            var sheet = package.Workbook.Worksheets.Add("数据");
-            // 8 列布局：序号 | 组名 × 4（序号 = 该组轮转顺序，按值升序；组内唯一、允许跳号）
-            for (var pair = 0; pair < 4; pair++)
+            var sheet = package.Workbook.Worksheets.Add("排序");
+
+            // 版式与单位「排序.xlsx」一致：6 份名单（带班领导 / 工作日及周末白夜班 / 节假日中层白夜班）
+            sheet.Cells[1, 1].Value = "排序";
+            sheet.Cells[1, 1].Style.Font.Bold = true;
+            sheet.Cells[1, 1].Style.Font.Size = 14;
+            sheet.Cells[2, 1].Value = "带班领导";
+            sheet.Cells[2, 3].Value = "工作日及周末";
+            sheet.Cells[2, 7].Value = "节假日";
+            sheet.Cells[2, 1, 2, 2].Merge = true;
+            sheet.Cells[2, 3, 2, 6].Merge = true;
+            sheet.Cells[2, 7, 2, 12].Merge = true;
+            sheet.Cells[3, 1].Value = "24小时";
+            sheet.Cells[3, 3].Value = "白班(8:00 - 17:00)";
+            sheet.Cells[3, 5].Value = "夜班(17:00-次日8:00)";
+            sheet.Cells[3, 7].Value = "24小时";
+            sheet.Cells[3, 9].Value = "白班(8:00 - 17:00)";
+            sheet.Cells[3, 11].Value = "夜班(17:00-次日8:00)";
+            for (var row = 2; row <= 3; row++)
             {
-                var groupCode = DutyConstants.Groups.DisplayOrder[pair];
-                var sortCell = sheet.Cells[1, pair * 2 + 1];
-                sortCell.Value = "序号";
-                sortCell.Style.Font.Bold = true;
-                sortCell.Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+                for (var col = 1; col <= 12; col++)
+                {
+                    sheet.Cells[row, col].Style.Font.Bold = true;
+                    sheet.Cells[row, col].Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
+                }
+            }
 
-                var nameCell = sheet.Cells[1, pair * 2 + 2];
-                nameCell.Value = DutyConstants.Groups.DisplayName(groupCode);
-                nameCell.Style.Font.Bold = true;
-                nameCell.Style.HorizontalAlignment = OfficeOpenXml.Style.ExcelHorizontalAlignment.Center;
-
-                sheet.Column(pair * 2 + 1).Width = 8;
+            for (var pair = 0; pair < 6; pair++)
+            {
+                sheet.Cells[4, pair * 2 + 1].Value = "姓名";
+                sheet.Cells[4, pair * 2 + 2].Value = "手机号";
+                sheet.Cells[4, pair * 2 + 1].Style.Font.Bold = true;
+                sheet.Cells[4, pair * 2 + 2].Style.Font.Bold = true;
+                sheet.Column(pair * 2 + 1).Width = 12;
                 sheet.Column(pair * 2 + 2).Width = 16;
             }
 
             var settings = package.Workbook.Worksheets.Add("轮转设置");
-            // 布局：起始日期行 → 表头行（组名 | 工作日序列 | 休息日序列 | 法定节假日序列）→ 各组数据行
+            // 布局沿用：起始日期行 → 表头行（组名 | 工作日序列 | 休息日序列 | 法定节假日序列）→ 各组数据行
             settings.Cells[1, 1].Value = "起始日期";
             settings.Cells[1, 1].Style.Font.Bold = true;
             settings.Cells[1, 2].Style.Numberformat.Format = "yyyy-mm-dd";
 
-            settings.Cells[2, 1].Value = "说明：起始日期（选填）= 从该日起按名单轮转，导入后生成该月值班表将自动从此日起。";
+            settings.Cells[2, 1].Value = "说明：起始日期（选填）= 从该日起按名单轮转，导入后生成该月值班表将自动从此日起。旧规范月份不追溯；2027-01-01 起使用新规范。";
             settings.Cells[2, 1].Style.WrapText = true;
-            settings.Cells[3, 1].Value = "各线「当前序列」= 下个值班的人（须在该组名单内）。每组有三条独立轮转线（工作日/休息日/法定节假日），可分别指定；留空的线从名单头开始。中层管理组仅法定节假日线参与值班。";
+            settings.Cells[3, 1].Value = "各线「当前序列」= 该轮转线下个值班的人（须在对应该线名单内），留空 = 从名单头开始。领导组三种日期共用「带班领导」名单；男生组/女生组的工作日、休息日分属「工作日及周末夜班/白班」名单，节假日在「节假日夜班/白班」名单；中层管理组仅法定节假日「节假日24小时」挂名线参与。";
+            settings.Cells[3, 1].Style.WrapText = true;
 
             settings.Cells[5, 1].Value = "组名";
             settings.Cells[5, 2].Value = DutyConstants.DateTypes.DisplayName(DutyConstants.DateTypes.WORKDAY) + "序列";
@@ -638,9 +670,7 @@ public partial class DutyService
 
             var groupRows = new[] { DutyConstants.Groups.LEADER, DutyConstants.Groups.MIDDLE, DutyConstants.Groups.MALE, DutyConstants.Groups.FEMALE };
             for (var i = 0; i < groupRows.Length; i++)
-            {
                 settings.Cells[6 + i, 1].Value = DutyConstants.Groups.DisplayName(groupRows[i]);
-            }
 
             settings.Column(1).Width = 16;
             settings.Column(2).Width = 14;
@@ -650,24 +680,25 @@ public partial class DutyService
             var guideHelp = package.Workbook.Worksheets.Add("填写说明");
             var guideLines = new[]
             {
-                "值班成员名单批量导入模板 - 填写说明",
+                "值班成员排序名单导入模板 - 填写说明（2027-01-01 新规范）",
                 "",
-                "1. 「数据」工作表为 8 列：每组的「序号 + 姓名」成对填写。序号就是该成员在本组的值班轮转顺序",
-                "   （按序号从小到大依次轮转，序号小的先值班），同组内序号不得重复，建议按 1、2、3… 连续填写；允许跳号（如 10、20、30）以便后续插队。",
-                "2. 序号为必填项：只填姓名不填序号、或只填序号不填姓名的行会报错。",
-                "3. 同一个人可以出现在多个组的名单里（如中层管理组成员同时属男生组），表示一人多组；各组的序号相互独立。",
-                "4. 名单中间可以留空档：读取时跳过整行空档继续。",
-                "5. 全量对齐：以本次 Excel 名单为准——名单里没有列到的库内成员将从其所在组移除（只摘组不删人）；",
-                "   某组整列为空 = 该组名单将被清空，导入前会强提醒确认。",
-                "6. 电话/入职离职时间/启用/备注等字段不在名单模板内，请导入后在成员列表中单条编辑维护。",
-                "7. 本页为说明页，导入时不会读取；请仅在「数据」工作表填写名单。",
+                "1. 「排序」工作表为 6 份名单，每份两列「姓名 + 手机号」，从上到下即轮转顺序：",
+                "   带班领导（24小时，领导组三种日期共用）｜工作日及周末 白班（女生组工作日/休息日）｜工作日及周末 夜班（男生组工作日/休息日）｜",
+                "   节假日 24小时（中层管理组挂名，仅节假日）｜节假日 白班（女生组节假日）｜节假日 夜班（男生组节假日）。",
+                "2. 同一人可出现在多份名单中（例如中层干部同时进入节假日白班/夜班名单）；同一份名单内姓名不得重复。",
+                "3. 全量对齐：导入后每份名单按本次文件顺序重建对应轮转线；空名单 = 清空该轮转线名单（导入前有强提醒）。",
+                "4. 成员新增按姓名匹配：库内没有的自动新增；已有成员只按文件同步手机号，不改启停与旧分组归属（2026年及以前历史月份数据保持兼容）。",
+                "5. 旧分组归属表不再由本模板覆盖；2027 起轮转按本文件 6 份名单执行。",
+                "6. 2027 规范要点：法定节假日所有机关干部参加政务白班/夜班（中层不再被跳过）；中层 24 小时带班为挂名，不占用同日“一人一班”名额，允许中层挂名 + 白班/夜班同日；白班与夜班之间、领导组与实际班组之间仍互斥。",
+                "7. 「轮转设置」可选填：起始日期 + 各线当前序列（须在该线名单内）；用于 2027-01-01 等新周期起点校准，留空不调整游标。",
+                "8. 本页为说明页，导入时不会读取。",
             };
             for (var i = 0; i < guideLines.Length; i++)
             {
                 guideHelp.Cells[i + 1, 1].Value = guideLines[i];
                 if (i == 0) guideHelp.Cells[i + 1, 1].Style.Font.Bold = true;
             }
-            guideHelp.Column(1).Width = 110;
+            guideHelp.Column(1).Width = 130;
 
             Directory.CreateDirectory(outputDir);
             var filePath = global::System.IO.Path.Combine(outputDir, DutyConstants.TemplateSettings.MemberImportTemplateFileName);
@@ -785,13 +816,20 @@ public partial class DutyService
         if (countResult.Value > 0 && !force)
             return Result.Failure<DutyGenerationSummary>(ErrorCodes.DUTY_SCHEDULE_EXISTS, $"{year} 年 {month} 月值班表已生成");
 
-        // 加载轮转队列：组 → (成员ID, 姓名) 按 sort_order, id 排序（仅启用成员）
+        // 加载轮转队列：
+        // 旧规则月份/未配置轮转线名单时使用旧“组内一份顺序”队列（保留历史兼容）；
+        // 2027-01-01 起优先生效按 (组,日期类型) 维护的 nc_duty_line_rosters 轮转线名单。
         var queueResult = await LoadActiveQueuesAsync(ct);
         if (!queueResult.IsSuccess)
             return Result.Failure<DutyGenerationSummary>(queueResult.ErrorCode!, queueResult.Message!);
-        var queues = queueResult.Value;
+        var legacyQueues = queueResult.Value;
 
-        if (queues.Values.Sum(q => q.Count) == 0)
+        var lineQueueResult = await LoadActiveLineQueuesAsync(ct);
+        if (!lineQueueResult.IsSuccess)
+            return Result.Failure<DutyGenerationSummary>(lineQueueResult.ErrorCode!, lineQueueResult.Message!);
+        var lineQueues = lineQueueResult.Value;
+
+        if (legacyQueues.Values.Sum(q => q.Count) == 0 && lineQueues.Values.Sum(q => q.Count) == 0)
             return Result.Failure<DutyGenerationSummary>(ErrorCodes.DUTY_NO_MEMBERS, "没有可用的值班成员");
 
         // 加载轮转游标（仅作"该轮转线在目标月之外没有任何班次"时的兜底起点：首次上线/全清后重建；
@@ -867,6 +905,15 @@ public partial class DutyService
 
             var selected = new HashSet<long>();
             var required = RequiredGroups(dateType);
+            var isNewRule = DutyRotationPolicy.IsNewRule(date);
+
+            List<DutyQueueMember>? ResolveQueue(string groupCode)
+            {
+                // 新规范：按 (组,日期类型) 轮转线名单；该线未配置时回退旧组名单
+                if (isNewRule && lineQueues.TryGetValue((groupCode, dateType), out var lineQueue))
+                    return lineQueue;
+                return legacyQueues.TryGetValue(groupCode, out var legacyQueue) ? legacyQueue : null;
+            }
 
             foreach (var group in DutyConstants.Groups.SelectionOrder)
             {
@@ -883,9 +930,8 @@ public partial class DutyService
                     var saturdayLeader = await TryGetSaturdayLeaderAsync(date.AddDays(-1), pendingSchedules, ct);
                     if (saturdayLeader.HasValue)
                     {
-                        var saturdayMember = queues.TryGetValue(group, out var leaderQueue)
-                            ? leaderQueue.FirstOrDefault(m => m.Id == saturdayLeader.Value.Id)
-                            : null;
+                        var leaderQueue = ResolveQueue(group);
+                        var saturdayMember = leaderQueue?.FirstOrDefault(m => m.Id == saturdayLeader.Value.Id);
                         if (saturdayMember is not null &&
                             !selected.Contains(saturdayLeader.Value.Id) &&
                             saturdayMember.AvailableOn(date) &&
@@ -900,7 +946,8 @@ public partial class DutyService
                     // 周六无领导班次（如领导组无人）时按正常轮转处理
                 }
 
-                if (!queues.TryGetValue(group, out var queue) || queue.Count == 0)
+                var queue = ResolveQueue(group);
+                if (queue == null || queue.Count == 0)
                 {
                     LogWarn($"组 {group} 无启用成员，{date:yyyy-MM-dd} {DutyConstants.Groups.DisplayName(group)} 班次缺位");
                     continue;
@@ -951,16 +998,16 @@ public partial class DutyService
                 for (var i = 0; i < queue.Count; i++)
                 {
                     var candidate = queue[(startIndex + i) % queue.Count];
-                    // 节假日规则：中层干部组成员只在中层班值班，其他班组直接跳过（不消耗轮次）
-                    if (dateType == DutyConstants.DateTypes.HOLIDAY &&
-                        group != DutyConstants.Groups.MIDDLE &&
-                        candidate.IsMiddle)
+                    // 旧规则（2027-01-01 前）：节假日中层干部组成员在男生/女生组直接跳过（不消耗轮次）；
+                    // 新规范：取消跳过，中层成员按节假日白班/夜班名册正常参与轮转。
+                    if (DutyRotationPolicy.ShouldSkipMiddleCandidate(date, dateType, group))
                     {
                         summary.UnavailableSkippedCount++;
                         continue;
                     }
-                    // 同人一天一班冲突 / 当日请假 / 入职离职边界 → 顺延跳过（被跳过者视为已消耗轮次）
-                    if (selected.Contains(candidate.Id) ||
+                    // 同人一天一班冲突 / 当日请假 / 入职离职边界 → 顺延跳过（被跳过者视为已消耗轮次）；
+                    // 新规范下中层 24 小时挂名不占用同日冲突名额，仅其他实际班组之间互斥。
+                    if ((DutyRotationPolicy.OccupiesSameDaySlot(date, group) && selected.Contains(candidate.Id)) ||
                         !candidate.AvailableOn(date) ||
                         IsOnLeave(leaveRanges, candidate.Id, date))
                     {
@@ -978,7 +1025,8 @@ public partial class DutyService
                     continue;
                 }
 
-                selected.Add(chosen.Value.Id);
+                if (DutyRotationPolicy.OccupiesSameDaySlot(date, group))
+                    selected.Add(chosen.Value.Id);
                 pendingSchedules.Add((date, dateType, group, chosen.Value.Id, chosen.Value.Name));
                 // 修复：同步推进内存游标——此前 rotationMap 从不更新，每天从同一起点取人导致全月同一人
                 rotationMap[(group, dateType)] = chosen.Value.Id;
@@ -997,6 +1045,7 @@ public partial class DutyService
 
         // 事务落库
         var replay = new ShiftReplayOutcome();
+        var rosterBatchId = await ResolveRosterBatchIdForMonthAsync(monthStart, ct);
         // force 重生成前快照的本月原有轮转事实（事务外用于判定结果是否变化）
         Dictionary<(DateTime Date, string Group), long>? previousRotation = null;
         await using var tx = await _dbService.BeginTransactionScopeAsync(ct);
@@ -1035,15 +1084,15 @@ public partial class DutyService
             // 多行 VALUES 批写（占位骨架 + $n 位置参数；rotation_member_id 复用同占位；ON CONFLICT 兜底防重复）
             // rotation_member_id = 轮转消耗事实（选中成员），串班/代班等显示调整不覆盖该列
             var (scheduleValues, scheduleArgs) = MultiRowValuesBuilder.Build(
-                pendingSchedules.Count, 7,
+                pendingSchedules.Count, 8,
                 i =>
                 {
                     var s = pendingSchedules[i];
-                    return new object?[] { s.Date, s.DateType, s.Group, s.MemberId, s.MemberName, year, month };
+                    return new object?[] { s.Date, s.DateType, s.Group, s.MemberId, s.MemberName, year, month, rosterBatchId };
                 },
-                o => $"(${o}, ${o + 1}, ${o + 2}, ${o + 3}, ${o + 3}, ${o + 4}, ${o + 5}, ${o + 6})");
+                o => $"(${o}, ${o + 1}, ${o + 2}, ${o + 3}, ${o + 3}, ${o + 4}, ${o + 5}, ${o + 6}, ${o + 7})");
             var insertResult = await _dbService.ExecuteNonQueryAsync(@"
-                INSERT INTO nc_duty_schedules (duty_date, date_type, group_code, member_id, rotation_member_id, member_name, year, month)
+                INSERT INTO nc_duty_schedules (duty_date, date_type, group_code, member_id, rotation_member_id, member_name, year, month, roster_batch_id)
                 VALUES " + scheduleValues + @"
                 ON CONFLICT (duty_date, group_code) DO NOTHING", ct, scheduleArgs);
             if (insertResult.IsFailure)
@@ -1084,6 +1133,20 @@ public partial class DutyService
             await tx.RollbackAsync(ct);
             LogException(ex, "生成月度值班表");
             return Result.FromException<DutyGenerationSummary>(ex);
+        }
+
+        // 操作留痕：记录一次重新生成/生成操作（失败不影响已生成班次）
+        try
+        {
+            var regenLog = await InsertImportOperationAsync(
+                rosterBatchId, "REGENERATE", "本机操作", null, monthStart, null,
+                $"{year}-{month:D2} 生成 {pendingSchedules.Count} 条班次", ct);
+            if (regenLog.IsFailure)
+                LogWarn($"写入重新生成操作日志失败: {regenLog.Message}");
+        }
+        catch (Exception ex)
+        {
+            LogWarn($"写入重新生成操作日志异常: {ex.Message}");
         }
 
         // 本月轮转结果是否变化（null=本月原本无数据；false=与原班次完全一致 → 无需提示下游重排）
@@ -1135,13 +1198,25 @@ public partial class DutyService
     private async Task<Result<Dictionary<(string Group, string DateType), long?>>> LoadPreviousRotationFactsAsync(
         DateTime monthStart, CancellationToken ct)
     {
-        var sql = @"
+        // 2027-01-01 新规范生效月起：只接续生效日及之后的真实班次，避免 2027-01 接续 2026-12 旧规则/旧顺序游标；
+        // 生效日前月份保持原口径（全部更早历史班次可接续），历史重生成行为不变。
+        var lowerBound = DutyRotationPolicy.IsNewRule(monthStart) ? DutyConstants.NewRuleEffectiveDate : DateTime.MinValue;
+        var sql = lowerBound > DateTime.MinValue
+            ? @"
+            SELECT DISTINCT ON (group_code, date_type)
+                   group_code, date_type, COALESCE(rotation_member_id, member_id) AS last_member_id
+            FROM nc_duty_schedules
+            WHERE duty_date < $1::date AND duty_date >= $2::date AND member_id IS NOT NULL
+            ORDER BY group_code, date_type, duty_date DESC"
+            : @"
             SELECT DISTINCT ON (group_code, date_type)
                    group_code, date_type, COALESCE(rotation_member_id, member_id) AS last_member_id
             FROM nc_duty_schedules
             WHERE duty_date < $1::date AND member_id IS NOT NULL
             ORDER BY group_code, date_type, duty_date DESC";
-        var result = await _dbService.QueryAsync<DutyRotationState>(sql, ct, monthStart);
+        var result = lowerBound > DateTime.MinValue
+            ? await _dbService.QueryAsync<DutyRotationState>(sql, ct, monthStart, lowerBound)
+            : await _dbService.QueryAsync<DutyRotationState>(sql, ct, monthStart);
         if (!result.IsSuccess)
         {
             LogWarn($"查询本月前最近班次失败（{monthStart:yyyy-MM}）：{result.Message}");
@@ -1339,6 +1414,27 @@ public partial class DutyService
     #region 加载轮转队列
 
     /// <summary>组编码 → 启用成员队列（按组内 sort_order, id 排序；入职/离职时间用于逐日可用性判定）</summary>
+    /// <summary>成员新增所属组时，追加到该组默认轮转线末尾（领导/男生/女生三线；中层仅节假日线）</summary>
+    private async Task<Result> AppendMemberToDefaultLineRostersAsync(long memberId, string groupCode, CancellationToken ct)
+    {
+        var dateTypes = groupCode == DutyConstants.Groups.MIDDLE
+            ? new[] { DutyConstants.DateTypes.HOLIDAY }
+            : new[] { DutyConstants.DateTypes.WORKDAY, DutyConstants.DateTypes.RESTDAY, DutyConstants.DateTypes.HOLIDAY };
+        foreach (var dateType in dateTypes)
+        {
+            var sql = @"
+                INSERT INTO nc_duty_line_rosters (group_code, date_type, member_id, sort_order)
+                SELECT $1, $2, $3,
+                       COALESCE((SELECT MAX(sort_order) + 1 FROM nc_duty_line_rosters WHERE group_code = $1 AND date_type = $2), 0)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM nc_duty_line_rosters
+                    WHERE group_code = $1 AND date_type = $2 AND member_id = $3)";
+            var result = await _dbService.ExecuteNonQueryAsync(sql, ct, groupCode, dateType, memberId);
+            if (result.IsFailure) return result;
+        }
+        return Result.Success();
+    }
+
     private async Task<Result<Dictionary<string, List<DutyQueueMember>>>> LoadActiveQueuesAsync(CancellationToken ct)
     {
         var sql = @"
@@ -1366,7 +1462,47 @@ public partial class DutyService
         return Result.Success(queues);
     }
 
-    /// <summary>轮转队列成员（含入职/离职时间、是否中层干部，供逐日可用性判定与节假日排除）</summary>
+    /// <summary>加载 2027 新规范轮转线名单：按 (group_code,date_type) 分组的启用成员队列（sort_order, id 排序）</summary>
+    private async Task<Result<Dictionary<(string Group, string DateType), List<DutyQueueMember>>>> LoadActiveLineQueuesAsync(
+        CancellationToken ct)
+    {
+        // 以表中已配置的轮转线为基础左连接启用成员：即使某线启用成员为 0，也保留空队列（不静默回退旧组名单）
+        var sql = @"
+            WITH lines AS (
+                SELECT DISTINCT group_code, date_type FROM nc_duty_line_rosters
+            )
+            SELECT l.group_code, l.date_type, COALESCE(m.id, 0) AS id, COALESCE(m.name, '') AS name,
+                   m.join_date, m.exit_date,
+                   EXISTS (SELECT 1 FROM nc_duty_member_groups g2
+                           WHERE g2.member_id = m.id AND g2.group_code = 'MIDDLE') AS is_middle
+            FROM lines l
+            LEFT JOIN nc_duty_line_rosters r
+                   ON r.group_code = l.group_code AND r.date_type = l.date_type
+            LEFT JOIN nc_duty_members m
+                   ON m.id = r.member_id AND m.is_active
+            WHERE m.id IS NOT NULL OR r.id IS NOT NULL
+            ORDER BY l.group_code, l.date_type, r.sort_order, r.member_id";
+        var result = await _dbService.QueryAsync<DutyLineQueueRow>(sql, ct);
+        if (!result.IsSuccess)
+            return Result.Failure<Dictionary<(string, string), List<DutyQueueMember>>>(result.ErrorCode!, result.Message!);
+
+        var queues = new Dictionary<(string Group, string DateType), List<DutyQueueMember>>();
+        foreach (var row in result.Value ?? new List<DutyLineQueueRow>())
+        {
+            var key = (row.GroupCode, row.DateType);
+            if (!queues.TryGetValue(key, out var list))
+            {
+                list = new List<DutyQueueMember>();
+                queues[key] = list;
+            }
+            if (row.Id <= 0)
+                continue;
+            list.Add(new DutyQueueMember(row.Id, row.Name, row.JoinDate, row.ExitDate, row.IsMiddle));
+        }
+        return Result.Success(queues);
+    }
+
+    /// <summary>轮转队列成员（含入职/离职时间、是否中层干部，供逐日可用性判定；旧规则节假日排除用）</summary>
     private sealed record DutyQueueMember(long Id, string Name, DateTime? JoinDate, DateTime? ExitDate, bool IsMiddle)
     {
         /// <summary>值班日当天是否可参与：已入职且未离职（按日精确判定）</summary>
@@ -1381,6 +1517,17 @@ public partial class DutyService
     private sealed class DutyQueueRow
     {
         public string GroupCode { get; set; } = string.Empty;
+        public long Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public DateTime? JoinDate { get; set; }
+        public DateTime? ExitDate { get; set; }
+        public bool IsMiddle { get; set; }
+    }
+
+    private sealed class DutyLineQueueRow
+    {
+        public string GroupCode { get; set; } = string.Empty;
+        public string DateType { get; set; } = string.Empty;
         public long Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public DateTime? JoinDate { get; set; }

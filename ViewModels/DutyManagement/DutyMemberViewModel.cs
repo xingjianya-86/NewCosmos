@@ -56,7 +56,7 @@ public partial class DutyMemberViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ManageOpacity))]
     private bool _canManageDuty;
 
-    public double ManageOpacity => CanManageDuty ? 1.0 : 0.5;
+    public double ManageOpacity => CanManageDuty && !IsViewingHistoryBatch ? 1.0 : 0.5;
 
     public async Task InitializePermissionsAsync(int userId)
     {
@@ -72,6 +72,39 @@ public partial class DutyMemberViewModel : ViewModelBase
     private List<DutyMemberView> _allMembers = new();
 
     public ObservableCollection<DutyMemberView> FilteredMembers { get; } = new();
+
+    #region 名单批次与导入时间节点
+
+    public ObservableCollection<string> BatchOptions { get; } = new();
+    private readonly List<long?> _batchIdsByOption = new();
+    private long? _currentBatchId;
+    private bool _suppressBatchChange;
+    private bool _selectCurrentBatchOnNextLoad;
+
+    [ObservableProperty]
+    private string _selectedBatchOption = "当前名单";
+
+    partial void OnSelectedBatchOptionChanged(string value) => _ = LoadSelectedBatchMembersAsync();
+
+    [ObservableProperty]
+    private string _currentBatchSummary = "尚未记录名单批次";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ManageOpacity))]
+    private bool _isViewingHistoryBatch;
+
+    [ObservableProperty]
+    private bool _isBatchPanelVisible;
+
+    public ObservableCollection<string> BatchHistoryLines { get; } = new();
+
+    [ObservableProperty]
+    private string _batchName = string.Empty;
+
+    [ObservableProperty]
+    private DateTime _importEffectiveDate = DateTime.Today;
+
+    #endregion
 
     /// <summary>组筛选选项（显示名）：全部 + 四个组</summary>
     public List<string> GroupFilterOptions { get; } = new List<string>
@@ -225,7 +258,15 @@ public partial class DutyMemberViewModel : ViewModelBase
     {
         await ExecuteAsync(async ct =>
         {
-            var result = await _dutyService.GetMembersAsync(ct);
+            await LoadBatchInfoCoreAsync(ct);
+
+            var selectedBatchId = GetSelectedBatchId();
+            var useSnapshot = selectedBatchId.HasValue && selectedBatchId != _currentBatchId;
+            IsViewingHistoryBatch = useSnapshot;
+
+            var result = useSnapshot
+                ? await _dutyService.GetMembersByBatchAsync(selectedBatchId!.Value, ct)
+                : await _dutyService.GetMembersAsync(ct);
             if (result.IsFailure)
             {
                 await ShowFailureAsync(result, "加载成员");
@@ -237,6 +278,113 @@ public partial class DutyMemberViewModel : ViewModelBase
             OnPropertyChanged(nameof(GroupSummaryText));
         }, "正在加载成员...");
     }
+
+    /// <summary>加载批次列表、当前批次摘要、批次选项与操作日志</summary>
+    private async Task LoadBatchInfoCoreAsync(CancellationToken ct)
+    {
+        var batchesResult = await _dutyService.GetRosterBatchesAsync(ct);
+        var logsResult = await _dutyService.GetImportLogsAsync(null, ct);
+        var batches = batchesResult.IsSuccess ? batchesResult.Value ?? new List<DutyRosterBatchView>() : new List<DutyRosterBatchView>();
+        var logs = logsResult.IsSuccess ? logsResult.Value ?? new List<DutyImportLogView>() : new List<DutyImportLogView>();
+
+        var current = batches.FirstOrDefault(b => b.IsCurrent) ?? batches.FirstOrDefault();
+        _currentBatchId = current?.Id;
+
+        BatchOptions.Clear();
+        _batchIdsByOption.Clear();
+        BatchOptions.Add("当前名单（现行）");
+        _batchIdsByOption.Add(null);
+
+        CurrentBatchSummary = current == null
+            ? "当前尚未记录名单批次；导入新规范 6 份名单后将自动生成批次记录"
+            : $"当前名单批次：{current.BatchNo}｜{current.BatchName}｜生效 {current.EffectiveRangeText}｜导入 {current.ImportedAtDisplay}｜来源 {(string.IsNullOrEmpty(current.SourceFileName) ? "历史/未知" : current.SourceFileName)}";
+
+        foreach (var batch in batches)
+        {
+            var label = $"{batch.BatchNo}｜{batch.EffectiveRangeText}｜{batch.StatusText}｜{batch.RuleVersionText}｜导入 {batch.ImportedAtDisplay}";
+            BatchOptions.Add(label);
+            _batchIdsByOption.Add(batch.Id);
+        }
+
+        _suppressBatchChange = true;
+        if (_selectCurrentBatchOnNextLoad)
+        {
+            SelectedBatchOption = BatchOptions[0];
+            _selectCurrentBatchOnNextLoad = false;
+        }
+        else if (!BatchOptions.Contains(SelectedBatchOption))
+        {
+            SelectedBatchOption = BatchOptions[0];
+        }
+        _suppressBatchChange = false;
+
+        BatchHistoryLines.Clear();
+        BatchHistoryLines.Add("【名单批次（按生效与修订）】");
+        if (batches.Count == 0)
+        {
+            BatchHistoryLines.Add("暂无批次记录");
+        }
+        else
+        {
+            foreach (var b in batches)
+            {
+                var extra = string.IsNullOrEmpty(b.Remark) ? string.Empty : $"｜{b.Remark}";
+                BatchHistoryLines.Add($"• {b.DisplayLine}｜{b.RuleVersionText}{extra}");
+            }
+        }
+        BatchHistoryLines.Add(string.Empty);
+        BatchHistoryLines.Add("【导入/操作时间节点】");
+        if (logs.Count == 0)
+        {
+            BatchHistoryLines.Add("暂无导入或操作记录");
+        }
+        else
+        {
+            foreach (var l in logs)
+                BatchHistoryLines.Add($"• {l.DisplayLine}");
+        }
+    }
+
+    private long? GetSelectedBatchId()
+    {
+        var idx = BatchOptions.IndexOf(SelectedBatchOption);
+        return idx >= 0 && idx < _batchIdsByOption.Count ? _batchIdsByOption[idx] : null;
+    }
+
+    private async Task LoadSelectedBatchMembersAsync()
+    {
+        if (_suppressBatchChange || string.IsNullOrEmpty(SelectedBatchOption)) return;
+        var selectedBatchId = GetSelectedBatchId();
+        var useSnapshot = selectedBatchId.HasValue && selectedBatchId != _currentBatchId;
+        IsViewingHistoryBatch = useSnapshot;
+        await ExecuteAsync(async ct =>
+        {
+            var result = useSnapshot
+                ? await _dutyService.GetMembersByBatchAsync(selectedBatchId!.Value, ct)
+                : await _dutyService.GetMembersAsync(ct);
+            if (result.IsFailure)
+            {
+                await ShowFailureAsync(result, "加载批次名单");
+                return;
+            }
+            _allMembers = result.Value ?? new List<DutyMemberView>();
+            ApplyFilter();
+            OnPropertyChanged(nameof(GroupSummaryText));
+        }, useSnapshot ? "正在加载历史批次名单..." : "正在加载当前名单...");
+    }
+
+    [RelayCommand]
+    private async Task OpenBatchHistoryAsync()
+    {
+        await ExecuteAsync(async ct =>
+        {
+            await LoadBatchInfoCoreAsync(ct);
+            IsBatchPanelVisible = true;
+        }, "正在加载批次记录...");
+    }
+
+    [RelayCommand]
+    private void CloseBatchHistory() => IsBatchPanelVisible = false;
 
     private void ApplyFilter()
     {
@@ -254,7 +402,7 @@ public partial class DutyMemberViewModel : ViewModelBase
     [RelayCommand]
     private void StartAddMember()
     {
-        if (!CanManageDuty) return;
+        if (!CanManageDuty || IsViewingHistoryBatch) return;
 
         IsAdding = true;
         IsEditing = true;
@@ -276,7 +424,7 @@ public partial class DutyMemberViewModel : ViewModelBase
     [RelayCommand]
     private void StartEditMember(DutyMemberView? member)
     {
-        if (!CanManageDuty || member == null) return;
+        if (!CanManageDuty || IsViewingHistoryBatch || member == null) return;
 
         IsAdding = false;
         IsEditing = true;
@@ -301,7 +449,7 @@ public partial class DutyMemberViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveMemberAsync()
     {
-        if (!CanManageDuty || !IsEditing) return;
+        if (!CanManageDuty || IsViewingHistoryBatch || !IsEditing) return;
 
         if (string.IsNullOrWhiteSpace(EditName))
         {
@@ -357,7 +505,7 @@ public partial class DutyMemberViewModel : ViewModelBase
     [RelayCommand]
     private async Task ToggleActiveAsync(DutyMemberView? member)
     {
-        if (!CanManageDuty || member == null) return;
+        if (!CanManageDuty || IsViewingHistoryBatch || member == null) return;
 
         await ExecuteAsync(async ct =>
         {
@@ -374,7 +522,7 @@ public partial class DutyMemberViewModel : ViewModelBase
     [RelayCommand]
     private async Task DeleteMemberAsync(DutyMemberView? member)
     {
-        if (!CanManageDuty || member == null) return;
+        if (!CanManageDuty || IsViewingHistoryBatch || member == null) return;
 
         var confirm = await _dialogService.DisplayAlertAsync(
             "确认删除",
@@ -418,11 +566,15 @@ public partial class DutyMemberViewModel : ViewModelBase
 
     private async Task MoveMemberInGroupAsync(DutyMemberView? member, int direction)
     {
-        if (!CanManageDuty || member == null) return;
+        if (!CanManageDuty || IsViewingHistoryBatch || member == null) return;
 
         var groupCode = FilterToGroupCode(SelectedGroupFilter);
         if (string.IsNullOrEmpty(groupCode))
-            groupCode = member.Groups.OrderBy(g => g.SortOrder).FirstOrDefault()?.GroupCode ?? string.Empty;
+        {
+            groupCode = member.Groups.OrderBy(g => g.SortOrder).FirstOrDefault()?.GroupCode
+                        ?? member.LineRosters.OrderBy(r => Array.IndexOf(DutyConstants.LineScopes.DisplayOrder, r.ScopeCode)).Select(r => r.GroupCode).FirstOrDefault()
+                        ?? string.Empty;
+        }
 
         if (string.IsNullOrEmpty(groupCode)) return;
 
@@ -446,9 +598,9 @@ public partial class DutyMemberViewModel : ViewModelBase
     {
         if (member == null) return;
 
-        if (!CanManageDuty)
+        if (!CanManageDuty || IsViewingHistoryBatch)
         {
-            await _dialogService.DisplayAlertAsync("提示", "您没有管理值班成员的权限", "确定");
+            await _dialogService.DisplayAlertAsync("提示", IsViewingHistoryBatch ? "历史批次名单仅查看，请切回当前名单后再操作" : "您没有管理值班成员的权限", "确定");
             return;
         }
 
@@ -699,9 +851,9 @@ public partial class DutyMemberViewModel : ViewModelBase
     [RelayCommand]
     private void OpenImportPanel()
     {
-        if (!CanManageDuty)
+        if (!CanManageDuty || IsViewingHistoryBatch)
         {
-            _ = _dialogService.DisplayAlertAsync("提示", "您没有管理值班成员的权限", "确定");
+            _ = _dialogService.DisplayAlertAsync("提示", IsViewingHistoryBatch ? "历史批次名单仅查看，请切回当前名单后再导入" : "您没有管理值班成员的权限", "确定");
             return;
         }
 
@@ -710,6 +862,10 @@ public partial class DutyMemberViewModel : ViewModelBase
         ImportSummaryText = string.Empty;
         ImportLogLines.Clear();
         _previewedFilePath = null;
+        BatchName = string.Empty;
+        ImportEffectiveDate = DateTime.Today >= DutyConstants.NewRuleEffectiveDate
+            ? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)
+            : DutyConstants.NewRuleEffectiveDate;
         IsImportPanelVisible = true;
     }
 
@@ -750,13 +906,24 @@ public partial class DutyMemberViewModel : ViewModelBase
                 IsImportPreviewLoaded = true;
                 _previewedFilePath = ImportFilePath;
 
-                // 按组名单摘要
+                // 按名单摘要（新 6 名单模式显示名单场景名）
+                if (preview.IsLineRosterMode)
+                {
+                    if (preview.AnchorDate.HasValue)
+                        ImportEffectiveDate = preview.AnchorDate.Value.Date;
+                    if (string.IsNullOrWhiteSpace(BatchName))
+                        BatchName = $"{ImportEffectiveDate:yyyy-MM-dd} 新规范名单";
+                    ImportLogLines.Add("新规范 6 份名单：写入轮转线名单并归档批次快照；旧分组与历史月份数据不变");
+                    ImportLogLines.Add($"📌 本次将记录批次：{BatchName.Trim()}｜生效日期 {ImportEffectiveDate:yyyy-MM-dd}（可在下方修改）；导入时间由系统自动记录");
+                }
                 foreach (var roster in preview.Rosters)
                 {
-                    var note = roster.MemberCount == 0 ? "（空 → 将清空该组）" : $"，顺位：{roster.NamesPreview}";
-                    ImportLogLines.Add($"【{roster.GroupName}】{roster.MemberCount} 人{note}");
+                    var note = roster.MemberCount == 0 ? "（空 → 将清空该线名单）" : $"，顺位：{roster.NamesPreview}";
+                    ImportLogLines.Add($"【{roster.ListName}】{roster.MemberCount} 人{note}");
                 }
-                ImportLogLines.Add($"全量对齐：新增 {preview.NewCount} 人 / 对齐 {preview.UpdateCount} 人 / 移出 {preview.RemoveCount} 处归属");
+                ImportLogLines.Add(preview.IsLineRosterMode
+                    ? $"名单对齐：新增 {preview.NewCount} 人 / 已有 {preview.UpdateCount} 人 / 移出 {preview.RemoveCount} 处轮转线归属"
+                    : $"全量对齐：新增 {preview.NewCount} 人 / 对齐 {preview.UpdateCount} 人 / 移出 {preview.RemoveCount} 处归属");
 
                 // 清空组强警示
                 foreach (var cleared in preview.ClearedGroupNames)
@@ -803,7 +970,7 @@ public partial class DutyMemberViewModel : ViewModelBase
     [RelayCommand]
     private async Task StartImportAsync()
     {
-        if (!CanManageDuty) return;
+        if (!CanManageDuty || IsViewingHistoryBatch) return;
         if (!IsImportPreviewLoaded || _previewedFilePath != ImportFilePath)
         {
             await _dialogService.DisplayAlertAsync("提示", "请先预览（预览与执行须为同一文件）", "确定");
@@ -828,23 +995,37 @@ public partial class DutyMemberViewModel : ViewModelBase
                 return;
             }
 
-            var confirmText = $"全量对齐：新增 {preview.NewCount} 人 / 对齐 {preview.UpdateCount} 人 / 移出 {preview.RemoveCount} 处归属";
+            var confirmText = preview.IsLineRosterMode
+                ? $"新规范 6 份名单：新增 {preview.NewCount} 人 / 已有 {preview.UpdateCount} 人 / 移出 {preview.RemoveCount} 处轮转线归属\n" +
+                  $"批次：{(string.IsNullOrWhiteSpace(BatchName) ? "(自动命名)" : BatchName.Trim())}｜生效日期：{ImportEffectiveDate:yyyy-MM-dd}\n" +
+                  "（旧分组与历史月份数据不变；同生效日期已有批次时生成新修订版本并保留旧快照）"
+                : $"全量对齐：新增 {preview.NewCount} 人 / 对齐 {preview.UpdateCount} 人 / 移出 {preview.RemoveCount} 处归属";
             if (preview.ClearedGroupNames.Count > 0)
             {
-                confirmText += $"\n\n⚠ 警告：{string.Join("、", preview.ClearedGroupNames)} 名单为空，该组现有成员将被全部移出！";
+                var label = preview.IsLineRosterMode ? "名单为空，该轮转线现有名单将被清空" : "名单为空，该组现有成员将被全部移出";
+                confirmText += $"\n\n⚠ 警告：{string.Join("、", preview.ClearedGroupNames)} {label}！";
             }
             confirmText += "\n\n确定开始导入吗？";
 
             var confirm = await _dialogService.DisplayAlertAsync("确认导入（全量对齐）", confirmText, "开始导入", "取消");
             if (!confirm) return;
 
-            var importResult = await _dutyService.ImportMembersAsync(ImportFilePath, ct);
+            var importOptions = new DutyRosterImportOptions
+            {
+                BatchName = BatchName?.Trim() ?? string.Empty,
+                EffectiveDate = preview.IsLineRosterMode ? ImportEffectiveDate.Date : null
+            };
+            var importResult = await _dutyService.ImportMembersAsync(ImportFilePath, importOptions, ct);
             if (importResult.HasValue)
             {
                 var r = importResult.Value;
                 ImportSummaryText = r.SummaryText;
                 ImportLogLines.Clear();
                 ImportLogLines.Add(r.SummaryText);
+                if (!string.IsNullOrEmpty(r.RosterBatchNo))
+                {
+                    ImportLogLines.Add($"已归档名单批次：{r.RosterBatchNo}｜{r.RosterBatchName}｜生效日期 {ImportEffectiveDate:yyyy-MM-dd}｜导入时间 {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                }
                 foreach (var error in r.Errors.Take(50))
                 {
                     ImportLogLines.Add(error);
@@ -853,6 +1034,7 @@ public partial class DutyMemberViewModel : ViewModelBase
                 {
                     ImportLogLines.Add("导入成功");
                 }
+                _selectCurrentBatchOnNextLoad = true;
                 await ShowSnackBarAsync(r.Message);
                 await LoadMembersAsync();
             }

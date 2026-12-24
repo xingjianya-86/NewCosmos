@@ -20,7 +20,9 @@ namespace NewCosmos.Services.System;
 /// 轮转规则：
 /// - 工作日/休息日 = 领导1+男1+女1；法定节假日 = 领导1+中层1+男1+女1；
 /// - 每组在每种日期类型下是独立轮转序列，游标持久化；
-/// - 同一值班日内一人只出一个班（按 领导→中层→男→女 优先级选人，冲突时顺延下一位，被跳过者视为已消耗轮次）；
+/// - 2027-01-01 起（DutyConstants.NewRuleEffectiveDate）按 (组,日期类型) 轮转线名单顺序（nc_duty_line_rosters）：
+///   节假日不跳过中层成员；中层 24 小时挂名不占同日“一人一班”名额（允许中层挂名 + 白班/夜班同日）；
+///   生效月起前序班次不接续生效日前旧规则事实。生效日前月份继续走旧组顺序与旧规则（历史兼容）；
 /// - 开关「周六周日同一带班领导」开启时，休息日领导以周末对为轮转单位（周日复用周六人选，不推进游标）。
 /// </summary>
 public interface IDutyService
@@ -81,8 +83,20 @@ public interface IDutyService
     /// <summary>批量导入成员（部分成功+报告：错误行跳过，其余事务内导入；同名=更新）</summary>
     Task<Result<DutyMemberImportResult>> ImportMembersAsync(string filePath, CancellationToken ct = default);
 
-    /// <summary>生成批量导入模板 xlsx 到指定目录（Sheet1=数据表头，Sheet2=填写说明）</summary>
+    /// <summary>批量导入成员（带批次名称与生效日期参数，2027 新规范 6 名单导入时记录批次）</summary>
+    Task<Result<DutyMemberImportResult>> ImportMembersAsync(string filePath, DutyRosterImportOptions options, CancellationToken ct = default);
+
+    /// <summary>生成批量导入模板 xlsx 到指定目录（新版式含 6 份名单 + 轮转设置 + 填写说明）</summary>
     Task<Result<string>> ExportMemberImportTemplateAsync(string outputDir, CancellationToken ct = default);
+
+    /// <summary>获取名单批次列表（含历史批次，按生效日期/修订倒序）</summary>
+    Task<Result<List<DutyRosterBatchView>>> GetRosterBatchesAsync(CancellationToken ct = default);
+
+    /// <summary>获取导入/操作日志（可按批次筛选，按操作时间倒序）</summary>
+    Task<Result<List<DutyImportLogView>>> GetImportLogsAsync(long? batchId = null, CancellationToken ct = default);
+
+    /// <summary>按批次查看名单快照成员（历史批次只读展示）</summary>
+    Task<Result<List<DutyMemberView>>> GetMembersByBatchAsync(long batchId, CancellationToken ct = default);
 
     #endregion
 
@@ -166,6 +180,11 @@ public partial class DutyService : BaseService, IDutyService
     {
         "nc_duty_members",
         "nc_duty_member_groups",
+        "nc_duty_line_rosters",
+        "nc_duty_roster_batches",
+        "nc_duty_batch_line_rosters",
+        "nc_duty_batch_group_rosters",
+        "nc_duty_import_logs",
         "nc_duty_leaves",
         "nc_duty_rotation_state",
         "nc_duty_schedules",
@@ -321,13 +340,37 @@ public partial class DutyService : BaseService, IDutyService
             return Result.Failure<List<DutyMemberView>>(groupResult.ErrorCode!, groupResult.Message!);
         var groups = groupResult.Value ?? new List<DutyGroupAssignment>();
 
+        var lineRosterSql = @"
+            SELECT id, member_id, group_code, date_type, sort_order
+            FROM nc_duty_line_rosters
+            ORDER BY group_code, date_type, sort_order, id";
+        var lineRosterResult = await _dbService.QueryAsync<DutyLineRosterAssignment>(lineRosterSql, ct);
+        if (!lineRosterResult.IsSuccess)
+            return Result.Failure<List<DutyMemberView>>(lineRosterResult.ErrorCode!, lineRosterResult.Message!);
+        var lineRosters = lineRosterResult.Value ?? new List<DutyLineRosterAssignment>();
+
+        var currentBatchResult = await GetCurrentRosterBatchAsync(ct);
+        var currentBatchNo = currentBatchResult.IsSuccess ? currentBatchResult.Value?.BatchNo ?? string.Empty : string.Empty;
+        var legacyBatchResult = await GetLegacyRosterBatchAsync(ct);
+        var legacyBatchNo = legacyBatchResult.IsSuccess ? legacyBatchResult.Value?.BatchNo ?? string.Empty : string.Empty;
+
         var members = memberResult.Value ?? new List<DutyMemberView>();
         var groupLookup = groups.ToLookup(g => g.MemberId);
+        var lineLookup = lineRosters.ToLookup(r => r.MemberId);
         foreach (var member in members)
         {
             member.Groups = groupLookup[member.Id]
                 .OrderBy(g => g.SortOrder)
                 .ToList();
+            member.LineRosters = lineLookup[member.Id]
+                .OrderBy(r => Array.IndexOf(DutyConstants.LineScopes.DisplayOrder, r.ScopeCode))
+                .ThenBy(r => r.SortOrder)
+                .ToList();
+            member.BatchTag = member.LineRosters.Count > 0
+                ? currentBatchNo
+                : member.Groups.Count > 0
+                    ? legacyBatchNo
+                    : string.Empty;
         }
 
         return Result.Success(members);
@@ -394,7 +437,7 @@ public partial class DutyService : BaseService, IDutyService
                 memberId = member.Id;
             }
 
-            // 分组归属：删除移除的组，新增缺失的组（新增组追加到该组轮转队列末尾）
+            // 分组归属：同时兼容旧分组表（历史月份）与 2027 轮转线名单表
             var existingSql = "SELECT id, group_code FROM nc_duty_member_groups WHERE member_id = $1";
             var existingResult = await _dbService.QueryAsync<DutyGroupAssignment>(existingSql, ct, memberId);
             if (!existingResult.IsSuccess)
@@ -403,20 +446,42 @@ public partial class DutyService : BaseService, IDutyService
                 return existingResult;
             }
             var existing = existingResult.Value ?? new List<DutyGroupAssignment>();
-            var existingCodes = existing.Select(g => g.GroupCode).ToHashSet();
+            var existingLegacyCodes = existing.Select(g => g.GroupCode).ToHashSet();
 
-            foreach (var removed in existing.Where(g => !distinctGroups.Contains(g.GroupCode)))
+            var lineCodesResult = await _dbService.QueryAsync<string>(
+                "SELECT DISTINCT group_code FROM nc_duty_line_rosters WHERE member_id = $1", ct, memberId);
+            if (!lineCodesResult.IsSuccess)
+            {
+                await tx.RollbackAsync(ct);
+                return lineCodesResult;
+            }
+            var existingLineCodes = (lineCodesResult.Value ?? new List<string>()).ToHashSet();
+            var existingEffectiveCodes = existingLegacyCodes.Concat(existingLineCodes).ToHashSet();
+
+            // 移除：成员不再属于该组时，旧分组归属与轮转线名单一并移除（保证界面取消勾选生效）
+            foreach (var removedGroup in existingLegacyCodes.Where(c => !distinctGroups.Contains(c)))
             {
                 var deleteResult = await _dbService.ExecuteNonQueryAsync(
-                    "DELETE FROM nc_duty_member_groups WHERE id = $1", ct, removed.Id);
+                    "DELETE FROM nc_duty_member_groups WHERE member_id = $1 AND group_code = $2", ct, memberId, removedGroup);
                 if (deleteResult.IsFailure)
                 {
                     await tx.RollbackAsync(ct);
                     return deleteResult;
                 }
             }
+            foreach (var removedGroup in existingLineCodes.Where(c => !distinctGroups.Contains(c)))
+            {
+                var deleteLineResult = await _dbService.ExecuteNonQueryAsync(
+                    "DELETE FROM nc_duty_line_rosters WHERE member_id = $1 AND group_code = $2", ct, memberId, removedGroup);
+                if (deleteLineResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return deleteLineResult;
+                }
+            }
 
-            foreach (var added in distinctGroups.Where(g => !existingCodes.Contains(g)))
+            // 新增：旧分组表追加到末尾；同时追加到该组默认轮转线（领导三种日期/男生三种日期/女生三种日期；中层仅节假日）
+            foreach (var added in distinctGroups.Where(g => !existingEffectiveCodes.Contains(g)))
             {
                 var insertGroupSql = @"
                     INSERT INTO nc_duty_member_groups (member_id, group_code, sort_order)
@@ -427,6 +492,12 @@ public partial class DutyService : BaseService, IDutyService
                 {
                     await tx.RollbackAsync(ct);
                     return insertGroupResult;
+                }
+                var appendLineResult = await AppendMemberToDefaultLineRostersAsync(memberId, added, ct);
+                if (appendLineResult.IsFailure)
+                {
+                    await tx.RollbackAsync(ct);
+                    return appendLineResult;
                 }
             }
 
@@ -484,7 +555,55 @@ public partial class DutyService : BaseService, IDutyService
         var ensureResult = await EnsureTablesExistAsync(ct);
         if (ensureResult.IsFailure) return ensureResult;
 
-        // 组内按 sort_order, id 排序后交换相邻两项的 sort_order
+        // 2027 新规范：优先在轮转线名单（nc_duty_line_rosters）内交换相邻位次
+        var lineDatesResult = await _dbService.QueryAsync<string>(
+            "SELECT DISTINCT date_type FROM nc_duty_line_rosters WHERE member_id = $1 AND group_code = $2",
+            ct, memberId, groupCode);
+        if (!lineDatesResult.IsSuccess)
+            return lineDatesResult;
+        var lineDateTypes = lineDatesResult.Value ?? new List<string>();
+        if (lineDateTypes.Count > 0)
+        {
+            await using var lineTx = await _dbService.BeginTransactionScopeAsync(ct);
+            try
+            {
+                foreach (var dateType in lineDateTypes)
+                {
+                    var lineResult = await _dbService.QueryAsync<DutyLineRosterAssignment>(@"
+                        SELECT id, member_id, group_code, date_type, sort_order
+                        FROM nc_duty_line_rosters
+                        WHERE group_code = $1 AND date_type = $2
+                        ORDER BY sort_order, id", ct, groupCode, dateType);
+                    if (!lineResult.IsSuccess)
+                    {
+                        await lineTx.RollbackAsync(ct);
+                        return lineResult;
+                    }
+                    var rows = lineResult.Value ?? new List<DutyLineRosterAssignment>();
+                    var idx = rows.FindIndex(r => r.MemberId == memberId);
+                    if (idx < 0) continue;
+                    var neighbor = direction < 0 ? idx - 1 : idx + 1;
+                    if (neighbor < 0 || neighbor >= rows.Count) continue;
+                    var swapA = await _dbService.ExecuteNonQueryAsync(
+                        "UPDATE nc_duty_line_rosters SET sort_order = $2 WHERE id = $1", ct, rows[neighbor].Id, rows[idx].SortOrder);
+                    if (swapA.IsFailure) { await lineTx.RollbackAsync(ct); return swapA; }
+                    var swapB = await _dbService.ExecuteNonQueryAsync(
+                        "UPDATE nc_duty_line_rosters SET sort_order = $2 WHERE id = $1", ct, rows[idx].Id, rows[neighbor].SortOrder);
+                    if (swapB.IsFailure) { await lineTx.RollbackAsync(ct); return swapB; }
+                }
+                await lineTx.CommitAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                await lineTx.RollbackAsync(ct);
+                LogException(ex, "调整轮转线名单顺序");
+                return Result.FromException(ex);
+            }
+            LogInfo($"轮转线名单顺序调整: {DutyConstants.Groups.DisplayName(groupCode)}, MemberId={memberId}, Direction={direction}");
+            return Result.Success();
+        }
+
+        // 旧分组顺序（历史月份兼容；未配置轮转线名单时）
         var listSql = @"
             SELECT id, member_id, sort_order
             FROM nc_duty_member_groups
