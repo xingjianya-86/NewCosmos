@@ -1276,6 +1276,82 @@ public partial class ChangeViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// 整户停保（户籍迁出）：全家迁出本县 → 只停旧档、不建新档。
+    /// 与核验停止共用同一条服务端链路，仅理由 / change_type / reason_type 参数化为「户籍迁出」口径。
+    /// </summary>
+    [RelayCommand]
+    private async Task HouseholdMoveOutStopAsync()
+    {
+        if (!await EnsureApplicationSelectedAsync()) return;
+        if (!await PrepareForChangeAsync()) return;
+        if (!await EnsureValidApplicationIdAsync()) return;
+        if (!await EnsureChangeableStatusAsync()) return;
+
+        if (await NeedsCompletionAsync())
+        {
+            _logger.LogBusiness("导航到数据补全（整户停保户籍迁出前置）", ("ApplicationId", ApplicationId));
+            await NavigateToPageAsync<Pages.SocialAssistance.ApplicationFormPage, FormPageParameter>(
+                new FormPageParameter(FormOperationMode.Completion, ApplicationId));
+            return;
+        }
+
+        // 权限门（与拒绝配合核验工作同款）：办理档案变更需 CHANGE_MANAGE
+        var userId = App.CurrentUserId ?? 0;
+        var canManage = userId > 0 &&
+            await _permissionService.HasPermissionAsync(userId, PermissionCodes.CHANGE_MANAGE, CancellationToken);
+        if (!canManage)
+        {
+            await ShowTipAsync("无权限办理档案变更，请联系管理员分配「办理信息变更」权限。");
+            return;
+        }
+
+        var dialog = ServiceProvider.GetRequiredService<IDialogService>();
+        var confirm = await dialog.DisplayAlertAsync(
+            "整户停保（户籍迁出）",
+            $"确定以「户籍迁出本县」为由停止 {ApplicantName} 的整户保障？\n停止后档案转为已停保，分类与保障金不变，可通过「恢复保障」恢复。",
+            "停止保障", "取消");
+        if (!confirm) return;
+
+        try
+        {
+            IsBusy = true;
+
+            var operatorName = string.IsNullOrEmpty(App.CurrentUserName) ? "System" : App.CurrentUserName;
+            var result = await _changeService.ExecuteVerifyStopAsync(new VerifyStopContext
+            {
+                ApplicationId = ApplicationId,
+                StopDate = DateTime.Today,
+                OperatorName = operatorName,
+                StopReason = DictionaryConstants.StopReason.HOUSEHOLD_MOVE_OUT,
+                ChangeType = DictionaryConstants.ChangeType.HOUSEHOLD_MOVE_OUT,
+                ChangeReasonType = ChangeReasonTypeConstants.HouseholdMoveOut
+            }, CancellationToken);
+            if (result.IsFailure)
+            {
+                await ShowTipAsync(result.Message ?? "整户停保（户籍迁出）失败");
+                return;
+            }
+
+            _logger.LogBusiness("整户停保（户籍迁出）",
+                ("ApplicationId", ApplicationId), ("Operator", operatorName), ("ChangeId", result.Value?.ChangeId ?? 0));
+
+            // 刷新档案信息：状态徽标变「已停保」、IsApplicationStopped=true → 本卡片隐藏、恢复保障卡片出现，
+            // 变更历史同步出现“整户停保（户籍迁出）”记录
+            await LoadApplicationInfoAsync(ApplicationId);
+            await ShowTipAsync("已办理整户停保（户籍迁出）。可在「恢复保障」中恢复。");
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"整户停保（户籍迁出）失败: {ex.Message}");
+            await ShowTipAsync("整户停保（户籍迁出）失败，请查看日志");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     #endregion
 
 }

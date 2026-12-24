@@ -18,6 +18,13 @@ public class ChangeRecordDisplayTests
     }
 
     [Fact]
+    public void 整户停保户籍迁出_显示为中文()
+    {
+        var record = new ChangeRecord { ChangeType = DictionaryConstants.ChangeType.HOUSEHOLD_MOVE_OUT };
+        Assert.Equal("整户停保（户籍迁出）", record.ChangeTypeDisplay);
+    }
+
+    [Fact]
     public void 未知类型_回退原值()
     {
         var record = new ChangeRecord { ChangeType = "SomethingNew" };

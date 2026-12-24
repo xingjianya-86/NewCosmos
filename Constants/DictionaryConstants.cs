@@ -235,6 +235,25 @@ public static class DictionaryConstants
         ///（同"分类施保减除"先例）；停保事实由本 change_type 专用查询承载。
         /// </summary>
         public const string VERIFY_STOP = "VerifyStop";
+
+        /// <summary>
+        /// 整户停保（户籍迁出）：全家迁出本县 → 只停旧档、不建新档，与核验停止同型。
+        /// 与 VERIFY_STOP 分开是因为 ChangeTypeDisplay / ChangeDocumentApplicabilityService
+        /// 按 change_type 收窄取数——复用会让变更历史显示成「核验停止」、告知书停止场景依据错位。
+        /// </summary>
+        public const string HOUSEHOLD_MOVE_OUT = "HouseholdMoveOut";
+    }
+
+    /// <summary>
+    /// 停保理由（<c>nc_biz_applications.stop_reason</c> 与变更记录 <c>change_reason</c>，**自由文本**）。
+    /// </summary>
+    public static class StopReason
+    {
+        /// <summary>拒绝配合核验工作（动态管理「核验停止」）</summary>
+        public const string VERIFY_STOP = "拒绝配合核验工作";
+
+        /// <summary>户籍迁出本县（动态管理「整户停保（户籍迁出）」）</summary>
+        public const string HOUSEHOLD_MOVE_OUT = "户籍迁出本县";
     }
 
     /// <summary>

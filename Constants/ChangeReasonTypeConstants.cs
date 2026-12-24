@@ -48,6 +48,12 @@ public static class ChangeReasonTypeConstants
     public const string VerifyStop = "核验停止";
 
     /// <summary>
+    /// 整户停保（户籍迁出）：全家迁出本县直接停止保障，只停不建新档。
+    /// 故意不复用 VerifyStop——与同文件其它 reason_type 同理，防“最近一条”取数被渐退/复核文书误读。
+    /// </summary>
+    public const string HouseholdMoveOut = "户籍迁出停保";
+
+    /// <summary>
     /// 归档终结拒保（CompleteArchiveAsync 判不合格置 Stopped 时，链上有在保前分类才补写的 CategoryStop，
     /// 2026-11-19 丁玉花 app113）：原分类=链上前分类、新分类=档案自身停保码，告知书方向据此判"停止"
     /// （而非"不予认定"）。清单门 hasEconomicReview 按本类型**排除**——该档从未经过复核行为，

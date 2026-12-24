@@ -376,6 +376,24 @@
                         </Grid>
                     </Border>
 
+                    <!-- 整户停保（户籍迁出）：与核验停止同为「只停不建新档」，单人户/多人口户都能办；停保后由「恢复保障」逆向 -->
+                    <Border Style="{StaticResource CardBorderInteractive}" Padding="20"
+                            IsVisible="{Binding IsApplicationStopped, Converter={StaticResource BoolToInverseConverter}}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding HouseholdMoveOutStopCommand}"/>
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                            <Border BackgroundColor="{StaticResource DangerSoft}" Padding="12" StrokeThickness="0" StrokeShape="RoundRectangle 12">
+                                <Label Text="{OnPlatform WinUI='&#xE8AB;', Android='&#x1F6AA;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="26" TextColor="{StaticResource Error}"/>
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="整户停保（户籍迁出）" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="全家迁出本县，只停旧档、不建新档" FontSize="16" TextColor="{StaticResource TextSecondary}"/>
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2" Text="{OnPlatform WinUI='&#xE76C;', Android='&#x27A1;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="20" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
+                        </Grid>
+                    </Border>
+
                 </VerticalStackLayout>
 
                 <!-- 变更历史 -->
