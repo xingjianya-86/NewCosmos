@@ -1,3 +1,5 @@
+using NewCosmos.Constants;
+
 namespace NewCosmos.Models.Results;
 
 /// <summary>
@@ -82,6 +84,29 @@ public class ArchiveSearchResultItem
 
     /// <summary>推导等级的显示名</summary>
     public string DerivedClassificationName { get; set; } = string.Empty;
+
+    /// <summary>当前库档案状态代码（导入库为空）</summary>
+    public string Status { get; set; } = string.Empty;
+
+    /// <summary>当前库档案状态中文（导入库为空）</summary>
+    public string StatusDisplay { get; set; } = string.Empty;
+
+    /// <summary>停保原因（当前库停保档案有值）</summary>
+    public string StopReason { get; set; } = string.Empty;
+
+    /// <summary>停保日期（当前库停保档案有值）</summary>
+    public DateTime? StopDate { get; set; }
+
+    /// <summary>是否已停保</summary>
+    public bool IsStopped => string.Equals(Status, ApplicationStatusCodes.STOPPED, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>列表项停保提示（未停保为空，不占位）</summary>
+    public string StatusWarningText => IsStopped
+        ? string.IsNullOrWhiteSpace(StopReason) ? "已停保" : $"已停保 · {StopReason}"
+        : string.Empty;
+
+    /// <summary>是否有列表项停保提示</summary>
+    public bool HasStatusWarning => !string.IsNullOrEmpty(StatusWarningText);
 
     /// <summary>来源显示名</summary>
     public string SourceDisplay => Source switch

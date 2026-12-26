@@ -21,6 +21,13 @@ public partial class ApplicationFormViewModel
     [ObservableProperty]
     private bool _hasReportAttribution;
 
+    /// <summary>已停保档案顶部提示条（含停保原因/停保日期/死亡日期）</summary>
+    [ObservableProperty]
+    private bool _isStoppedArchive;
+
+    [ObservableProperty]
+    private string _stopArchiveBannerText = string.Empty;
+
     private async Task LoadReportAttributionAsync(long applicationId, CancellationToken ct = default)
     {
         if (applicationId <= 0)
@@ -28,6 +35,8 @@ public partial class ApplicationFormViewModel
             IsReportAttributionVisible = false;
             HasReportAttribution = false;
             ReportAttributionText = string.Empty;
+            IsStoppedArchive = false;
+            StopArchiveBannerText = string.Empty;
             return;
         }
 
@@ -36,15 +45,19 @@ public partial class ApplicationFormViewModel
         {
             IsReportAttributionVisible = false;
             HasReportAttribution = false;
+            IsStoppedArchive = false;
+            StopArchiveBannerText = string.Empty;
             return;
         }
 
         var info = result.Value;
         HasReportAttribution = info.ReportDate.HasValue;
         IsReportAttributionVisible = string.Equals(info.Status, ApplicationStatusCodes.STOPPED, StringComparison.OrdinalIgnoreCase);
+        IsStoppedArchive = IsReportAttributionVisible;
         if (!IsReportAttributionVisible)
         {
             ReportAttributionText = string.Empty;
+            StopArchiveBannerText = string.Empty;
             return;
         }
 
@@ -58,6 +71,15 @@ public partial class ApplicationFormViewModel
         {
             ReportAttributionText = $"月报归属：按实际日期 · {actualText}";
         }
+
+        var bannerParts = new List<string> { "已停保" };
+        if (!string.IsNullOrWhiteSpace(info.StopReason))
+            bannerParts.Add(info.StopReason.Trim());
+        if (info.StopDate.HasValue)
+            bannerParts.Add($"停保日期 {info.StopDate.Value:yyyy-MM-dd}");
+        if (info.DeathDate.HasValue)
+            bannerParts.Add($"死亡日期 {info.DeathDate.Value:yyyy-MM-dd}");
+        StopArchiveBannerText = string.Join(" · ", bannerParts);
     }
 
     [RelayCommand]

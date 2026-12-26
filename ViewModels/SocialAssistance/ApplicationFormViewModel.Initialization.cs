@@ -1122,11 +1122,13 @@ public partial class ApplicationFormViewModel
                 // 复核模式 UI 归位到第3步（从经济步骤开始）；
                 // 成员变更模式 UI 归位到第2步（从家庭成员开始）；
                 // 家庭修正/编辑家庭信息模式 UI 归位到第1步（从户主信息开始）；数据库 current_step 保持原值由保存时写回
+                // 已归档/已停保档案库中 current_step=6（归档终态），表单只有 1~5 步，归一到第5步避免查看页空白/错位。
+                var restoredStep = app.CurrentStep > 5 ? 5 : (app.CurrentStep > 0 ? app.CurrentStep : 1);
                 CurrentStep = IsCompletionMode ? 5
                     : IsReviewMode ? 3
                     : IsMemberChangeMode ? 2
                     : (IsFamilyCorrectionMode || IsEditFamilyInfoMode) ? 1
-                    : (app.CurrentStep > 0 ? app.CurrentStep : 1);
+                    : restoredStep;
 
                 // 加载家庭成员
                 var membersResult = await _familyMemberService.GetByApplicationIdAsync(dataApplicationId, ct);

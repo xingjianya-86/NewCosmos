@@ -104,9 +104,10 @@ public partial class ApplicationFormPage : ContentPage,
         if (BindingContext is not ApplicationFormViewModel vm)
             return;
 
+        // 库中 current_step 可能为 6（归档终态），表单步进只有 1~5：越界时归一到 5，禁止直接 return 留下空白宿主。
         var step = vm.CurrentStep;
         if (step < 1 || step > _stepViews.Length)
-            return;
+            step = _stepViews.Length;
 
         var view = _stepViews[step - 1] ??= CreateStepView(step);
         view.BindingContext = BindingContext;

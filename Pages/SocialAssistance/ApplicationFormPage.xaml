@@ -47,6 +47,14 @@
                         <Label Text="{Binding RemoteMarkerText}" FontSize="12" FontAttributes="Bold"
                                TextColor="{StaticResource WarningDark}" VerticalOptions="Center"/>
                     </Border>
+                    <!-- 已停保档案提示：停保原因/停保日期/死亡日期（只读与编辑态均展示） -->
+                    <Border BackgroundColor="{StaticResource WarningSoft}" StrokeThickness="0"
+                            StrokeShape="RoundRectangle 999" Padding="10,5"
+                            IsVisible="{Binding IsStoppedArchive}" VerticalOptions="Center" MaximumWidthRequest="460">
+                        <Label Text="{Binding StopArchiveBannerText}" FontSize="12" FontAttributes="Bold"
+                               TextColor="{StaticResource WarningDark}" VerticalOptions="Center"
+                               LineBreakMode="WordWrap"/>
+                    </Border>
                     <!-- 月报补报归属（仅已停保档案显示）：展示归属 + 设置入口；真实死亡/停保日期不变 -->
                     <Label Text="{Binding ReportAttributionText}"
                            IsVisible="{Binding IsReportAttributionVisible}"

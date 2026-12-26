@@ -42,6 +42,7 @@ public partial class ArchiveQueryViewModel : ViewModelBase
     private readonly IServiceProvider _serviceProvider;
     private readonly INewPermissionService _permissionService;
     private readonly IPrintJobFactory _printJobFactory;
+    private readonly IChangeService _changeService;
 
     protected override IServiceProvider ServiceProvider => _serviceProvider;
     protected override ILoggerService Logger => _logger;
@@ -104,6 +105,26 @@ public partial class ArchiveQueryViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _isLoadingDetail;
+
+    /// <summary>当前库档案详情是否已加载（摘要区展示开关）</summary>
+    [ObservableProperty]
+    private bool _hasCurrentDetail;
+
+    /// <summary>当前库档案是否已停保</summary>
+    [ObservableProperty]
+    private bool _isStoppedArchive;
+
+    /// <summary>当前库档案状态中文</summary>
+    [ObservableProperty]
+    private string _statusDisplay = string.Empty;
+
+    /// <summary>停保提示条（已停保档案展示原因/停保日期/死亡日期）</summary>
+    [ObservableProperty]
+    private string _stopBannerText = string.Empty;
+
+    /// <summary>是否展示停保提示条</summary>
+    [ObservableProperty]
+    private bool _hasStopBanner;
 
     #endregion
 
@@ -230,7 +251,8 @@ public partial class ArchiveQueryViewModel : ViewModelBase
         Services.Domain.Reporting.IStatisticsService statisticsService,
         INewPermissionService permissionService,
         IPrintJobFactory printJobFactory,
-        IQueuePrintRunner queuePrintRunner)
+        IQueuePrintRunner queuePrintRunner,
+        IChangeService changeService)
     {
         _applicationService = applicationService;
         _importedArchiveService = importedArchiveService;
@@ -247,6 +269,7 @@ public partial class ArchiveQueryViewModel : ViewModelBase
         _permissionService = permissionService;
         _printJobFactory = printJobFactory;
         _queuePrintRunner = queuePrintRunner;
+        _changeService = changeService;
         Title = "救助档案管理";
     }
 
@@ -412,7 +435,11 @@ public partial class ArchiveQueryViewModel : ViewModelBase
         ApplicantIdCard = app.ApplicantIdCard,
         Address = app.Address ?? string.Empty,
         FamilySize = app.FamilySize,
-        TotalAmount = app.TotalGuaranteeAmount
+        TotalAmount = app.TotalGuaranteeAmount,
+        Status = app.Status ?? string.Empty,
+        StatusDisplay = ApplicationStatusExtensions.FromCode(app.Status ?? string.Empty).GetDescription(),
+        StopReason = app.StopReason ?? string.Empty,
+        StopDate = app.StopDate != default ? app.StopDate : null
     };
 
     #endregion
@@ -470,6 +497,11 @@ public partial class ArchiveQueryViewModel : ViewModelBase
     {
         _currentApplication = null;
         _importedDetail = null;
+        HasCurrentDetail = false;
+        IsStoppedArchive = false;
+        StatusDisplay = string.Empty;
+        StopBannerText = string.Empty;
+        HasStopBanner = false;
         _proofFields = null;
         _proofBusinessId = null;
         _proofOwnerIdCard = string.Empty;
@@ -523,6 +555,44 @@ public partial class ArchiveQueryViewModel : ViewModelBase
         // 原 BuildFullAddress 省+市+县+镇+村+地址六级裸拼，address 已是全地址时重复（口径与档案制作页不一致）
         var fullAddress = AddressResolver.BuildAddressFromText(app.District, app.Town, app.Community, app.Address);
 
+        // 当前库摘要区：与 Web 端一致展示分类/状态/地址/人口/金额，并显式提示停保与死亡。
+        StatusDisplay = ApplicationStatusExtensions.FromCode(app.Status ?? string.Empty).GetDescription();
+        IsStoppedArchive = string.Equals(app.Status, ApplicationStatusCodes.STOPPED, StringComparison.OrdinalIgnoreCase);
+
+        DateTime? deathDate = null;
+        if (IsStoppedArchive)
+        {
+            try
+            {
+                var deathStopResult = await _changeService.GetLatestHouseholdDeathStopRecordAsync(app.Id, CancellationToken);
+                if (deathStopResult.IsSuccess && deathStopResult.Value is { } deathStop)
+                    deathDate = deathStop.DeathDate;
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"档案查询-死亡停保记录读取失败: ApplicationId={app.Id}, {ex.Message}");
+            }
+        }
+
+        HasStopBanner = IsStoppedArchive;
+        StopBannerText = BuildStopBanner(app, deathDate);
+
+        SummaryFields.Clear();
+        SummaryFields.Add(new SummaryFieldItem("分类", ClassificationName));
+        SummaryFields.Add(new SummaryFieldItem("状态", StatusDisplay));
+        SummaryFields.Add(new SummaryFieldItem("家庭住址", fullAddress));
+        SummaryFields.Add(new SummaryFieldItem("家庭人口", $"{app.FamilySize} 人"));
+        SummaryFields.Add(new SummaryFieldItem("保障金额", $"{guaranteeAmount:F2} 元/月"));
+        if (app.FirstApprovedAt.HasValue)
+            SummaryFields.Add(new SummaryFieldItem("首次审批", app.FirstApprovedAt.Value.ToString("yyyy-MM-dd")));
+        if (app.StopDate != default)
+            SummaryFields.Add(new SummaryFieldItem("停保日期", app.StopDate.ToString("yyyy-MM-dd")));
+        if (!string.IsNullOrWhiteSpace(app.StopReason))
+            SummaryFields.Add(new SummaryFieldItem("停保原因", app.StopReason));
+        if (deathDate.HasValue)
+            SummaryFields.Add(new SummaryFieldItem("死亡日期", deathDate.Value.ToString("yyyy-MM-dd")));
+        HasCurrentDetail = true;
+
         _proofFields = new Dictionary<string, string>
         {
             ["{户主姓名}"] = app.ApplicantName,
@@ -556,6 +626,22 @@ public partial class ArchiveQueryViewModel : ViewModelBase
 
         _logger.LogBusiness("档案查询-当前库详情加载完成",
             ("ApplicationId", app.Id.ToString()), ("Classification", ClassificationName));
+    }
+
+    /// <summary>已停保档案顶部提示：「已停保 · 停保原因 · 停保日期 · 死亡日期」。</summary>
+    private static string BuildStopBanner(ApplicationEntity app, DateTime? deathDate)
+    {
+        if (!string.Equals(app.Status, ApplicationStatusCodes.STOPPED, StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+
+        var parts = new List<string> { "已停保" };
+        if (!string.IsNullOrWhiteSpace(app.StopReason))
+            parts.Add(app.StopReason.Trim());
+        if (app.StopDate != default)
+            parts.Add($"停保日期 {app.StopDate:yyyy-MM-dd}");
+        if (deathDate.HasValue)
+            parts.Add($"死亡日期 {deathDate.Value:yyyy-MM-dd}");
+        return string.Join(" · ", parts);
     }
 
     /// <summary>加载历史库家庭详情并按人群生成摘要</summary>

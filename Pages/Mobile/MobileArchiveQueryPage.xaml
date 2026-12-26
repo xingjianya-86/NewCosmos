@@ -59,6 +59,8 @@
                                                 </HorizontalStackLayout>
                                                 <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                                                 <Label Text="{Binding Address}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}" LineBreakMode="TailTruncation"/>
+                                                <Label Text="{Binding StatusWarningText}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileWarningText}"
+                                                       IsVisible="{Binding HasStatusWarning}" LineBreakMode="TailTruncation"/>
                                                 <Label Text="{Binding MatchedPersonInfo}" FontSize="14" TextColor="{StaticResource MobileWarningText}"
                                                        IsVisible="{Binding HasMatchedPersonInfo}" LineBreakMode="TailTruncation"/>
                                             </VerticalStackLayout>
@@ -84,9 +86,15 @@
                                 <Label Text="{Binding ApplicantIdCard}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
                                 <Label Text="{Binding SourceDisplay}" FontSize="14" TextColor="{StaticResource MobileTextTertiary}"/>
                             </VerticalStackLayout>
-                            <Border Grid.Column="1" BackgroundColor="#E8EFFF" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4" VerticalOptions="Center">
-                                <Label Text="{Binding ClassificationName}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobilePrimaryDark}"/>
-                            </Border>
+                            <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                <Border BackgroundColor="{StaticResource MobileWarningSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4"
+                                        IsVisible="{Binding IsStoppedArchive}">
+                                    <Label Text="{Binding StatusDisplay}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileWarningText}"/>
+                                </Border>
+                                <Border BackgroundColor="#E8EFFF" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
+                                    <Label Text="{Binding ClassificationName}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobilePrimaryDark}"/>
+                                </Border>
+                            </HorizontalStackLayout>
                         </Grid>
 
                         <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
@@ -95,6 +103,27 @@
                                 BackgroundColor="Transparent" TextColor="{StaticResource MobilePrimary}"
                                 BorderColor="{StaticResource MobilePrimary}" BorderWidth="1"
                                 Command="{Binding ViewCurrentArchiveCommand}" IsVisible="{Binding IsCurrentLibrary}"/>
+
+                        <!-- 当前库：停保/死亡提示 + 档案摘要 -->
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding IsCurrentLibrary}">
+                            <Border BackgroundColor="{StaticResource MobileWarningSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,8"
+                                    IsVisible="{Binding HasStopBanner}">
+                                <Label Text="{Binding StopBannerText}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource MobileWarningText}" LineBreakMode="WordWrap"/>
+                            </Border>
+                            <Label Text="数据摘要" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource MobileTextPrimary}"
+                                   IsVisible="{Binding HasCurrentDetail}"/>
+                            <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding SummaryFields}" IsVisible="{Binding HasCurrentDetail}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="SummaryFieldItem">
+                                        <Grid ColumnDefinitions="110,*" ColumnSpacing="8">
+                                            <Label Text="{Binding Label}" FontSize="14" TextColor="{StaticResource MobileTextSecondary}"/>
+                                            <Label Grid.Column="1" Text="{Binding Value}" FontSize="14" FontAttributes="Bold"
+                                                   TextColor="{StaticResource MobileTextPrimary}" LineBreakMode="WordWrap"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
 
                         <Button Text="档案照片（采集/查阅）" HeightRequest="42" FontSize="15" CornerRadius="10"
                                 BackgroundColor="{StaticResource MobileTextPrimary}" TextColor="White"
