@@ -487,7 +487,9 @@ public partial class ApplicationFormViewModel
             SelectedRelationship = MemberRelationOptions.FirstOrDefault(o => o.Key == member.RelationshipToHead),
             PersonType = "赡养",
             SelectedPersonType = PersonTypeOptions.FirstOrDefault(o => o.Key == "赡养"),
-            MonthlySupportFee = defaultMonthlyFee,
+            // 无赡养能力者不赋默认月费（否则重病/高龄等导入后会残留默认赡养费，
+            // 与收入汇总排除、档案承诺书显示 0 的口径冲突）。
+            MonthlySupportFee = hasSupportAbility ? defaultMonthlyFee : 0m,
             SupportMonths = 12,
             // 家庭人口：取 Step2 成员卡已填的值（= 赡养人**自己家庭**的人口，与本户认定无关）。
             // 原硬编码 1 会把 Step2 输入覆盖回 1——family_size 与 Supporter 同列，

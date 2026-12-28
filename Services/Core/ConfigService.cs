@@ -103,7 +103,7 @@ public class ConfigService : IConfigService
         else
         {
             // APK 升级不清空 AppData：旧 app.ini 会一直残留，导致显示旧版本号。
-            // 启动时把 assets 里的 Version 同步进来（只改 Version 行，不动 BCycleSettleDay 等其他配置）。
+            // 启动时把 assets 里的 Version 同步进来；BCycleSettleDay 仅做旧默认 20 → 新默认 23 的一次性迁移。
             SyncAppIniVersionFromAsset(writableConfigDir);
 
             // update.ini 同样只在首装复制一次：若不随 APK 覆盖，老手机永远读首装旧副本，
@@ -177,27 +177,36 @@ public class ConfigService : IConfigService
     /// Android: 把 APK assets 内 app.ini 的 Version 同步到可写目录的 app.ini。
     /// APK 升级不清空 AppData（只有卸载才清），旧 app.ini 会一直残留，
     /// 导致"升级后仍显示旧版本号"。app.ini 在运行期从不被本程序改写（无 SaveAppOptions），
-    /// 这里只改 Version 一行，保留用户对 BCycleSettleDay 等其他键的改动。
+    /// 默认只改 Version 一行；另对 B 线结算日做一次性口径迁移：可写配置仍是旧默认 20 且 assets 为 23 时
+    /// 同步为 23（每月 24 日起算新周期），其他自定义值保留不动。
     /// </summary>
     private static void SyncAppIniVersionFromAsset(string targetDir)
     {
         try
         {
-            string assetVersion;
+            string assetIni;
             using (var assetStream = FileSystem.OpenAppPackageFileAsync("app.ini").GetAwaiter().GetResult())
             using (var reader = new StreamReader(assetStream))
             {
-                assetVersion = ReadIniValue(reader.ReadToEnd(), "Version");
+                assetIni = reader.ReadToEnd();
             }
+            var assetVersion = ReadIniValue(assetIni, "Version");
             if (string.IsNullOrWhiteSpace(assetVersion))
                 return;
+            var assetSettleDay = ReadIniValue(assetIni, "BCycleSettleDay");
 
             var targetPath = Path.Combine(targetDir, "app.ini");
             if (!File.Exists(targetPath))
                 return;
 
-            var currentVersion = ReadIniValue(File.ReadAllText(targetPath), "Version");
-            if (string.Equals(currentVersion, assetVersion, StringComparison.Ordinal))
+            var currentIni = File.ReadAllText(targetPath);
+            var currentVersion = ReadIniValue(currentIni, "Version");
+            var currentSettleDay = ReadIniValue(currentIni, "BCycleSettleDay");
+            var needVersionSync = !string.Equals(currentVersion, assetVersion, StringComparison.Ordinal);
+            var needSettleDaySync = string.Equals(currentSettleDay, "20", StringComparison.Ordinal)
+                                    && !string.IsNullOrWhiteSpace(assetSettleDay)
+                                    && !string.Equals(currentSettleDay, assetSettleDay, StringComparison.Ordinal);
+            if (!needVersionSync && !needSettleDaySync)
                 return;
 
             var lines = File.ReadAllLines(targetPath);
@@ -208,19 +217,26 @@ public class ConfigService : IConfigService
                 if (trimmed.StartsWith('#') || trimmed.StartsWith('['))
                     continue;
                 var parts = trimmed.Split('=', 2);
-                if (parts.Length == 2 && parts[0].Trim().Equals("Version", StringComparison.OrdinalIgnoreCase))
+                if (parts.Length != 2)
+                    continue;
+                var key = parts[0].Trim();
+                if (needVersionSync && key.Equals("Version", StringComparison.OrdinalIgnoreCase))
                 {
                     lines[i] = $"Version={assetVersion}";
                     changed = true;
-                    break;
+                }
+                else if (needSettleDaySync && key.Equals("BCycleSettleDay", StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = $"BCycleSettleDay={assetSettleDay}";
+                    changed = true;
                 }
             }
             if (!changed)
                 return;
 
             File.WriteAllLines(targetPath, lines, new global::System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            Serilog.Log.Information("[ConfigService] app.ini Version 已从 assets 同步: {Old} -> {New}",
-                currentVersion, assetVersion);
+            Serilog.Log.Information("[ConfigService] app.ini 已从 assets 同步: Version {OldVersion} -> {NewVersion}, BCycleSettleDay {OldSettleDay} -> {NewSettleDay}",
+                currentVersion, assetVersion, currentSettleDay, needSettleDaySync ? assetSettleDay : currentSettleDay);
         }
         catch (Exception ex)
         {
@@ -433,7 +449,7 @@ public class ConfigService : IConfigService
                 case "ApplicationName": _appOptions.ApplicationName = value; break;
                 case "WindowTitle": _appOptions.WindowTitle = value; break;
                 case "BCycleSettleDay":
-                    // B 线统计结算日（默认 15；上级业务截止 20 号 → 20）。非法值回退默认并告警，不阻断启动。
+                    // B 线统计结算日（默认 23 = 每月 24 日起算新周期）。非法值回退默认并告警，不阻断启动。
                     if (int.TryParse(value, out var settleDay)
                         && settleDay >= BusinessCycleConstants.MinSettleDay
                         && settleDay <= BusinessCycleConstants.MaxSettleDay)

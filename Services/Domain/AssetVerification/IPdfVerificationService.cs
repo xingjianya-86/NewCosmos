@@ -22,6 +22,13 @@ public interface IPdfVerificationService
         string idCard, CancellationToken ct = default);
 
     /// <summary>
+    /// 按身份证整户把未终态核查任务（0/1）置为"不予认定"(3)：该身份证作为户主（head_id_card）的全部未终态行一并处理；
+    /// 已有终态（2 已建档 / 3 不予认定）不动。用于归档终结/拒保后的联动，失败不阻断调用方主流程。
+    /// </summary>
+    Task<Result> MarkRefusedByIdCardAsync(
+        string idCard, CancellationToken ct = default);
+
+    /// <summary>
     /// 按统一身份口径批量联动资产核查：把已具有受保护低收入身份（导入台账/在享档案/家庭成员）
     /// 的未终态核查行（0/1）升级为已纳入(2)。导入名单后调用，只升不降、幂等，返回更新行数。
     /// </summary>

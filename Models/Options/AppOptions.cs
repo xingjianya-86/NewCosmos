@@ -25,8 +25,7 @@ public class AppOptions
 
     /// <summary>
     /// B 线（业务线/月报）统计结算日：月报周期 = [上月(结算日+1)日, 本月(结算日+1)日)。
-    /// 默认 15（周期 [上月16, 本月16)）；上级要求业务截止 20 号时配置为 20（周期 [上月21, 本月21)）。
-    /// 启动时由 App 注入 BusinessCycleHelper。
+    /// 默认 23（每月 24 日起算新周期，周期 [上月24, 本月24)）；启动时由 App 注入 BusinessCycleHelper。
     /// </summary>
     public int BCycleSettleDay { get; set; } = BusinessCycleConstants.DefaultSettleDay;
 

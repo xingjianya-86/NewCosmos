@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/maui/global"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="NewCosmos.Pages.ChangeManagement.SupportChangePage"
+             x:DataType="SupportChangeViewModel"
+             NavigationPage.HasNavigationBar="False"
+             Title="变更供养机构"
+             BackgroundColor="{StaticResource Background}">
+
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="0">
+
+        <components:PageHeaderView Grid.Row="0"
+                                   Glyph="{OnPlatform WinUI='&#xE8AB;', Android='&#x1F3E0;'}"
+                                   Title="变更供养机构"
+                                   Subtitle="仅特困供养人员可办理；提交后停旧建新，新档输出审批表、评估报告及供养协议">
+        </components:PageHeaderView>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="20" Spacing="16">
+
+                <!-- 当前档案信息 -->
+                <Label Text="当前档案信息" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+
+                <Border Style="{StaticResource CardBorder}" BackgroundColor="{StaticResource Gray50}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Label Text="{OnPlatform WinUI='&#xE77B;', Android='&#x1F464;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="34" TextColor="{StaticResource Primary}" VerticalOptions="Center"/>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="{Binding ApplicantName}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="{Binding ApplicantIdCard}" FontSize="16" TextColor="{StaticResource TextSecondary}"/>
+                            </VerticalStackLayout>
+                            <Border Grid.Column="2" Style="{StaticResource ChipInfo}" VerticalOptions="Center">
+                                <Label Text="{Binding CurrentClassificationName}" Style="{StaticResource ChipInfoText}" FontAttributes="Bold"/>
+                            </Border>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="当前供养方式" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding CurrentSupportModeName}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Text="当前供养机构" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                <Label Text="{Binding CurrentInstitutionName}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 变更信息 -->
+                <Label Text="变更信息" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+
+                <Border Style="{StaticResource CardBorder}">
+                    <VerticalStackLayout Spacing="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="新供养方式" FontSize="15" TextColor="{StaticResource TextSecondary}"/>
+                            <Picker ItemsSource="{Binding TargetModeOptions}"
+                                    SelectedIndex="{Binding SelectedTargetModeIndex}"
+                                    FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"
+                                    BackgroundColor="{StaticResource Gray50}"/>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding IsTargetCentralized}">
+                            <Label Text="新供养机构" FontSize="15" TextColor="{StaticResource TextSecondary}"/>
+                            <Picker Title="请选择特困供养机构"
+                                    ItemsSource="{Binding InstitutionNames}"
+                                    SelectedIndex="{Binding SelectedInstitutionIndex}"
+                                    FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"
+                                    BackgroundColor="{StaticResource Gray50}"/>
+                        </VerticalStackLayout>
+
+                        <Border BackgroundColor="{StaticResource DangerSoft}" Padding="10" StrokeThickness="0" StrokeShape="RoundRectangle 8"
+                                IsVisible="{Binding NeedCaregiverWarning}">
+                            <Label Text="原档案未维护照料人信息：转为分散供养前请先到档案信息中补全照料人。"
+                                   FontSize="14" TextColor="{StaticResource Error}"/>
+                        </Border>
+
+                        <HorizontalStackLayout Spacing="8">
+                            <Label Text="变更方向：" FontSize="15" TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"/>
+                            <Border Style="{StaticResource ChipInfo}" VerticalOptions="Center">
+                                <Label Text="{Binding DirectionText}" Style="{StaticResource ChipInfoText}" FontAttributes="Bold"/>
+                            </Border>
+                        </HorizontalStackLayout>
+
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="特困供养方式转变原因（可选择预设，也可手工填写）" FontSize="15" TextColor="{StaticResource TextSecondary}"/>
+                            <FlexLayout BindableLayout.ItemsSource="{Binding ReasonPresets}" Wrap="Wrap" JustifyContent="Start">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Button Text="{Binding .}"
+                                                Style="{StaticResource ButtonOutline}"
+                                                FontSize="13" Padding="10,4" Margin="0,0,8,8" MinimumHeightRequest="30"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type chg:SupportChangeViewModel}}, Path=ApplyReasonPresetCommand}"
+                                                CommandParameter="{Binding .}"/>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
+                            <Editor Text="{Binding ChangeReason}" Placeholder="请填写特困供养方式转变原因..." HeightRequest="90"/>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="业务审批时间" FontSize="15" TextColor="{StaticResource TextSecondary}"/>
+                            <DatePicker Date="{Binding ApprovalDate}" Format="yyyy-MM-dd"
+                                        FontSize="{OnPlatform WinUI=18, Android=16, Default=18}"
+                                        BackgroundColor="{StaticResource Gray50}"/>
+                            <Label Text="生效时间按业务审批日期所属业务周期次月1日计算" FontSize="13" TextColor="{StaticResource TextSecondary}"/>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- 生活自理能力评估（分散↔集中必填） -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding RequiresAssessment}">
+                    <Label Text="生活自理能力评估" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                    <Border Style="{StaticResource CardBorder}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="分散供养与集中供养互转必填；已有评估可核对修改，无评估请勾选六项" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                                <HorizontalStackLayout Spacing="8">
+                                    <CheckBox IsChecked="{Binding Eating}" Color="{StaticResource Primary}"/>
+                                    <Label Text="自主吃饭" FontSize="16" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Grid.Column="1" Spacing="8">
+                                    <CheckBox IsChecked="{Binding Dressing}" Color="{StaticResource Primary}"/>
+                                    <Label Text="自主穿衣" FontSize="16" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Grid.Row="1" Spacing="8">
+                                    <CheckBox IsChecked="{Binding GettingInOutOfBed}" Color="{StaticResource Primary}"/>
+                                    <Label Text="自主上下床" FontSize="16" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Spacing="8">
+                                    <CheckBox IsChecked="{Binding UsingToilet}" Color="{StaticResource Primary}"/>
+                                    <Label Text="自主如厕" FontSize="16" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Grid.Row="2" Spacing="8">
+                                    <CheckBox IsChecked="{Binding IndoorWalking}" Color="{StaticResource Primary}"/>
+                                    <Label Text="室内自主行走" FontSize="16" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Grid.Row="2" Grid.Column="1" Spacing="8">
+                                    <CheckBox IsChecked="{Binding Bathing}" Color="{StaticResource Primary}"/>
+                                    <Label Text="自主洗澡" FontSize="16" VerticalOptions="Center"/>
+                                </HorizontalStackLayout>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="评估日期" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                    <DatePicker Date="{Binding AssessmentDate}" Format="yyyy-MM-dd"
+                                                FontSize="{OnPlatform WinUI=16, Android=14, Default=16}"
+                                                BackgroundColor="{StaticResource Gray50}"/>
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="评估人" FontSize="14" TextColor="{StaticResource TextSecondary}"/>
+                                    <Entry Text="{Binding AssessorName}" Placeholder="评估人姓名" BackgroundColor="{StaticResource Gray50}"/>
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Editor Text="{Binding Remark}" Placeholder="备注（选填）" HeightRequest="70"/>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- 本次变更需归档材料 -->
+                <Label Text="本次变更需归档材料" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                <Border Style="{StaticResource CardBorder}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="1. 城乡特困人员变更供养方式审批表（必填）" FontSize="16" TextColor="{StaticResource TextPrimary}"/>
+                        <Label Text="2. 特困供养生活自理能力评估报告（分散↔集中必填，集中换机构无需）" FontSize="16" TextColor="{StaticResource TextPrimary}"/>
+                        <Label Text="3. 目标供养方式对应供养协议（集中/分散供养协议，必填）" FontSize="16" TextColor="{StaticResource TextPrimary}"/>
+                    </VerticalStackLayout>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- 底部按钮栏 -->
+        <Border Grid.Row="2" BackgroundColor="White" Padding="20,12" StrokeThickness="0">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                <Label Grid.Column="0" VerticalOptions="Center" FontSize="14" TextColor="{StaticResource TextSecondary}">
+                    <Label.FormattedText>
+                        <FormattedString>
+                            <Span Text="当前保障金："/>
+                            <Span Text="{Binding CurrentAmount, StringFormat='{0:N2}'}"/>
+                            <Span Text=" 元/月"/>
+                        </FormattedString>
+                    </Label.FormattedText>
+                </Label>
+                <Button Grid.Column="1" Text="确认变更" Style="{StaticResource ButtonPrimary}" Command="{Binding ConfirmChangeCommand}" MinimumWidthRequest="100"/>
+                <Button Grid.Column="2" Text="返回" Style="{StaticResource ButtonOutline}" Command="{Binding GoBackCommand}" MinimumWidthRequest="100"/>
+            </Grid>
+        </Border>
+
+        <components:LoadingOverlay Grid.Row="0" Grid.RowSpan="3"
+                                   IsLoading="{Binding IsBusy}"
+                                   LoadingText="正在加载..."/>
+    </Grid>
+
+</ContentPage>

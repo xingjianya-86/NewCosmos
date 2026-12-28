@@ -584,7 +584,7 @@ public partial class ArchiveOutputViewModel : ViewModelBase
                 // ChangeDocumentApplicabilityService；docFacts=null=事实查询失败，全放行不误杀）。
                 // 补打与正常输出共用本清单加载，即共用本过滤（原补打侧无预勾选名单致全量默认打印）。
                 if (docFacts != null && !IsTemplateFilterMode
-                    && !_changeDocApplicability.IsTemplateApplicable(t.Categories, docFacts))
+                    && !_changeDocApplicability.IsTemplateApplicable(t.Categories, docFacts, t.DocType))
                 {
                     item.IsApplicable = false;
                     item.IsSelected = false;

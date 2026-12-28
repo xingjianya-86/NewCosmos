@@ -60,28 +60,7 @@ public class BusinessTimelineContinuityTests
     }
 
     [Fact]
-    public void B线_结算日遇周末_周期完整覆盖至结算日()
-    {
-        var holiday = new FakeHolidayService();
-
-        var dec = BusinessTimelineService.CalculateBLineCore(2026, 12, 20, holiday);
-        var jan = BusinessTimelineService.CalculateBLineCore(2027, 1, 20, holiday);
-
-        // 2026-12-20 周日：周末不提前，12 月周期终点仍为 12-20。
-        Assert.Equal(new DateTime(2026, 11, 21), dec.CycleStartDate);
-        Assert.Equal(new DateTime(2026, 12, 20), dec.CycleEndDate);
-        // 2027-01 起点紧接 12-20 的次日。
-        Assert.Equal(new DateTime(2026, 12, 21), jan.CycleStartDate);
-        Assert.Equal(new DateTime(2027, 1, 20), jan.CycleEndDate);
-
-        // 赵生业 stop_date=2026-12-19：属于 12 月周期，完整覆盖。
-        var stopDate = new DateTime(2026, 12, 19);
-        Assert.True(stopDate >= dec.CycleStartDate && stopDate <= dec.CycleEndDate);
-        Assert.False(stopDate >= jan.CycleStartDate && stopDate <= jan.CycleEndDate);
-    }
-
-    [Fact]
-    public void B线_相邻月份严格首尾相接_无空缺无重叠()
+    public void B线_结算日23_相邻月份严格首尾相接_无空缺无重叠()
     {
         var holiday = new FakeHolidayService();
 
@@ -89,10 +68,10 @@ public class BusinessTimelineContinuityTests
         {
             for (var month = 1; month <= 12; month++)
             {
-                var current = BusinessTimelineService.CalculateBLineCore(year, month, 20, holiday);
+                var current = BusinessTimelineService.CalculateBLineCore(year, month, 23, holiday);
                 var nextMonth = month == 12 ? 1 : month + 1;
                 var nextYear = month == 12 ? year + 1 : year;
-                var next = BusinessTimelineService.CalculateBLineCore(nextYear, nextMonth, 20, holiday);
+                var next = BusinessTimelineService.CalculateBLineCore(nextYear, nextMonth, 23, holiday);
 
                 Assert.Equal(current.CycleEndDate.AddDays(1), next.CycleStartDate);
                 Assert.True(current.CycleStartDate <= current.CycleEndDate);
@@ -101,17 +80,48 @@ public class BusinessTimelineContinuityTests
     }
 
     [Fact]
-    public void B线_法定节假日提前后下月起点紧接实际终点()
+    public void B线_每月24日起算新周期_结算日23()
     {
         var holiday = new FakeHolidayService();
-        holiday.LegalHolidays.Add(new DateOnly(2026, 12, 17));
 
-        var dec = BusinessTimelineService.CalculateBLineCore(2026, 12, 20, holiday);
-        var jan = BusinessTimelineService.CalculateBLineCore(2027, 1, 20, holiday);
+        var nov = BusinessTimelineService.CalculateBLineCore(2026, 11, 23, holiday);
+        var dec = BusinessTimelineService.CalculateBLineCore(2026, 12, 23, holiday);
+        var jan = BusinessTimelineService.CalculateBLineCore(2027, 1, 23, holiday);
 
-        Assert.True(dec.IsHolidayAffected);
-        Assert.Equal(new DateTime(2026, 12, 15), dec.CycleEndDate);
-        Assert.Equal(new DateTime(2026, 12, 16), jan.CycleStartDate);
+        // 每月 24 日起算新周期 → 周期终点为 23 日，24 日当天归下月。
+        Assert.Equal(new DateTime(2026, 10, 24), nov.CycleStartDate);
+        Assert.Equal(new DateTime(2026, 11, 23), nov.CycleEndDate);
+        Assert.Equal(new DateTime(2026, 11, 24), dec.CycleStartDate);
+        Assert.Equal(new DateTime(2026, 12, 23), dec.CycleEndDate);
+        Assert.Equal(new DateTime(2026, 12, 24), jan.CycleStartDate);
+        Assert.Equal(new DateTime(2027, 1, 23), jan.CycleEndDate);
+
+        // 朱会太死亡/停保 2026-12-21 → 归入 2026-12 周期，不再归 2027-01。
+        var zhuhuitaiStop = new DateTime(2026, 12, 21);
+        Assert.True(zhuhuitaiStop >= dec.CycleStartDate && zhuhuitaiStop <= dec.CycleEndDate);
+        Assert.False(zhuhuitaiStop >= jan.CycleStartDate && zhuhuitaiStop <= jan.CycleEndDate);
+
+        // 林明星 2026-11-21 → 归入 2026-11 周期。
+        var linStop = new DateTime(2026, 11, 21);
+        Assert.True(linStop >= nov.CycleStartDate && linStop <= nov.CycleEndDate);
+
+        // 相邻月份仍严格首尾相接。
+        Assert.Equal(nov.CycleEndDate.AddDays(1), dec.CycleStartDate);
+        Assert.Equal(dec.CycleEndDate.AddDays(1), jan.CycleStartDate);
+    }
+
+    [Fact]
+    public void B线_结算日23_法定节假日窗口18至23_提前至18()
+    {
+        var holiday = new FakeHolidayService();
+        holiday.LegalHolidays.Add(new DateOnly(2026, 6, 19));
+
+        var jun = BusinessTimelineService.CalculateBLineCore(2026, 6, 23, holiday);
+        var jul = BusinessTimelineService.CalculateBLineCore(2026, 7, 23, holiday);
+
+        Assert.True(jun.IsHolidayAffected);
+        Assert.Equal(new DateTime(2026, 6, 18), jun.CycleEndDate);
+        Assert.Equal(new DateTime(2026, 6, 19), jul.CycleStartDate);
     }
 
     [Fact]

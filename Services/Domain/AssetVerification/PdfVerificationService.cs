@@ -120,23 +120,31 @@ WHERE c.status = ANY($2)
     // UpdateCheckStatusAsync（按户更新核查状态）副本已删除（2026-11）：唯一调用方走
     // IAssetVerificationService.UpdateCheckStatusAsync（带终态守卫），本副本零调用方且无守卫。
 
-    public async Task<Result> MarkIncludedByIdCardAsync(
+    public Task<Result> MarkIncludedByIdCardAsync(
         string idCard, CancellationToken ct = default)
+        => MarkOpenByHeadIdCardAsync(idCard, AssetCheckStatusConstants.INCLUDED, "已纳入(2)", ct);
+
+    public Task<Result> MarkRefusedByIdCardAsync(
+        string idCard, CancellationToken ct = default)
+        => MarkOpenByHeadIdCardAsync(idCard, AssetCheckStatusConstants.REFUSED, "不予认定(3)", ct);
+
+    private async Task<Result> MarkOpenByHeadIdCardAsync(
+        string idCard, string targetStatus, string targetLabel, CancellationToken ct)
     {
-        LogInfo("按身份证升级核查状态为已纳入: IdCard=" + DataMasker.MaskIdCard(idCard));
+        LogInfo($"按身份证联动核查状态为{targetLabel}: IdCard=" + DataMasker.MaskIdCard(idCard));
 
         // 整户口径：与 UpdateCheckStatusAsync 一致，同户主（head_id_card）的全部成员行一并处理；
-        // 仅升级未终态任务（0 已提交 / 1 有报告），已纳入(2)/已拒绝(3)不动
+        // 仅联动未终结任务（0 已提交 / 1 有报告），已有终态(2 已建档 / 3 不予认定)不动
         var sql = "UPDATE nc_biz_asset_checks SET status = $2, updated_at = NOW() WHERE head_id_card = $1 AND status = ANY($3) AND deleted_at IS NULL";
 
         try
         {
-            var result = await _db.ExecuteNonQueryAsync(sql, ct, idCard, AssetCheckStatusConstants.INCLUDED,
+            var result = await _db.ExecuteNonQueryAsync(sql, ct, idCard, targetStatus,
                 new List<string> { AssetCheckStatusConstants.SUBMITTED, AssetCheckStatusConstants.VERIFIED });
             if (result.IsFailure)
                 return Result.Failure(result.ErrorCode!, result.Message!);
 
-            LogInfo("核查状态联动完成: 户内更新行数=" + result.Value);
+            LogInfo($"核查状态联动完成({targetLabel}): 户内更新行数=" + result.Value);
             return Result.Success();
         }
         catch (Exception ex)

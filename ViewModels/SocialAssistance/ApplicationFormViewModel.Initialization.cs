@@ -1191,7 +1191,14 @@ public partial class ApplicationFormViewModel
                     _loadedSupporterMonthlyIncome.Clear();
                     foreach (var supporter in supportersResult.Value)
                     {
-                        if (supporter.MonthlySupportFee <= 0 && supporter.AnnualSupportFee > 0)
+                        // 无赡养能力者：月费/年费统一归零（历史库可能残留默认月费）；
+                        // 仍保留赡养人行，档案《赡养费承诺书》继续列人并显示 0。
+                        if (!supporter.IsSupportAbility)
+                        {
+                            supporter.MonthlySupportFee = 0;
+                            supporter.AnnualSupportFee = 0;
+                        }
+                        else if (supporter.MonthlySupportFee <= 0 && supporter.AnnualSupportFee > 0)
                         {
                             supporter.MonthlySupportFee = Math.Round(supporter.AnnualSupportFee / 12, 2);
                             supporter.SupportMonths = 12;

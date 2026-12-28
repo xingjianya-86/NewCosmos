@@ -24,9 +24,12 @@ public static class ChainTypeConstants
     /// <summary>导入库建档（链根）</summary>
     public const string IMPORTED_ARCHIVE = "ImportedArchive";
 
+    /// <summary>特困人员变更供养方式/变更供养机构停旧建新，旧档案应停止</summary>
+    public const string SUPPORT_CHANGE = "SupportChange";
+
     /// <summary>旧档案应停止的链类型集合（单人保/导入建档除外）</summary>
     public static readonly string[] StopOldArchiveChainTypes =
     {
-        CATEGORY_REBUILD, HEAD_CHANGE, HOUSEHOLD_DEATH, MEMBER_CHANGE
+        CATEGORY_REBUILD, HEAD_CHANGE, HOUSEHOLD_DEATH, MEMBER_CHANGE, SUPPORT_CHANGE
     };
 }

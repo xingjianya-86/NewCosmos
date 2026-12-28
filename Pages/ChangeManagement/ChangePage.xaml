@@ -358,6 +358,24 @@
                         </Grid>
                     </Border>
 
+                    <!-- 特困人员变更供养机构（仅在保特困供养人员 → 显示） -->
+                    <Border Style="{StaticResource CardBorderInteractive}" Padding="20"
+                            IsVisible="{Binding CanChangeSupport}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding NavigateToSupportChangeCommand}"/>
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                            <Border BackgroundColor="{StaticResource PrimarySoft}" Padding="12" StrokeThickness="0" StrokeShape="RoundRectangle 12">
+                                <Label Text="{OnPlatform WinUI='&#xE8AB;', Android='&#x1F3E0;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="26" TextColor="{StaticResource Primary}"/>
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="变更供养机构" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}"/>
+                                <Label Text="特困人员变更供养方式/供养机构，停旧建新并归档审批表、评估报告及协议" FontSize="16" TextColor="{StaticResource TextSecondary}"/>
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2" Text="{OnPlatform WinUI='&#xE76C;', Android='&#x27A1;&#xFE0F;'}" FontFamily="{OnPlatform WinUI='Segoe Fluent Icons', Android=''}" FontSize="20" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
+                        </Grid>
+                    </Border>
+
                     <!-- 拒绝配合核验工作（核验失败直接停止保障；停保后隐藏，由「恢复保障」逆向恢复） -->
                     <Border Style="{StaticResource CardBorderInteractive}" Padding="20"
                             IsVisible="{Binding IsApplicationStopped, Converter={StaticResource BoolToInverseConverter}}">

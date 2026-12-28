@@ -11,7 +11,7 @@ namespace NewCosmos.Services.Domain.Reporting;
 public interface IMonthlyReportService
 {
     /// <summary>
-    /// 生成月报表（按 B 线周期：[上月(结算日+1)日, 本月(结算日+1)日)，默认结算日 15）。已存在则先删除同 (year,month) 记录再插入（支持覆盖重新生成）。
+    /// 生成月报表（按 B 线周期：[上月(结算日+1)日, 本月(结算日+1)日)，默认结算日 23 = 每月 24 日起算新周期）。已存在则先删除同 (year,month) 记录再插入（支持覆盖重新生成）。
     /// </summary>
     Task<Result<MonthlyReport>> GenerateAsync(int year, int month, string town, CancellationToken ct = default);
 
@@ -61,7 +61,7 @@ public interface IMonthlyReportService
     Task<Result<bool>> DeleteAsync(int year, int month, CancellationToken ct = default);
 
     /// <summary>
-    /// 获取统计周期范围（B 线：[上月(结算日+1)日, 本月(结算日+1)日)，默认结算日 15）
+    /// 获取统计周期范围（B 线：[上月(结算日+1)日, 本月(结算日+1)日)，默认结算日 23 = 每月 24 日起算新周期）
     /// </summary>
     Task<Result<MonthlyCycleRange>> GetCycleRangeAsync(int year, int month, CancellationToken ct = default);
 
@@ -250,13 +250,13 @@ public class MonthlyStatistics
 /// </summary>
 public class MonthlyCycleRange
 {
-    /// <summary>周期起始（含）：上月(结算日+1) 日 00:00（默认上月16日）</summary>
+    /// <summary>周期起始（含）：上月(结算日+1) 日 00:00（默认上月24日）</summary>
     public DateTime Start { get; set; }
 
-    /// <summary>周期结束（不含）：本月(结算日+1) 日 00:00（默认本月16日）</summary>
+    /// <summary>周期结束（不含）：本月(结算日+1) 日 00:00（默认本月24日）</summary>
     public DateTime End { get; set; }
 
-    /// <summary>显示文本，如 2026-07-16 ~ 2026-08-15（结算日=15）</summary>
+    /// <summary>显示文本，如 2026-12-24 ~ 2027-01-23（结算日=23）</summary>
     public string Display => $"{Start:yyyy-MM-dd} ~ {End.AddDays(-1):yyyy-MM-dd}";
 }
 

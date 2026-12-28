@@ -4,6 +4,7 @@ using NewCosmos.Models.NavigationData;
 using NewCosmos.Services.Core;
 using NewCosmos.Services.Domain.ChangeManagement;
 using NewCosmos.Services.System;
+using NewCosmos.Services.Utilities;
 using ApplicationEntity = NewCosmos.Models.Entities.Application;
 
 namespace NewCosmos.Services.Domain.SocialAssistance;
@@ -24,16 +25,19 @@ public class DestituteCancelFilingService : BaseService, IDestituteCancelFilingS
     private readonly IApplicationService _applicationService;
     private readonly IStandardConfigService _standardConfigService;
     private readonly IChangeService _changeService;
+    private readonly IBusinessTimelineService _timelineService;
 
     public DestituteCancelFilingService(
         IApplicationService applicationService,
         IStandardConfigService standardConfigService,
         IChangeService changeService,
+        IBusinessTimelineService timelineService,
         ILoggerService logger) : base(logger)
     {
         _applicationService = applicationService;
         _standardConfigService = standardConfigService;
         _changeService = changeService;
+        _timelineService = timelineService;
     }
 
     public async Task<bool> PrepareNavigationAsync(long applicationId, string? stopReasonKey, CancellationToken ct = default)
@@ -49,7 +53,7 @@ public class DestituteCancelFilingService : BaseService, IDestituteCancelFilingS
         // 停发原因/时间改用档案停保信息详细文本（stopReasonKey 仅保留签名兼容，不再作为输出值）
         var deathReason = await DestitutePrintDataBuilder.ResolveDeathReasonIfNeededAsync(_changeService, app, ct);
         var stopReasonFallback = await DestitutePrintDataBuilder.ResolveStopReasonFallbackAsync(_changeService, app, ct);
-        var fields = await DestitutePrintDataBuilder.BuildSingleFieldsAsync(_standardConfigService, app, deathReason, stopReasonFallback, ct);
+        var fields = await DestitutePrintDataBuilder.BuildSingleFieldsAsync(_standardConfigService, _timelineService, app, deathReason, stopReasonFallback, ct);
         var classification = app.ClassificationResult ?? string.Empty;
 
         PrintNavigationData.ClearDocumentMode();

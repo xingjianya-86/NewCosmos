@@ -1,0 +1,83 @@
+# 特困人员变更供养方式/变更供养机构记录表（与 Web 端 Schema 同步）
+database: cosmos_app
+version: 1.0
+description: 特困人员变更供养方式（变更供养机构）审批信息：原/新供养方式与机构、方向、原因、审批日期、评估关联
+
+tables:
+  - name: nc_biz_destitute_support_changes
+    comment: 特困人员变更供养方式/变更供养机构记录（新档案通过 new_application_id 关联审批表、评估报告与协议字段）
+    columns:
+      - name: id
+        type: bigserial
+        nullable: false
+        primaryKey: true
+        comment: 主键ID
+      - name: change_id
+        type: bigint
+        nullable: false
+        comment: 关联变更记录ID（nc_biz_change_records.id）
+      - name: old_application_id
+        type: bigint
+        nullable: false
+        comment: 变更前旧档案申请ID
+      - name: new_application_id
+        type: bigint
+        nullable: false
+        comment: 变更后新档案申请ID
+      - name: old_support_type
+        type: varchar(20)
+        nullable: true
+        comment: 原供养方式 Centralized/Scattered
+      - name: new_support_type
+        type: varchar(20)
+        nullable: true
+        comment: 新供养方式 Centralized/Scattered
+      - name: old_institution_id
+        type: bigint
+        nullable: true
+        comment: 原供养机构ID（分散为空/0）
+      - name: old_institution_name
+        type: varchar(200)
+        nullable: true
+        comment: 原供养机构名称
+      - name: new_institution_id
+        type: bigint
+        nullable: true
+        comment: 新供养机构ID（分散为空/0）
+      - name: new_institution_name
+        type: varchar(200)
+        nullable: true
+        comment: 新供养机构名称
+      - name: change_direction
+        type: varchar(50)
+        nullable: false
+        comment: 变更方向 ScatteredToCentralized / CentralizedToScattered / CentralizedInstitutionChange
+      - name: change_reason
+        type: text
+        nullable: false
+        comment: 特困供养方式转变原因（审批表打印）
+      - name: approval_date
+        type: date
+        nullable: false
+        comment: 业务审批时间（审批表打印/生效时间按此走业务时间轴）
+      - name: capability_assessment_id
+        type: bigint
+        nullable: true
+        comment: 关联能力评估ID（新档能力评估记录）
+      - name: created_at
+        type: timestamp
+        nullable: false
+        defaultValue: NOW()
+        comment: 创建时间
+      - name: updated_at
+        type: timestamp
+        nullable: false
+        defaultValue: NOW()
+        comment: 更新时间
+    indexes:
+      - name: idx_destitute_support_changes_change_id
+        columns: [change_id]
+      - name: idx_destitute_support_changes_old_app
+        columns: [old_application_id]
+      - name: idx_destitute_support_changes_new_app
+        columns: [new_application_id]

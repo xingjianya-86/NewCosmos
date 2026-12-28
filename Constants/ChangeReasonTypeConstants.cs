@@ -61,4 +61,9 @@ public static class ChangeReasonTypeConstants
     /// 故意不复用 EconomicReview/MemberChange/HeadDeceased——同 VerifyStop 先例，防"最近一条"取数误读。
     /// </summary>
     public const string ArchiveRefusalStop = "归档终结拒保";
+
+    /// <summary>
+    /// 特困人员变更供养方式/变更供养机构：独立 reason_type，避免被其它“最近一条”文书取数误读。
+    /// </summary>
+    public const string DestituteSupportChange = "变更供养方式";
 }

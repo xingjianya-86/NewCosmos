@@ -442,6 +442,7 @@ builder.Services.AddSingleton<Services.Domain.ArchiveManagement.IArchivePhotoPen
         builder.Services.AddTransient<NewCosmos.ViewModels.ChangeManagement.GracePeriodConfirmViewModel>();
         builder.Services.AddTransient<NewCosmos.ViewModels.ChangeManagement.HouseholdDeathChangeViewModel>();
         builder.Services.AddTransient<NewCosmos.ViewModels.ChangeManagement.HeadChangeViewModel>();
+        builder.Services.AddTransient<NewCosmos.ViewModels.ChangeManagement.SupportChangeViewModel>();
 
         builder.Services.AddTransient<QuickAssetVerificationViewModel>();
         builder.Services.AddTransient<MonthlyAssetAuditViewModel>();
@@ -637,6 +638,7 @@ builder.Services.AddTransient<Pages.ArchiveManagement.PendingPhotosPage>();
         builder.Services.AddTransient<Pages.ChangeManagement.ChangePage>();
         builder.Services.AddTransient<Pages.ChangeManagement.HouseholdDeathChangePage>();
         builder.Services.AddTransient<Pages.ChangeManagement.HeadChangePage>();
+        builder.Services.AddTransient<Pages.ChangeManagement.SupportChangePage>();
         builder.Services.AddTransient<Pages.ChangeManagement.MemberChangeReasonPopup>();
         builder.Services.AddTransient<Pages.ChangeManagement.GracePeriodConfirmPage>();
         builder.Services.AddTransient<Pages.SocialAssistance.SelectMembersPopup>();

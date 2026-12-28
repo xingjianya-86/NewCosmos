@@ -83,21 +83,23 @@ public class ApplicationService : BaseService, IApplicationService
     /// ClassificationConstants.IsProtectedLowIncomeCode（低保/单人/边缘/特困，不含刚性支出）；
     /// 失败仅记日志不阻断主流程。处于环境事务中时自动随事务提交/回滚。
     /// </summary>
-    private async Task TryMarkAssetChecksIncludedAsync(
-        (long Id, string? ClassificationResult, string? ApplicantIdCard) app, CancellationToken ct)
+    private async Task TrySyncAssetCheckTerminalAsync(
+        (long Id, string? Status, string? ClassificationResult, string? ApplicantIdCard) app, CancellationToken ct)
     {
         try
         {
-            var code = app.ClassificationResult;
-            if (string.IsNullOrEmpty(code) || string.IsNullOrEmpty(app.ApplicantIdCard))
+            if (string.IsNullOrWhiteSpace(app.ApplicantIdCard))
                 return;
 
-            if (!ClassificationConstants.IsProtectedLowIncomeCode(code))
+            var target = AssetCheckOutcomeHelper.ResolveTerminalStatus(app.Status, app.ClassificationResult);
+            if (target is null)
                 return;
 
-            var markResult = await _pdfVerificationService.MarkIncludedByIdCardAsync(app.ApplicantIdCard, ct);
+            var markResult = target == AssetCheckStatusConstants.REFUSED
+                ? await _pdfVerificationService.MarkRefusedByIdCardAsync(app.ApplicantIdCard, ct)
+                : await _pdfVerificationService.MarkIncludedByIdCardAsync(app.ApplicantIdCard, ct);
             if (markResult.IsFailure)
-                LogWarn($"资产核查状态联动失败（不阻断）: ApplicationId={app.Id}, {markResult.Message}");
+                LogWarn($"资产核查状态联动失败（不阻断）: ApplicationId={app.Id}, Target={target}, {markResult.Message}");
         }
         catch (Exception ex)
         {
@@ -182,6 +184,8 @@ public class ApplicationService : BaseService, IApplicationService
         var monthEnd = monthStart.AddMonths(1);
 
         // 普通档案按 first_approved_at 范围比较（走索引），与名单“首次审批/新增”口径一致；
+        // 判定不合格归档（Stopped、从未审批 → first_approved_at 为空）改按 stop_date 归月，
+        // 否则该类档案在历史补打按月名单/关键词过滤中永久缺席（房立贵档案 853 实测）；
         // 户主死亡/户主变更接续新档会继承旧档 first_approved_at，需改按“建档/首次审批二者较晚者”
         // 归月，否则新档会被归到旧月份、在当月“应出档”名单中永久缺席。
         // 接续档案未完成审批（Draft/Submitted）不进入应出档名单。
@@ -189,10 +193,18 @@ public class ApplicationService : BaseService, IApplicationService
             .Add("deleted_at IS NULL")
             .Add("application_type IS DISTINCT FROM {0}", ApplicationTypeConstants.REMOTE_ASSISTANCE)
             .Add(@"(
-                ((COALESCE(original_application_id, 0) = 0
-                    OR chain_type IS NULL
-                    OR chain_type NOT IN ({2}, {3}))
-                    AND first_approved_at >= {0} AND first_approved_at < {1})
+                (
+                    (COALESCE(original_application_id, 0) = 0
+                        OR chain_type IS NULL
+                        OR chain_type NOT IN ({2}, {3}))
+                    AND (
+                        (first_approved_at >= {0} AND first_approved_at < {1})
+                        OR (first_approved_at IS NULL
+                            AND status = {10}
+                            AND stop_date IS NOT NULL
+                            AND stop_date >= {11}::date AND stop_date < {12}::date)
+                    )
+                )
                 OR
                 (original_application_id > 0
                     AND chain_type IN ({2}, {3})
@@ -206,7 +218,8 @@ public class ApplicationService : BaseService, IApplicationService
                 monthStart, monthEnd,
                 ChainTypeConstants.HOUSEHOLD_DEATH, ChainTypeConstants.HEAD_CHANGE,
                 ApplicationStatusCodes.DRAFT, ApplicationStatusCodes.SUBMITTED,
-                monthStart, monthEnd, monthStart, monthEnd);
+                monthStart, monthEnd, monthStart, monthEnd,
+                ApplicationStatusCodes.STOPPED, monthStart, monthEnd);
 
         var where = conditions.ToWhereClause();
         var countSql = $"SELECT COUNT(*) FROM nc_biz_applications{where}";
@@ -223,7 +236,7 @@ public class ApplicationService : BaseService, IApplicationService
         querySql += $@" ORDER BY CASE
                 WHEN original_application_id > 0 AND chain_type IN ({headChangeChainSql})
                     THEN GREATEST(created_at, COALESCE(first_approved_at, created_at))
-                ELSE COALESCE(first_approved_at, updated_at)
+                ELSE COALESCE(first_approved_at, stop_date::timestamp, updated_at)
             END DESC
             LIMIT ${conditions.ParamCount + 1} OFFSET ${conditions.ParamCount + 2}";
         var pageParams = new List<object?>(conditions.GetParameters()) { pageSize, offset };
@@ -783,17 +796,15 @@ public class ApplicationService : BaseService, IApplicationService
 
             LogInfo($"标记数据补全完成: ApplicationId={id}");
 
-            // 补全收尾若把档案推进为在保（Approved/Completed），联动升级资产核查状态；
-            // 已停保/拒保（Stopped/Refused）保持终态，不联动（与 ApproveAsync/CompleteArchiveAsync 同口径）。
+            // 补全收尾按档案当前终态联动资产核查状态（在保受保护分类→2，停保类/拒保→3；其余不改）。
             // 窄列重读避免宽表全行；失败仅记日志不阻断补全主流程。
             var linkLookup = await _db.QuerySingleAsync<AssetLinkLookup>(
                 "SELECT id, classification_result, applicant_id_card, status FROM nc_biz_applications WHERE id = $1 AND deleted_at IS NULL",
                 ct, id);
-            if (linkLookup.IsSuccess
-                && linkLookup.Value is { Status: ApplicationStatusCodes.APPROVED or ApplicationStatusCodes.COMPLETED })
+            if (linkLookup.IsSuccess && linkLookup.Value is not null)
             {
-                await TryMarkAssetChecksIncludedAsync(
-                    (linkLookup.Value.Id, linkLookup.Value.ClassificationResult, linkLookup.Value.ApplicantIdCard), ct);
+                await TrySyncAssetCheckTerminalAsync(
+                    (linkLookup.Value.Id, linkLookup.Value.Status, linkLookup.Value.ClassificationResult, linkLookup.Value.ApplicantIdCard), ct);
             }
 
             return Result.Success();
@@ -986,9 +997,12 @@ public class ApplicationService : BaseService, IApplicationService
                 return Result.Failure(approveResult.ErrorCode!, approveResult.Message!);
             }
 
-            // 审批通过成为保障对象 → 联动升级资产核查状态（同事务，失败不阻断）
-            if (request.Approved)
-                await TryMarkAssetChecksIncludedAsync((app.Id, app.ClassificationResult, app.ApplicantIdCard), ct);
+            // 审批通过→受保护分类联动为已建档(2)；拒绝→不予认定(3)（同事务，失败不阻断）
+            await TrySyncAssetCheckTerminalAsync((
+                app.Id,
+                request.Approved ? ApplicationStatusCodes.APPROVED : ApplicationStatusCodes.REFUSED,
+                app.ClassificationResult,
+                app.ApplicantIdCard), ct);
 
             await tx.CommitAsync(ct);
 
@@ -1343,6 +1357,66 @@ public class ApplicationService : BaseService, IApplicationService
         return Result.Success(Convert.ToInt32(result.Value));
     }
 
+    /// <summary>
+    /// 特困人员变更供养机构：新档完成归档前校验必填材料已生成
+    /// （审批表必填；分散↔集中另须评估报告；对应目标供养方式协议必填）。
+    /// 仅对 nc_biz_destitute_support_changes 中 new_application_id 指向本档的记录生效，其他档案直接放行。
+    /// </summary>
+    private async Task<Result> ValidateDestituteSupportChangeMaterialsAsync(long applicationId, CancellationToken ct)
+    {
+        var recordResult = await _db.QuerySingleAsync<SupportChangeMaterialContextRow>(
+            @"SELECT change_direction, new_support_type
+              FROM nc_biz_destitute_support_changes
+              WHERE new_application_id = $1
+              ORDER BY id DESC LIMIT 1",
+            ct, applicationId);
+        if (recordResult.IsFailure)
+            return Result.Failure(recordResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                recordResult.Message ?? "查询变更供养机构记录失败");
+
+        var record = recordResult.Value;
+        if (record is null || string.IsNullOrWhiteSpace(record.ChangeDirection))
+            return Result.Success();
+
+        var docsResult = await _db.QueryAsync<SupportChangeMaterialDocRow>(
+            @"SELECT DISTINCT COALESCE(t.doc_type, '') AS DocType,
+                     COALESCE(NULLIF(r.template_name, ''), t.name, '') AS TemplateName
+              FROM nc_biz_print_records r
+              LEFT JOIN nc_biz_templates t ON t.id::text = r.template_id
+              WHERE r.business_type IN ('FamilyApplication', 'EconomicReview')
+                AND r.business_id = $1
+                AND COALESCE(r.status, '') <> 'Preview'
+                AND r.deleted_at IS NULL",
+            ct, applicationId);
+        if (docsResult.IsFailure)
+            return Result.Failure(docsResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                docsResult.Message ?? "查询已生成归档材料失败");
+
+        var missing = DestituteSupportChangeHelper.FindMissingRequiredMaterials(
+            record.ChangeDirection,
+            record.NewSupportType,
+            (docsResult.Value ?? []).Select(doc => (doc.DocType, doc.TemplateName)));
+        if (missing.Count > 0)
+        {
+            return Result.Failure(ErrorCodes.VALIDATION_FAILED,
+                $"变更供养机构新档尚未生成必填材料：{string.Join("、", missing)}。请先生成后再完成归档");
+        }
+
+        return Result.Success();
+    }
+
+    private sealed class SupportChangeMaterialContextRow
+    {
+        public string? ChangeDirection { get; set; }
+        public string? NewSupportType { get; set; }
+    }
+
+    private sealed class SupportChangeMaterialDocRow
+    {
+        public string? DocType { get; set; }
+        public string? TemplateName { get; set; }
+    }
+
     /// <inheritdoc />
     public async Task<Result> CompleteArchiveAsync(long applicationId, string operatorName, CancellationToken ct = default)
     {
@@ -1359,6 +1433,11 @@ public class ApplicationService : BaseService, IApplicationService
                 "异地协助请使用办结操作，不走低收入归档");
         }
 
+        // 特困人员变更供养机构：新档必须生成必填材料（审批表/评估报告/协议）后才能完成归档
+        var supportChangeMaterials = await ValidateDestituteSupportChangeMaterialsAsync(applicationId, ct);
+        if (supportChangeMaterials.IsFailure)
+            return supportChangeMaterials;
+
         // 归档 = 审批通过 + 已归档完结：current_step 推进到 6 且 status 置 Approved。
         // 状态写入统一走 ApplicationStatusService（§9 状态机单一权威 + §8 审计留痕），
         // 状态机校验、first_approved_at 只写一次、已 Approved/Completed 仅推进步骤均在该服务内处理。
@@ -1368,13 +1447,13 @@ public class ApplicationService : BaseService, IApplicationService
         if (result.IsFailure)
             return result;
 
-        // 归档即审批通过 → 联动升级资产核查状态（失败不阻断）
-        // 窄列重读（原 GetByIdAsync 取 95 列全行，此处仅消费 3 字段——宽表 IO 减 ~90%）
-        var markLookup = await _db.QuerySingleAsync<(long Id, string? ClassificationResult, string? ApplicantIdCard)>(
-            "SELECT id, classification_result, applicant_id_card FROM nc_biz_applications WHERE id = $1 AND deleted_at IS NULL",
+        // 归档终态联动资产核查状态：在保受保护分类→2，Stopped 停保类→3，其余不改（失败不阻断）
+        // 窄列重读（原 GetByIdAsync 取 95 列全行，此处仅消费 4 字段——宽表 IO 大减）
+        var markLookup = await _db.QuerySingleAsync<(long Id, string? Status, string? ClassificationResult, string? ApplicantIdCard)>(
+            "SELECT id, status, classification_result, applicant_id_card FROM nc_biz_applications WHERE id = $1 AND deleted_at IS NULL",
             ct, applicationId);
         if (markLookup.IsSuccess)
-            await TryMarkAssetChecksIncludedAsync(markLookup.Value, ct);
+            await TrySyncAssetCheckTerminalAsync(markLookup.Value, ct);
 
         // 归档联动：为年满80周岁的户主/共同生活成员自动创建普惠高龄草稿（失败不阻断归档主流程）
         try

@@ -73,17 +73,20 @@ public static class DestituteStopReason
 
     /// <summary>
     /// 停发时间全文句：于2027年1月1日停止其特困分散供养待遇。
-    /// 生效日统一取停发办理日（StopDate）的次月 1 日（如 2026-12-16 → 2027-01-01）；
+    /// 生效日取停发办理日（StopDate）所属 **B 线业务月** 的次月 1 日——与月报、渐退期同源：
+    /// 如 2026-11-30 落在 2026-12 业务月（11-24～12-23）→ 2027-01-01；
+    /// 业务年月由调用方用 IBusinessTimelineService.GetTimelineForDate(stopDate, BusinessProcess) 解析后传入。
     /// 无停发日期返回空串；供养方式取不到时省略（于{日期}停止其特困供养待遇。）；不额外加空格。
     /// </summary>
     public static string BuildStopTimeSentence(
-        DateTime? stopDate, string? destituteSupportType, string? classificationResult)
+        DateTime? stopDate, string? destituteSupportType, string? classificationResult,
+        int businessYear, int businessMonth)
     {
         if (!stopDate.HasValue)
             return string.Empty;
 
-        // 停发待遇自办理日的次月 1 日起生效（跨年自动进位）。
-        var effectiveDate = new DateTime(stopDate.Value.Year, stopDate.Value.Month, 1).AddMonths(1);
+        // 停发待遇自办理日所属业务月的次月 1 日起生效（跨年自动进位）。
+        var effectiveDate = new DateTime(businessYear, businessMonth, 1).AddMonths(1);
         var date = effectiveDate.ToString("yyyy年M月d日", CultureInfo.InvariantCulture);
         var mode = ResolveSupportModeName(destituteSupportType, classificationResult);
         return string.IsNullOrEmpty(mode)

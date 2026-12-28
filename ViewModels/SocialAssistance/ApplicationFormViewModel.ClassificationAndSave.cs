@@ -1183,6 +1183,15 @@ public partial class ApplicationFormViewModel
 
         // 直接保存当前内存中的赡养人列表（含用户编辑的赡养费等字段）
         var supporters = Supporters.ToList();
+        // 无赡养能力者落库前统一归零：人员行保留，金额按 0 保存（与 Web 服务端 SaveSupportersAsync 同口径）。
+        foreach (var supporter in supporters)
+        {
+            if (!supporter.IsSupportAbility)
+            {
+                supporter.MonthlySupportFee = 0;
+                supporter.AnnualSupportFee = 0;
+            }
+        }
         var result = await supporterService.SaveAsync(_applicationId, supporters, ct);
         if (!result.IsSuccess)
             _logger.Error($"赡养人保存失败: {result.Message}");

@@ -49,7 +49,7 @@ public partial class ArchiveProductionPage : ContentPage,
 
     /// <summary>导航参数入口：复核/成员变更归档（接口显式实现，由复核/成员变更保存完成后调用）</summary>
     Task IParameterizedPage<ApplicationReviewArchiveParameter>.SetParameterAsync(ApplicationReviewArchiveParameter parameter)
-        => _viewModel.InitializeFromApplicationReviewAsync(parameter.ApplicationId, parameter.BusinessTitle);
+        => _viewModel.InitializeFromApplicationReviewAsync(parameter.ApplicationId, parameter.BusinessTitle, parameter.BusinessType);
 }
 
 // 已删除（2026-11 死代码）：AssetCheckArchiveParameter 接口实现——该 record 全仓无 new 调用方

@@ -64,6 +64,12 @@ public static class TemplateDocTypes
     public const string DeathStatement = "死亡情况说明";
     public const string SupporterPledge = "赡养费承诺书";
 
+    /// <summary>特困人员变更供养方式审批表（变更供养机构，停旧建新新档专属）</summary>
+    public const string DestituteSupportChangeApproval = "特困供养变更审批表";
+
+    /// <summary>特困供养生活自理能力评估报告（变更供养机构跨方式方向专属）</summary>
+    public const string DestituteCareAssessmentReport = "特困自理能力评估报告";
+
     /// <summary>临时救助大额/小额审核审批表（手机推送打印选主单的判定，两表同值）</summary>
     public const string TempReliefAuditApproval = "临时救助审核审批表";
 
@@ -104,6 +110,7 @@ public static class TemplateDocTypes
         ChangeNotice, MemberChangeTable, GraceApproval, PeriodicReviewApproval,
         // 专用直出
         DestituteCancelFiling, DeathStatement, SupporterPledge,
+        DestituteSupportChangeApproval, DestituteCareAssessmentReport,
         TempReliefAuditApproval, MeetingMinutes,
         // 常用文档性质
         Application, Commitment, AuditConfirm, Agreement, Certificate, Statement, Notice, Publicity,

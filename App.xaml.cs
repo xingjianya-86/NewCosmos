@@ -223,7 +223,7 @@ public partial class App : Application
             }
 
             var appOptions = configService.GetAppOptions();
-            // B 线统计周期结算日注入（默认 15；上级业务截止 20 号时 app.ini 配 20）
+            // B 线统计周期结算日注入（默认 23 = 每月 24 日起算新周期；app.ini BCycleSettleDay 可覆盖）
             Helpers.BusinessCycleHelper.Configure(appOptions.BCycleSettleDay);
             // 保障金变更登记阈值注入（默认 10 元/月；app.ini [Change] FundChangeThreshold 可配）
             Helpers.FundChangeThresholdHelper.Configure(appOptions.FundChangeThreshold);

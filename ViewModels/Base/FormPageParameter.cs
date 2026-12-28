@@ -73,9 +73,11 @@ public sealed record ArchivePhotoParameter(
 /// 档案产出页初始化来源参数：复核/成员变更归档。
 /// ApplicationId = 待输出的档案ID（复核流程为旧档案、成员变更为停旧建新后的新档案）；
 /// OriginalApplicationId = 变更前旧档案ID（可空，停保告知书判定用）；
-/// BusinessTitle = 展示标题（经济复核/成员变更），模板分类与打印权限内部仍走 EconomicReview。
+/// BusinessTitle = 展示标题（经济复核/成员变更/变更供养机构）；
+/// BusinessType = 打印业务类型，空则默认 EconomicReview；变更供养机构传 FamilyApplication 以匹配签名副本与整档模板。
 /// </summary>
 public sealed record ApplicationReviewArchiveParameter(
     long ApplicationId,
     long? OriginalApplicationId = null,
-    string BusinessTitle = "经济复核");
+    string BusinessTitle = "经济复核",
+    string? BusinessType = null);

@@ -29,7 +29,8 @@ public class ChangeDocumentApplicabilityTests
         bool refusedStop = false,
         bool deathStoppedArchive = false,
         bool grantReduce = false,
-        bool verifyStop = false)
+        bool verifyStop = false,
+        bool pendingRefusal = false)
         => new()
         {
             ApplicationId = 1,
@@ -38,6 +39,7 @@ public class ChangeDocumentApplicabilityTests
             HasFundChangeRegistration = fundRegistration,
             IsHouseholdDeathStop = deathStop,
             IsArchiveRefusedStop = refusedStop,
+            IsPendingArchiveRefusal = pendingRefusal,
             IsDeathStoppedArchive = deathStoppedArchive,
             HasGrantReduce = grantReduce,
             IsVerifyStop = verifyStop,
@@ -111,6 +113,20 @@ public class ChangeDocumentApplicabilityTests
     [Fact]
     public void 未标记归档终结拒保_仅有停保码分类_不适用()
         => Assert.False(Facts("UrbanIncomeExceeded").NoticeApplicable);
+
+    /// <summary>
+    /// 待归档拒保（房立贵 app853 实测）：判定不合格后、完成归档前状态仍为 Draft/Submitted，
+    /// 分类已是停保码 → 告知书必须先放行，否则出档清单缺《变更告知书》形成“先出文书才能归档”死循环。
+    /// </summary>
+    [Fact]
+    public void 待归档拒保_分类为停保码_告知书适用()
+        => Assert.True(Facts("RuralIncomeExceeded", pendingRefusal: true).NoticeApplicable);
+
+    [Fact]
+    public void 待归档拒保_模板241挂变动叶子_出档清单放行()
+        => Assert.True(Svc().IsTemplateApplicable(
+            new[] { DocumentTemplateNames.ChangeNotice, "RuralIncomeExceeded" },
+            Facts("RuralIncomeExceeded", pendingRefusal: true)));
 
     // ─────────── IsTemplateApplicable：清单过滤 ───────────
 

@@ -69,6 +69,23 @@ public sealed class ChangeDocumentFacts
     public bool IsArchiveRefusedStop { get; init; }
 
     /// <summary>
+    /// 待归档拒保：档案尚未归档（Draft/Submitted）但分类判定已是停保码（收入超标/不予认定族）。
+    /// 出档清单在完成归档前就必须放出《档案_变更告知书》，否则“先出文书才能完成归档、完成归档才认拒保”
+    /// 会形成缺文书死循环；归档后由 IsArchiveRefusedStop 接管，方向/装配口径一致。
+    /// </summary>
+    public bool IsPendingArchiveRefusal { get; init; }
+
+    /// <summary>本档案（新档）是否为特困人员变更供养方式/变更供养机构产生的新档案。</summary>
+    public bool HasDestituteSupportChange { get; init; }
+
+    /// <summary>特困变更供养方向：ScatteredToCentralized / CentralizedToScattered / CentralizedInstitutionChange。</summary>
+    public string? DestituteSupportChangeDirection { get; init; }
+
+    /// <summary>跨方式方向（分散↔集中）才需要生活自理能力评估报告。</summary>
+    public bool IsSupportChangeAssessmentRequired =>
+        HasDestituteSupportChange && DestituteSupportChangeHelper.RequiresAssessmentReport(DestituteSupportChangeDirection);
+
+    /// <summary>
     /// 《档案_变更告知书》适用门（与装配端四个方向逐一对齐，**模板唯一、方向由装配端决定**）：
     ///  ① 户主死亡整户停 → IsHouseholdDeathStop；
     ///  ①' 核验停止（拒绝配合核验工作）→ IsVerifyStop（同为客观停保事件，不受单人保排除限制）；
@@ -85,6 +102,7 @@ public sealed class ChangeDocumentFacts
         IsHouseholdDeathStop
         || IsVerifyStop
         || IsArchiveRefusedStop
+        || IsPendingArchiveRefusal
         || (!ClassificationConstants.IsCodeSingleRescue(Classification ?? string.Empty)
             && (IsIncomeStopChange || HasFundChangeRegistration || HasGrantReduce));
 }
@@ -104,7 +122,7 @@ public interface IChangeDocumentApplicabilityService
     /// **任一**分类的事实成立即适用（OR 语义）；未映射的新分类保守放行；未命中任何变动分类的模板
     /// （整档材料等）不在本过滤范围，一律适用。事实查询失败的降级（全放行）由调用方以 facts 缺省处理。
     /// </summary>
-    bool IsTemplateApplicable(IReadOnlyCollection<string>? templateCategories, ChangeDocumentFacts facts);
+    bool IsTemplateApplicable(IReadOnlyCollection<string>? templateCategories, ChangeDocumentFacts facts, string? docType = null);
 }
 
 /// <inheritdoc />
@@ -174,12 +192,23 @@ public class ChangeDocumentApplicabilityService : IChangeDocumentApplicabilitySe
             if (statusRes.IsFailure)
                 return Result.Failure<ChangeDocumentFacts>(statusRes.ErrorCode!, statusRes.Message!);
             var archiveState = statusRes.Value;
+            var archiveStatus = archiveState?.Status;
             var isArchiveStopped = string.Equals(
-                archiveState?.Status, ApplicationStatus.Stopped.GetCode(), StringComparison.Ordinal);
+                archiveStatus, ApplicationStatus.Stopped.GetCode(), StringComparison.Ordinal);
+            var isPendingArchive = string.Equals(archiveStatus, ApplicationStatusCodes.DRAFT, StringComparison.Ordinal)
+                || string.Equals(archiveStatus, ApplicationStatusCodes.SUBMITTED, StringComparison.Ordinal);
             // 归档终结拒保兜底口径与装配端一致：以档案自身 classification_result 为准（调用方传入值仅作缺省回退）
             var ownClassification = string.IsNullOrEmpty(archiveState?.ClassificationResult)
                 ? classification
                 : archiveState!.ClassificationResult;
+            var isStopClassification = ClassificationConstants.IsCodeStop(ownClassification ?? string.Empty);
+
+            var supportChangeRes = await _db.QuerySingleAsync<DestituteSupportChangeRow>(
+                "SELECT change_direction FROM nc_biz_destitute_support_changes WHERE new_application_id = $1 ORDER BY id DESC LIMIT 1",
+                ct, applicationId);
+            if (supportChangeRes.IsFailure)
+                return Result.Failure<ChangeDocumentFacts>(supportChangeRes.ErrorCode!, supportChangeRes.Message!);
+            var supportChangeDirection = supportChangeRes.Value?.ChangeDirection;
 
             // 7. 链上变更类型命中（经济复核类 FundChange/CategoryStop/CategoryAdd / 户主变更·户主死亡；
             //    记录可能挂旧档+new_application_id，须链感知）。CategoryStop 中归档终结拒保补写行
@@ -210,8 +239,12 @@ public class ChangeDocumentApplicabilityService : IChangeDocumentApplicabilitySe
                 HasHeadChange = hasHeadChange,
                 IsDeathStoppedArchive = hasHeadChange && isArchiveStopped,
                 // 归档终结拒保兜底：已停保 + 档案自身分类为停保码（与装配端告知书方向②同口径）
-                IsArchiveRefusedStop = isArchiveStopped
-                    && ClassificationConstants.IsCodeStop(ownClassification ?? string.Empty)
+                IsArchiveRefusedStop = isArchiveStopped && isStopClassification,
+                // 待归档拒保：完成归档前（Draft/Submitted）已判停保码，提前放行告知书
+                IsPendingArchiveRefusal = isPendingArchive && isStopClassification,
+                // 特困变更供养机构：仅新档关联到 nc_biz_destitute_support_changes 才放行审批表/评估报告
+                HasDestituteSupportChange = supportChangeDirection != null,
+                DestituteSupportChangeDirection = supportChangeDirection
             });
         }
         catch (Exception ex)
@@ -286,8 +319,19 @@ public class ChangeDocumentApplicabilityService : IChangeDocumentApplicabilitySe
         public string? ClassificationResult { get; set; }
     }
 
-    public bool IsTemplateApplicable(IReadOnlyCollection<string>? templateCategories, ChangeDocumentFacts facts)
+    private sealed class DestituteSupportChangeRow
     {
+        public string? ChangeDirection { get; set; }
+    }
+
+    public bool IsTemplateApplicable(IReadOnlyCollection<string>? templateCategories, ChangeDocumentFacts facts, string? docType = null)
+    {
+        // 特困变更供养机构专属模板：按新档关联的变更记录事实放行（不依赖分类码，防在普通特困档误出）
+        if (string.Equals(docType, TemplateDocTypes.DestituteSupportChangeApproval, StringComparison.Ordinal))
+            return facts.HasDestituteSupportChange;
+        if (string.Equals(docType, TemplateDocTypes.DestituteCareAssessmentReport, StringComparison.Ordinal))
+            return facts.IsSupportChangeAssessmentRequired;
+
         if (templateCategories == null || templateCategories.Count == 0) return true;
 
         var hitChangeCategory = false;

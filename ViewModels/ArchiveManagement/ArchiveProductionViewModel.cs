@@ -248,7 +248,7 @@ public partial class ArchiveProductionViewModel : ViewModelBase
     /// 从申请记录初始化（复核/成员变更归档：加载变更后档案数据，按 EconomicReview 分类输出）。
     /// businessTitle 仅控制展示文案（经济复核/成员变更），模板分类与打印权限仍走 EconomicReview。
     /// </summary>
-    public async Task InitializeFromApplicationReviewAsync(long applicationId, string businessTitle = "经济复核")
+    public async Task InitializeFromApplicationReviewAsync(long applicationId, string businessTitle = "经济复核", string? businessType = null)
     {
         _logger.LogBusiness("开始从申请记录初始化（复核归档）", ("ApplicationId", applicationId.ToString()), ("BusinessTitle", businessTitle));
         IsBusy = true;
@@ -272,8 +272,11 @@ public partial class ArchiveProductionViewModel : ViewModelBase
                 return;
             }
 
-            // 切到复核业务类型：模板分类走 [分类代码, 经济复核]
-            _currentBusinessType = PrintBusinessTypes.EconomicReview;
+            // 复核/成员变更默认走 EconomicReview；变更供养机构传 FamilyApplication
+            // （新档整档模板 + 签名副本 business_type=FamilyApplication 才能命中）。
+            _currentBusinessType = string.IsNullOrWhiteSpace(businessType)
+                ? PrintBusinessTypes.EconomicReview
+                : businessType.Trim();
             BusinessTypeDisplay = businessTitle;
             DataSourceType = businessTitle;
 
@@ -1099,8 +1102,13 @@ public partial class ArchiveProductionViewModel : ViewModelBase
             // 两侧共用同一 ChainPreClassification，口径不劈叉。
             var stopNewClassification = stopRecord?.NewClassification;
             var stopOldClassification = stopRecord?.OldClassification;
+            // 拒保（停保码分类）可能发生在完成归档之前：档案完成归档前状态为 Draft/Submitted，
+            // 出档清单已放行《变更告知书》，此处必须同样提前装配方向与理由（否则生成空白告知书）；
+            // 归档后状态为 Stopped，口径保持不变。
+            var isRefusalNotYetStopped = string.Equals(app.Status, ApplicationStatusCodes.DRAFT, StringComparison.Ordinal)
+                || string.Equals(app.Status, ApplicationStatusCodes.SUBMITTED, StringComparison.Ordinal);
             if (stopRecord == null
-                && string.Equals(app.Status, ApplicationStatusCodes.STOPPED, StringComparison.Ordinal)
+                && (string.Equals(app.Status, ApplicationStatusCodes.STOPPED, StringComparison.Ordinal) || isRefusalNotYetStopped)
                 && ClassificationConstants.IsCodeStop(app.ClassificationResult ?? string.Empty))
             {
                 stopNewClassification = app.ClassificationResult;
@@ -1110,7 +1118,8 @@ public partial class ArchiveProductionViewModel : ViewModelBase
                 _logger.LogBusiness("归档终结拒保：按链上前分类/档案自身停保码装配告知书方向",
                     ("ApplicationId", applicationId.ToString()),
                     ("ClassificationResult", app.ClassificationResult ?? ""),
-                    ("OriginalClassification", stopOldClassification ?? ""));
+                    ("OriginalClassification", stopOldClassification ?? ""),
+                    ("PendingArchive", isRefusalNotYetStopped.ToString()));
             }
 
             // 单人户户主死亡整户停止：无 CategoryStop 记录、分类未变（非停保码），按死亡事实装配
@@ -1351,8 +1360,9 @@ public partial class ArchiveProductionViewModel : ViewModelBase
                     .ResolveDeathReasonIfNeededAsync(_changeService, app, CancellationToken);
                 var stopReasonFallback = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
                     .ResolveStopReasonFallbackAsync(_changeService, app, CancellationToken);
+                var cancelTimeline = _serviceProvider.GetRequiredService<Services.Utilities.IBusinessTimelineService>();
                 var cancelFields = await Services.Domain.SocialAssistance.DestitutePrintDataBuilder
-                    .BuildSingleFieldsAsync(_standardConfigService, app, deathReason, stopReasonFallback, CancellationToken);
+                    .BuildSingleFieldsAsync(_standardConfigService, cancelTimeline, app, deathReason, stopReasonFallback, CancellationToken);
                 // 仅补 DESTITUTE_CANCEL_* 新键；共享键（APPLICANT_NAME/FAMILY_ADDRESS/DESTITUTE_SUPPORT_TYPE…）
                 // 制作中心已按各自口径装配（FAMILY_ADDRESS 等有 code/文本双语义），此处不覆盖，避免影响封面/告知书等其它模板。
                 foreach (var kv in cancelFields)
@@ -1552,7 +1562,8 @@ if (membersResult.HasValue)
             _fieldData[$"{FieldKeys.SUPPORTER_GENDER}_{suffix}"] = s.Gender ?? "";
             _fieldData[$"{FieldKeys.SUPPORTER_AGE}_{suffix}"] = s.Age?.ToString() ?? "";
             _fieldData[$"{FieldKeys.SUPPORTER_RELATION}_{suffix}"] = _dictCacheService.GetValue(DictionaryTypeCodes.FamilyRelationships, s.RelationshipToHead);
-            _fieldData[$"{FieldKeys.SUPPORTER_AMOUNT}_{suffix}"] = FormatDecimal(s.AnnualSupportFee);
+            _fieldData[$"{FieldKeys.SUPPORTER_AMOUNT}_{suffix}"] = FormatDecimal(
+                SupporterFeePolicy.EffectiveAnnual(s.IsSupportAbility, s.AnnualSupportFee));
             _fieldData[$"{FieldKeys.SUPPORTER_ABILITY}_{suffix}"] = s.IsSupportAbility ? "有" : "无";
             _fieldData[$"{FieldKeys.SUPPORTER_WORK}_{suffix}"] = s.WorkUnit ?? "";
             _fieldData[$"{FieldKeys.SUPPORTER_INCOME_SOURCE}_{suffix}"] = _dictCacheService.GetValue(DictionaryTypeCodes.IncomeSources, s.MainIncomeSource ?? "");
@@ -1578,7 +1589,8 @@ if (membersResult.HasValue)
             _fieldData[$"SUPPORTER_INCOME_{suffix}"] = s.MonthlyIncomeCapacity > 0 ? FormatDecimal(s.MonthlyIncomeCapacity) : "";
             _fieldData[$"SUPPORTER_ID_CARD_{suffix}"] = s.IdCard ?? "";
             _fieldData[$"SUPPORTER_PHONE_{suffix}"] = s.Phone ?? "";
-            _fieldData[$"SUPPORTER_AMOUNT_{suffix}"] = FormatDecimal(s.AnnualSupportFee);
+            _fieldData[$"SUPPORTER_AMOUNT_{suffix}"] = FormatDecimal(
+                SupporterFeePolicy.EffectiveAnnual(s.IsSupportAbility, s.AnnualSupportFee));
         }
 
         // 模板74（低收入审核确认表）赡养义务人合计：只统计赡养抚养扶养义务人
@@ -1694,6 +1706,10 @@ if (membersResult.HasValue)
             {
                 var supporterRel = _dictCacheService.GetValue(DictionaryTypeCodes.FamilyRelationships, s.RelationshipToHead);
                 var supporterInfo = $"{s.Name} {s.Gender ?? ""} {(s.Age ?? 0)}岁 {supporterRel}";
+                // 无赡养能力者仍逐人出承诺书，但赡养费显示 0（与共享 ArchiveFieldBuilder 同口径）。
+                var isAble = s.IsSupportAbility;
+                var monthlyFee = SupporterFeePolicy.EffectiveMonthly(isAble, s.MonthlySupportFee);
+                var annualFee = SupporterFeePolicy.EffectiveAnnual(isAble, s.AnnualSupportFee);
 
                 _supporterTableData.Add(new Dictionary<string, string>
                 {
@@ -1703,9 +1719,12 @@ if (membersResult.HasValue)
                     ["SUPPORTER_RELATION"] = supporterRel,
                     ["SUPPORTER_INFO"] = supporterInfo,
                     ["SPOUSE_INFO"] = spouseInfo,
-                    ["SUPPORT_FEE"] = s.MonthlySupportFee > 0 ? FormatDecimal(s.MonthlySupportFee) : "",
-                    ["SUPPORT_FEE_CHINESE"] = s.MonthlySupportFee > 0 ? ConvertToChineseAmount(s.MonthlySupportFee) : "",
-                    ["ANNUAL_SUPPORT_FEE"] = s.AnnualSupportFee > 0 ? FormatDecimal(s.AnnualSupportFee) : "",
+                    ["SUPPORT_FEE"] = !isAble ? SupporterFeePolicy.ZeroAmount
+                        : monthlyFee > 0 ? FormatDecimal(monthlyFee) : "",
+                    ["SUPPORT_FEE_CHINESE"] = !isAble ? SupporterFeePolicy.ZeroAmountChinese
+                        : monthlyFee > 0 ? ConvertToChineseAmount(monthlyFee) : "",
+                    ["ANNUAL_SUPPORT_FEE"] = !isAble ? SupporterFeePolicy.ZeroAmount
+                        : annualFee > 0 ? FormatDecimal(annualFee) : "",
                 });
             }
         }
@@ -2392,6 +2411,10 @@ _fieldData[$"SHARED_RELATION_{idx}"] = _dictCacheService.GetValue(DictionaryType
             {
                 var supporterRel = _dictCacheService.GetValue(DictionaryTypeCodes.FamilyRelationships, s.RelationshipToHead);
                 var supporterInfo = $"{s.Name} {s.Gender ?? ""} {(s.Age ?? 0)}岁 {supporterRel}";
+                // 无赡养能力者仍逐人出承诺书，但赡养费显示 0（与共享 ArchiveFieldBuilder 同口径）。
+                var isAble = s.IsSupportAbility;
+                var monthlyFee = SupporterFeePolicy.EffectiveMonthly(isAble, s.MonthlySupportFee);
+                var annualFee = SupporterFeePolicy.EffectiveAnnual(isAble, s.AnnualSupportFee);
 
                 _supporterTableData.Add(new Dictionary<string, string>
                 {
@@ -2401,9 +2424,12 @@ _fieldData[$"SHARED_RELATION_{idx}"] = _dictCacheService.GetValue(DictionaryType
                     ["SUPPORTER_RELATION"] = supporterRel,
                     ["SUPPORTER_INFO"] = supporterInfo,
                     ["SPOUSE_INFO"] = spouseInfo,
-                    ["SUPPORT_FEE"] = s.MonthlySupportFee > 0 ? FormatDecimal(s.MonthlySupportFee) : "",
-                    ["SUPPORT_FEE_CHINESE"] = s.MonthlySupportFee > 0 ? ConvertToChineseAmount(s.MonthlySupportFee) : "",
-                    ["ANNUAL_SUPPORT_FEE"] = s.AnnualSupportFee > 0 ? FormatDecimal(s.AnnualSupportFee) : "",
+                    ["SUPPORT_FEE"] = !isAble ? SupporterFeePolicy.ZeroAmount
+                        : monthlyFee > 0 ? FormatDecimal(monthlyFee) : "",
+                    ["SUPPORT_FEE_CHINESE"] = !isAble ? SupporterFeePolicy.ZeroAmountChinese
+                        : monthlyFee > 0 ? ConvertToChineseAmount(monthlyFee) : "",
+                    ["ANNUAL_SUPPORT_FEE"] = !isAble ? SupporterFeePolicy.ZeroAmount
+                        : annualFee > 0 ? FormatDecimal(annualFee) : "",
                 });
 
                 // 模板16（经济财产声明书）赡养人索引字段
@@ -2421,7 +2447,8 @@ _fieldData[$"SHARED_RELATION_{idx}"] = _dictCacheService.GetValue(DictionaryType
                     _fieldData[$"SUPPORTER_WORKPLACE_{idx}"] = s.WorkUnit ?? "";
                     _fieldData[$"SUPPORTER_ID_CARD_{idx}"] = s.IdCard ?? "";
                     _fieldData[$"SUPPORTER_PHONE_{idx}"] = s.Phone ?? "";
-                    _fieldData[$"SUPPORTER_AMOUNT_{idx}"] = FormatDecimal(s.AnnualSupportFee);
+                    _fieldData[$"SUPPORTER_AMOUNT_{idx}"] = FormatDecimal(
+                        SupporterFeePolicy.EffectiveAnnual(s.IsSupportAbility, s.AnnualSupportFee));
                     _fieldData[$"SUPPORTER_ABILITY_{idx}"] = s.IsSupportAbility ? "有" : "无";
                 }
             }

@@ -410,6 +410,22 @@ public static partial class FieldKeys
     public const string CAPABILITY_SELF_CARE_LEVEL = "CAPABILITY_SELF_CARE_LEVEL";  // 自理能力等级
     public const string CAPABILITY_ASSESSOR = "CAPABILITY_ASSESSOR";               // 评估人
     public const string CAPABILITY_REMARK = "CAPABILITY_REMARK";                   // 备注
+    // 生活自理能力评估报告（勾选结果）
+    public const string CAPABILITY_ITEM_1 = "CAPABILITY_ITEM_1";                   // 评估事项1 自主吃饭
+    public const string CAPABILITY_ITEM_2 = "CAPABILITY_ITEM_2";                   // 评估事项2 自主穿衣
+    public const string CAPABILITY_ITEM_3 = "CAPABILITY_ITEM_3";                   // 评估事项3 自主上下床
+    public const string CAPABILITY_ITEM_4 = "CAPABILITY_ITEM_4";                   // 评估事项4 自主如厕
+    public const string CAPABILITY_ITEM_5 = "CAPABILITY_ITEM_5";                   // 评估事项5 室内自主行走
+    public const string CAPABILITY_ITEM_6 = "CAPABILITY_ITEM_6";                   // 评估事项6 自主洗澡
+    public const string CAPABILITY_RESULT_1 = "CAPABILITY_RESULT_1";               // 评估结果1 具备生活自理能力
+    public const string CAPABILITY_RESULT_2 = "CAPABILITY_RESULT_2";               // 评估结果2 部分丧失生活自理能力
+    public const string CAPABILITY_RESULT_3 = "CAPABILITY_RESULT_3";               // 评估结果3 完全丧失生活自理能力
+
+    // 特困人员变更供养方式审批表（模板专属）
+    public const string DESTITUTE_SUPPORT_TYPE_BEFORE = "DESTITUTE_SUPPORT_TYPE_BEFORE"; // 原供养方式（变更前，纯文本：集中供养/分散供养）
+    public const string DESTITUTE_SUPPORT_CHANGE_REASON = "DESTITUTE_SUPPORT_CHANGE_REASON"; // 特困供养方式转变原因
+    public const string DESTITUTE_SUPPORT_CHANGE_APPROVAL_DATE = "DESTITUTE_SUPPORT_CHANGE_APPROVAL_DATE"; // 业务审批时间
+    public const string DESTITUTE_SUPPORT_CHANGE_EFFECTIVE_TEXT = "DESTITUTE_SUPPORT_CHANGE_EFFECTIVE_TEXT"; // 从...开始享受...待遇
 
     // 档案目录（模板22）
     public const string APPLICATION_NO = "APPLICATION_NO";                         // 申请编号

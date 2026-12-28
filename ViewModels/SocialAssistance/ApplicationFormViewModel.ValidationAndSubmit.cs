@@ -523,22 +523,27 @@ public partial class ApplicationFormViewModel
         // 保存失败时不导航（ExecuteAsync 捕获异常后 ErrorMessage 非空）
         if (ErrorMessage != null) return Result.Failure(ErrorCodes.VALIDATION_FAILED, ErrorMessage);
 
-        // 状态闭环：从资产核查任务进入并建档成功后，整户核查状态回写为 '2'（已建档），
-        // 使工作流"有报告未建档"清单真实清零（失败容忍，不阻断保存流程）
+        // 状态闭环：从资产核查任务进入并提交后，受保护/其他非停保分类回写为 '2'（已建档）；
+        // 停保类分类（如收入超标）不提前写终态，留待最终归档由 Core 按结果置为 '3'（不予认定）。
+        // 失败容忍，不阻断保存流程。
         if (AssetCheckData != null && AssetCheckData.Id > 0 && _applicationId > 0)
         {
-            try
+            var submitTargetStatus = AssetCheckOutcomeHelper.ResolveSubmitStatus(ClassificationResult);
+            if (submitTargetStatus != null)
             {
-                // [CT 豁免] 保存收尾：核查状态闭环回写必须完成，不响应页面离开
-                var statusResult = await _assetVerificationService.UpdateCheckStatusAsync(AssetCheckData.Id, AssetCheckStatusConstants.INCLUDED, CancellationToken.None);
-                if (statusResult.IsSuccess)
-                    _logger.LogBusiness("核查任务状态闭环: 已建档", ("AssetCheckId", AssetCheckData.Id), ("ApplicationId", _applicationId));
-                else
-                    _logger.Error($"回写核查状态'{AssetCheckStatusConstants.INCLUDED}'失败: {statusResult.Message}");
-            }
-            catch (Exception ex)
-            {
-                _logger.Error($"回写核查状态'{AssetCheckStatusConstants.INCLUDED}'异常: {ex.Message}");
+                try
+                {
+                    // [CT 豁免] 保存收尾：核查状态闭环回写必须完成，不响应页面离开
+                    var statusResult = await _assetVerificationService.UpdateCheckStatusAsync(AssetCheckData.Id, submitTargetStatus, CancellationToken.None);
+                    if (statusResult.IsSuccess)
+                        _logger.LogBusiness("核查任务状态闭环: 已建档", ("AssetCheckId", AssetCheckData.Id), ("ApplicationId", _applicationId));
+                    else
+                        _logger.Error($"回写核查状态'{submitTargetStatus}'失败: {statusResult.Message}");
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error($"回写核查状态'{submitTargetStatus}'异常: {ex.Message}");
+                }
             }
         }
 

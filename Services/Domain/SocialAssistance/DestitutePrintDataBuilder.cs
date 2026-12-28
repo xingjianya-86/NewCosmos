@@ -1,7 +1,9 @@
 using NewCosmos.Constants;
 using NewCosmos.Helpers;
+using NewCosmos.Models.Enums;
 using NewCosmos.Services.Domain.ChangeManagement;
 using NewCosmos.Services.System;
+using NewCosmos.Services.Utilities;
 using Globalization = global::System.Globalization;
 using ApplicationEntity = NewCosmos.Models.Entities.Application;
 
@@ -23,11 +25,11 @@ public static class DestitutePrintDataBuilder
     /// deathReason：最近一次户主死亡整户停止记录的死亡原因（仅停发原因为空或「户主死亡」时用于补全，可为 null）。
     /// </summary>
     public static async Task<Dictionary<string, string>> BuildSingleFieldsAsync(
-        IStandardConfigService standardConfig, ApplicationEntity app,
+        IStandardConfigService standardConfig, IBusinessTimelineService timelineService, ApplicationEntity app,
         string? deathReason = null, string? stopReasonFallback = null, CancellationToken ct = default)
     {
         var annual = await ComputeAnnualGuaranteeAmountAsync(standardConfig, app, ct);
-        return BuildSingleFields(app, deathReason, stopReasonFallback, annual);
+        return BuildSingleFields(app, deathReason, stopReasonFallback, annual, timelineService);
     }
 
     /// <summary>
@@ -84,8 +86,20 @@ public static class DestitutePrintDataBuilder
     /// 传 null（如标准配置缺失）时年保障金额留空，不打印推测值。
     /// </summary>
     public static Dictionary<string, string> BuildSingleFields(
-        ApplicationEntity app, string? deathReason, string? stopReasonFallback, decimal? annualGuaranteeAmount)
+        ApplicationEntity app, string? deathReason, string? stopReasonFallback, decimal? annualGuaranteeAmount,
+        IBusinessTimelineService timelineService)
     {
+        DateTime? stopDate = app.StopDate == default ? null : app.StopDate;
+        var businessYear = 0;
+        var businessMonth = 0;
+        if (stopDate.HasValue)
+        {
+            // 与月报/渐退期同源：按 B 线业务月（不是日历月）确定停发生效日。
+            var business = timelineService.GetTimelineForDate(stopDate.Value, TimelineType.BusinessProcess);
+            businessYear = business.Year;
+            businessMonth = business.Month;
+        }
+
         return new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [FieldKeys.APPLICANT_NAME] = app.ApplicantName,
@@ -97,7 +111,7 @@ public static class DestitutePrintDataBuilder
             [FieldKeys.DESTITUTE_CANCEL_ANNUAL_AMOUNT] = annualGuaranteeAmount.HasValue ? FormatAmount(annualGuaranteeAmount.Value) : string.Empty,
             [FieldKeys.DESTITUTE_CANCEL_STOP_REASON] = DestituteStopReason.BuildReasonText(app.StopReason, deathReason, stopReasonFallback),
             [FieldKeys.DESTITUTE_CANCEL_STOP_TIME] = DestituteStopReason.BuildStopTimeSentence(
-                app.StopDate, app.DestituteSupportType, app.ClassificationResult),
+                stopDate, app.DestituteSupportType, app.ClassificationResult, businessYear, businessMonth),
             [FieldKeys.DESTITUTE_CANCEL_APPROVAL_DATE] = FormatDate(app.StopDate)
         };
     }

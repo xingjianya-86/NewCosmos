@@ -1114,6 +1114,22 @@ public partial class ChangeService
             }
         }
 
+        // 7.5 复制能力评估（特困人员生活自理能力评估报告/照料护理费依赖新档评估记录）
+        var capCopySql = @"INSERT INTO nc_biz_capability_assessments
+            (application_id, assessment_date, assessor_name,
+             eating, dressing, getting_in_out_bed, using_toilet, indoor_walking, bathing,
+             completed_items, self_care_level, care_level, remark, created_at, updated_at)
+            SELECT $1, assessment_date, assessor_name,
+                   eating, dressing, getting_in_out_bed, using_toilet, indoor_walking, bathing,
+                   completed_items, self_care_level, care_level, remark, NOW(), NOW()
+              FROM nc_biz_capability_assessments
+             WHERE application_id = $2 AND deleted_at IS NULL;";
+        var capCopyResult = await _db.ExecuteNonQueryAsync(capCopySql, ct, newApplicationId, sourceApplicationId);
+        if (capCopyResult.IsFailure)
+            return Result.Failure<(long, Dictionary<long, long>)>(
+                capCopyResult.ErrorCode ?? ErrorCodes.DB_QUERY_ERROR,
+                capCopyResult.Message ?? "复制能力评估失败");
+
         // 8. 应用覆盖字段（经济复核结果等）：UPDATE 新档案
         if (applyOverrides != null)
         {

@@ -219,6 +219,10 @@ public partial class ChangeViewModel : ViewModelBase
     [ObservableProperty]
     private bool _canChangeHead;
 
+    /// <summary>变更供养机构入口是否可用（仅当前库在保特困供养人员档案）</summary>
+    [ObservableProperty]
+    private bool _canChangeSupport;
+
     /// <summary>户主死亡变更副标题（单人户=整户停止无继承人；多人口=选新户主建新档）</summary>
     [ObservableProperty]
     private string _householdDeathSubtitle = "户主死亡，整户停止，选择新户主建立新档案";
@@ -749,6 +753,10 @@ public partial class ChangeViewModel : ViewModelBase
         var singlePerson = FamilySize <= 1;
         CanChangeMember = !IsApplicationStopped && !singlePerson;
         CanChangeHead = !IsApplicationStopped && !singlePerson;
+        // 当前库档案与导入库档案（尚未建档、ApplicationId=0）均显示入口：
+        // 导入库特困对象点击后由 NavigateToSupportChangeAsync 先自动建档并进入数据补全。
+        CanChangeSupport = !IsApplicationStopped
+            && ClassificationConstants.IsCodeDestitute(CurrentClassification);
         HouseholdDeathSubtitle = singlePerson
             ? "户主死亡，整户停止（单人户无继承人）"
             : "户主死亡，整户停止，选择新户主建立新档案";
@@ -871,6 +879,9 @@ public partial class ChangeViewModel : ViewModelBase
 
                 HasSelectedApplication = true;
                 IsNoArchiveHintVisible = false;
+
+                // 先按分类/状态刷新入口可用性（家庭成员加载失败也不致隐藏特困变更供养机构入口）
+                RebuildChangeOptionAvailability();
 
                 // 家庭人数实读家庭成员计数（不再取数据库 family_size 值）
                 await LoadFamilyMemberSummaryAsync(applicationId);
@@ -1138,6 +1149,37 @@ public partial class ChangeViewModel : ViewModelBase
 
         _logger.LogBusiness("导航到户主变更", ("ApplicationId", ApplicationId));
         await NavigateToPageAsync<Pages.ChangeManagement.HeadChangePage, long>(ApplicationId);
+    }
+
+    /// <summary>
+    /// 导航到变更供养机构页面（特困人员变更供养方式/机构，停旧建新）。
+    /// 导入库建档档案未补全时先进入数据补全模式；仅特困供养人员可办理。
+    /// </summary>
+    [RelayCommand]
+    private async Task NavigateToSupportChangeAsync()
+    {
+        if (!await EnsureChangeManagePermissionAsync()) return;
+        if (!await EnsureApplicationSelectedAsync()) return;
+        if (!await PrepareForChangeAsync()) return;
+        if (!await EnsureValidApplicationIdAsync()) return;
+        if (!await EnsureChangeableStatusAsync()) return;
+
+        if (!ClassificationConstants.IsCodeDestitute(CurrentClassification))
+        {
+            await ShowTipAsync("仅特困供养人员可以办理变更供养机构");
+            return;
+        }
+
+        if (await NeedsCompletionAsync())
+        {
+            _logger.LogBusiness("导航到数据补全（变更供养机构前置）", ("ApplicationId", ApplicationId));
+            await NavigateToPageAsync<Pages.SocialAssistance.ApplicationFormPage, FormPageParameter>(
+                new FormPageParameter(FormOperationMode.Completion, ApplicationId));
+            return;
+        }
+
+        _logger.LogBusiness("导航到变更供养机构", ("ApplicationId", ApplicationId));
+        await NavigateToPageAsync<Pages.ChangeManagement.SupportChangePage, long>(ApplicationId);
     }
 
     /// <summary>

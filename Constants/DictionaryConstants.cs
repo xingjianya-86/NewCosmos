@@ -242,6 +242,12 @@ public static class DictionaryConstants
         /// 按 change_type 收窄取数——复用会让变更历史显示成「核验停止」、告知书停止场景依据错位。
         /// </summary>
         public const string HOUSEHOLD_MOVE_OUT = "HouseholdMoveOut";
+
+        /// <summary>
+        /// 特困人员变更供养方式/变更供养机构（停旧建新，审批表+评估报告+新协议）。
+        /// 与其它 reason_type 独立，避免“最近一条”取数误读。
+        /// </summary>
+        public const string DESTITUTE_SUPPORT_CHANGE = "DestituteSupportChange";
     }
 
     /// <summary>

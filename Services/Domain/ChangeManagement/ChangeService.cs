@@ -542,6 +542,14 @@ public interface IChangeService
     Task<Result<ChangeResult>> ExecuteHouseholdDeathAsync(HouseholdDeathContext context, CancellationToken ct = default);
 
     /// <summary>
+    /// 特困人员变更供养方式/变更供养机构（停旧建新：旧档停止，新档承载新供养方式/机构并重算分类与保障金）
+    /// </summary>
+    Task<Result<ChangeResult>> ExecuteDestituteSupportChangeAsync(DestituteSupportChangeContext context, CancellationToken ct = default);
+
+    /// <summary>按新档ID取最近一条特困变更供养方式记录（审批表/评估报告/协议字段装配用；无则 null）。</summary>
+    Task<Result<DestituteSupportChangeRecord?>> GetDestituteSupportChangeAsync(long newApplicationId, CancellationToken ct = default);
+
+    /// <summary>
     /// 获取变更历史（按变更时间倒序，最多 200 条）
     /// </summary>
     Task<Result<List<ChangeRecord>>> GetChangeHistoryAsync(long applicationId, CancellationToken ct = default);
@@ -677,6 +685,7 @@ public class ChangeRecord
         DictionaryConstants.ChangeType.CLASSIFIED_SUBSIDY_ADD => "分类施保增加",
         DictionaryConstants.ChangeType.VERIFY_STOP => "核验停止",
         DictionaryConstants.ChangeType.HOUSEHOLD_MOVE_OUT => "整户停保（户籍迁出）",
+        DictionaryConstants.ChangeType.DESTITUTE_SUPPORT_CHANGE => "变更供养机构",
         _ => ChangeType
     };
 
