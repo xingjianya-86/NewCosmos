@@ -42,11 +42,13 @@ public partial class ElderlyCertificationDetailViewModel : ViewModelBase
     [ObservableProperty]
     private bool _canManage;
 
+    /// <summary>认证状态下拉当前项（显示名，须与 CertStatusOptions 一致；保存时转回 Key）。</summary>
     [ObservableProperty]
-    private string _certStatus = ElderlyCertificationConstants.CertStatusPending;
+    private string _certStatus = string.Empty;
 
+    /// <summary>认证方式下拉当前项（显示名，须与 VerifyMethodOptions 一致；保存时转回 Key）。</summary>
     [ObservableProperty]
-    private string _verifyMethod = ElderlyCertificationConstants.VerifyMethodFace;
+    private string _verifyMethod = string.Empty;
 
     [ObservableProperty]
     private string _verifiedAt = string.Empty;
@@ -71,6 +73,8 @@ public partial class ElderlyCertificationDetailViewModel : ViewModelBase
 
     private readonly Dictionary<string, string> _certStatusLabelToKey = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _verifyMethodLabelToKey = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _certStatusKeyToLabel = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _verifyMethodKeyToLabel = new(StringComparer.Ordinal);
 
     /// <summary>凭证列表（含缩略图；PhotoData 转 ImageSource 后不再重复持有原始字节）。</summary>
     public ObservableCollection<ElderlyCertEvidenceItem> EvidenceItems { get; } = new();
@@ -115,12 +119,18 @@ public partial class ElderlyCertificationDetailViewModel : ViewModelBase
         {
             CertStatusOptions.Add(option.Name);
             _certStatusLabelToKey[option.Name] = option.Key;
+            _certStatusKeyToLabel[option.Key] = option.Name;
         }
         foreach (var option in ElderlyCertificationConstants.VerifyMethodOptions)
         {
             VerifyMethodOptions.Add(option.Name);
             _verifyMethodLabelToKey[option.Name] = option.Key;
+            _verifyMethodKeyToLabel[option.Key] = option.Name;
         }
+
+        // Picker 的 ItemsSource 是显示名，SelectedItem 也必须用显示名（用英文 Key 会选不中而显示空白）。
+        CertStatus = _certStatusKeyToLabel[ElderlyCertificationConstants.CertStatusPending];
+        VerifyMethod = _verifyMethodKeyToLabel[ElderlyCertificationConstants.VerifyMethodFace];
     }
 
     /// <summary>导航参数入口（仅经 NavigateToPageAsync 单一通道调用）。</summary>
@@ -172,11 +182,12 @@ public partial class ElderlyCertificationDetailViewModel : ViewModelBase
             CertTask = taskResult.Value;
             Title = $"{CertTask.Name} · 认证详情";
 
-            // 结果表单回填（与 Web 详情抽屉同字段）
-            CertStatus = CertTask.CertStatus;
-            VerifyMethod = string.IsNullOrWhiteSpace(CertTask.VerifyMethod)
-                ? ElderlyCertificationConstants.VerifyMethodFace
-                : CertTask.VerifyMethod;
+            // 结果表单回填（与 Web 详情抽屉同字段）。Picker 选项是中文显示名，需先把 Key 转回显示名；
+            // 未知状态留空由用户明确选择，避免把异常数据静默当成「待核查」保存。
+            CertStatus = _certStatusKeyToLabel.GetValueOrDefault(CertTask.CertStatus, string.Empty);
+            VerifyMethod = _verifyMethodKeyToLabel.GetValueOrDefault(
+                CertTask.VerifyMethod ?? string.Empty,
+                _verifyMethodKeyToLabel[ElderlyCertificationConstants.VerifyMethodFace]);
             VerifiedAt = CertTask.VerifiedAt?.ToString("yyyy-MM-dd") ?? string.Empty;
             VerifiedBy = CertTask.VerifiedBy ?? string.Empty;
             ResultNote = CertTask.ResultNote ?? string.Empty;
