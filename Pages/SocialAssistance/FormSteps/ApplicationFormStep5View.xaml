@@ -23,8 +23,9 @@
         <VerticalStackLayout Spacing="16"
                              IsVisible="{Binding IsRemoteAssistance, Converter={StaticResource BoolToInverseConverter}}">
 
-        <!-- 分类判定按钮 -->
-        <Border Style="{StaticResource CardBorder}" Margin="0,4">
+        <!-- 分类判定按钮（档案查看模式隐藏，改为只读展示下方判定结果/享受金额） -->
+        <Border Style="{StaticResource CardBorder}" Margin="0,4"
+                IsVisible="{Binding IsViewMode, Converter={StaticResource BoolToInverseConverter}}">
             <Border.Shadow>
                 <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
             </Border.Shadow>
@@ -203,12 +204,12 @@
                 <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
             </Border.Shadow>
             <VerticalStackLayout Spacing="10">
-                <Label Text="判定结果" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                <Label Text="{Binding ClassificationResultCardTitle}" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                 <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                 
                 <!-- 分类结果 -->
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" RowSpacing="8">
-                    <Label Text="分类结果" Style="{StaticResource FormFieldLabelStyle}" VerticalOptions="Center"/>
+                    <Label Text="{Binding ClassificationResultLabel}" Style="{StaticResource FormFieldLabelStyle}" VerticalOptions="Center"/>
                     <Label Grid.Column="1" Text="{Binding ClassificationDescription}" 
                            FontSize="20" FontAttributes="Bold" TextColor="{StaticResource Primary}" VerticalOptions="Center"/>
                 </Grid>
@@ -254,7 +255,7 @@
                         <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
                     </Border.Shadow>
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="保障金额" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
+                        <Label Text="{Binding GuaranteeAmountSectionTitle}" Style="{StaticResource SectionTitleLabel}" Margin="0"/>
                         <BoxView HeightRequest="1" BackgroundColor="{StaticResource Gray200}"/>
                         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="16">
                             <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
@@ -359,7 +360,7 @@
 
                 <!-- 判定依据 -->
                 <Border Style="{StaticResource CardBorder}" Margin="0,4"
-                        IsVisible="{Binding IsClassificationDone}">
+                        IsVisible="{Binding IsDeterminationBasisCardVisible}">
             <Border.Shadow>
                 <Shadow Brush="{StaticResource ShadowLight}" Offset="0,2" Radius="6" Opacity="0.15"/>
             </Border.Shadow>

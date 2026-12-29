@@ -1115,6 +1115,13 @@ public partial class ApplicationFormViewModel
                     IsClassificationDone = true;
                 }
 
+                // 档案查看模式：已落库的分类结果/保障金额作为只读事实直接呈现（与 Web hasResult 同口径），
+                // 否则 Step5 的结果卡片全部隐藏、只剩空的「分类判定」标题。
+                if (IsViewMode && !string.IsNullOrEmpty(ClassificationResult))
+                {
+                    IsClassificationDone = true;
+                }
+
                 // 通知模式相关属性刷新（OperationMode 变化后依赖属性需手动通知）
                 NotifyModeDependentProperties();
 

@@ -17,8 +17,9 @@
     <!-- Step5（手机版）：分类认定 — 单列堆叠 -->
     <VerticalStackLayout Spacing="14">
 
-        <!-- 分类判定 -->
-        <Border Style="{StaticResource MobileCard}">
+        <!-- 分类判定（档案查看模式隐藏，改为只读展示下方判定结果/享受金额） -->
+        <Border Style="{StaticResource MobileCard}"
+                IsVisible="{Binding IsViewMode, Converter={StaticResource BoolToInverseConverter}}">
             <VerticalStackLayout Spacing="10">
                 <Label Text="分类判定" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -191,10 +192,10 @@
         <!-- 判定结果 -->
         <Border Style="{StaticResource MobileCard}" IsVisible="{Binding IsClassificationDone}">
             <VerticalStackLayout Spacing="10">
-                <Label Text="判定结果" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                <Label Text="{Binding ClassificationResultCardTitle}" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
                 <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="分类结果" Style="{StaticResource MobileFormFieldLabel}"/>
+                    <Label Text="{Binding ClassificationResultLabel}" Style="{StaticResource MobileFormFieldLabel}"/>
                     <Label Text="{Binding ClassificationDescription}" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource MobilePrimary}"/>
                 </VerticalStackLayout>
                 <HorizontalStackLayout Spacing="8">
@@ -226,7 +227,7 @@
                 <!-- 保障金额 -->
                 <Border Style="{StaticResource MobileCard}" Margin="0,4">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="保障金额" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
+                        <Label Text="{Binding GuaranteeAmountSectionTitle}" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
                         <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>
                         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="12">
                             <VerticalStackLayout Spacing="4" HorizontalOptions="Center">
@@ -318,7 +319,7 @@
         </Border>
 
         <!-- 判定依据 -->
-        <Border Style="{StaticResource MobileCard}" IsVisible="{Binding IsClassificationDone}">
+        <Border Style="{StaticResource MobileCard}" IsVisible="{Binding IsDeterminationBasisCardVisible}">
             <VerticalStackLayout Spacing="10">
                 <Label Text="判定依据" Style="{StaticResource MobileSectionTitle}" Margin="0"/>
                 <BoxView Style="{StaticResource MobileDivider}" Margin="0"/>

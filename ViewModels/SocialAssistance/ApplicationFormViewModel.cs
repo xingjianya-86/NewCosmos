@@ -1053,6 +1053,7 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     [NotifyPropertyChangedFor(nameof(IsClassificationLocked))]
     [NotifyPropertyChangedFor(nameof(SubmitDisabledReason))]
     [NotifyPropertyChangedFor(nameof(CanResetClassification))]
+    [NotifyPropertyChangedFor(nameof(IsDeterminationBasisCardVisible))]
     private bool _isClassificationDone;
 
     /// <summary>
@@ -1062,13 +1063,29 @@ public partial class ApplicationFormViewModel : FormViewModelBase
     public string SubmitDisabledReason =>
         IsSubmitVisible && !IsClassificationDone ? "请先完成「分类判定」，之后才能提交" : string.Empty;
 
-    /// <summary>「重新判定」按钮可见 = 已判定且非一事一议档案（审议分类禁止重置清空）</summary>
-    public bool CanResetClassification => IsClassificationDone && !_isSpecialApproval;
+    /// <summary>「重新判定」按钮可见 = 已判定、非一事一议且非查看模式（档案查看只读，不暴露判定入口）</summary>
+    public bool CanResetClassification => IsClassificationDone && !_isSpecialApproval && !IsViewMode;
+
+    /// <summary>判定依据卡片可见 = 已判定且存在依据或明细（查看模式下无依据时隐藏空卡片）</summary>
+    public bool IsDeterminationBasisCardVisible =>
+        IsClassificationDone
+        && (!string.IsNullOrWhiteSpace(DeterminationBasis) || DeterminationDetails.Count > 0);
+
+    /// <summary>Step5 结果卡片标题：查看模式强调「当前享受情况」，编辑/判定模式为「判定结果」</summary>
+    public string ClassificationResultCardTitle => IsViewMode ? "当前享受情况" : "判定结果";
+
+    /// <summary>分类结果字段名：查看模式显示「享受类别」</summary>
+    public string ClassificationResultLabel => IsViewMode ? "享受类别" : "分类结果";
+
+    /// <summary>金额区域标题：查看模式显示「享受金额」</summary>
+    public string GuaranteeAmountSectionTitle => IsViewMode ? "享受金额" : "保障金额";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeterminationBasisCardVisible))]
     private string _determinationBasis = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeterminationBasisCardVisible))]
     private ObservableCollection<string> _determinationDetails = new();
 
     [ObservableProperty]
@@ -1290,6 +1307,11 @@ public partial class ApplicationFormViewModel : FormViewModelBase
         OnPropertyChanged(nameof(IsStep2Editable));
         OnPropertyChanged(nameof(IsEconomyEditable));
         OnPropertyChanged(nameof(IsClassificationLocked));
+        OnPropertyChanged(nameof(CanResetClassification));
+        OnPropertyChanged(nameof(IsDeterminationBasisCardVisible));
+        OnPropertyChanged(nameof(ClassificationResultCardTitle));
+        OnPropertyChanged(nameof(ClassificationResultLabel));
+        OnPropertyChanged(nameof(GuaranteeAmountSectionTitle));
         OnPropertyChanged(nameof(IsApplicantIdentityLocked));
     }
 
