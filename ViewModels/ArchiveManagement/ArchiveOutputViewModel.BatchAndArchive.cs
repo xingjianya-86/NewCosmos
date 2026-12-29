@@ -1388,6 +1388,29 @@ public partial class ArchiveOutputViewModel
                 if (app != null)
                 {
                     var reviewArchive = app.OriginalApplicationId > 0;
+
+                    // 特困变更供养方式新档：目录/卷号时间轴锚定业务审批时间（与审核确认表档案生效时间同口径）
+                    try
+                    {
+                        var changeService = _serviceProvider.GetRequiredService<IChangeService>();
+                        var supportChangeResult = await changeService.GetDestituteSupportChangeAsync(
+                            PrintNavigationData.BusinessId.Value, CancellationToken);
+                        if (supportChangeResult.IsSuccess
+                            && supportChangeResult.Value is { ApprovalDate: var approvalDate }
+                            && approvalDate != default)
+                        {
+                            return (approvalDate.Date, reviewArchive);
+                        }
+                        if (supportChangeResult.IsFailure)
+                        {
+                            _logger.Warn($"目录卷号锚定读取特困变更供养方式记录失败，按原锚点计算: {supportChangeResult.Message}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn($"目录卷号锚定读取特困变更供养方式记录异常，按原锚点计算: {ex.Message}");
+                    }
+
                     var applicationDate = ArchiveAnchorHelper.ResolveApplicationDate(app);
 
                     // 读取入户调查日期（业务锚点判定用；读取失败按受理锚点计算，不阻断卷号）

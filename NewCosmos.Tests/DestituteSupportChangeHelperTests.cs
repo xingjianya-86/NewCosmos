@@ -57,11 +57,11 @@ public class DestituteSupportChangeHelperTests
     }
 
     [Fact]
-    public void 评估事项_方框选择格式()
+    public void 评估事项_事项名称后直接勾选框()
     {
-        Assert.Equal("自主吃饭：☑能 □不能", DestituteSupportChangeHelper.AssessmentItemText("自主吃饭", 1));
-        Assert.Equal("自主吃饭：□能 ☑不能", DestituteSupportChangeHelper.AssessmentItemText("自主吃饭", 0));
-        Assert.Equal("自主洗澡：☑能 □不能", DestituteSupportChangeHelper.AssessmentItemText("自主洗澡", 1));
+        Assert.Equal("自主吃饭☑", DestituteSupportChangeHelper.AssessmentItemText("自主吃饭", 1));
+        Assert.Equal("自主吃饭□", DestituteSupportChangeHelper.AssessmentItemText("自主吃饭", 0));
+        Assert.Equal("自主洗澡☑", DestituteSupportChangeHelper.AssessmentItemText("自主洗澡", 1));
     }
 
     [Theory]
@@ -74,9 +74,9 @@ public class DestituteSupportChangeHelperTests
     public void 评估结果_按能完成项数三选一(int completed, bool full, bool partial, bool completeLoss)
     {
         var r = DestituteSupportChangeHelper.BuildAssessmentResultTexts(completed);
-        Assert.Equal($"{(full ? "☑" : "□")}具备生活自理能力", r.Result1);
-        Assert.Equal($"{(partial ? "☑" : "□")}部分丧失生活自理能力", r.Result2);
-        Assert.Equal($"{(completeLoss ? "☑" : "□")}完全丧失生活自理能力", r.Result3);
+        Assert.Equal($"{(full ? "☑" : "□")}自理", r.Result1);
+        Assert.Equal($"{(partial ? "☑" : "□")}半自理", r.Result2);
+        Assert.Equal($"{(completeLoss ? "☑" : "□")}不能自理", r.Result3);
     }
 
     [Fact]
