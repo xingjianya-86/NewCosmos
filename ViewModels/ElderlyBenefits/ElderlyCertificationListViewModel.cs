@@ -372,6 +372,47 @@ public partial class ElderlyCertificationListViewModel : PagedSearchViewModelBas
         await _dialogService.DisplayAlertAsync("提示", $"名单已刷新，本次新增 {result.Value} 人", "确定");
     }
 
+    [RelayCommand]
+    private async Task SyncDeceasedAsync()
+    {
+        if (!CanManage)
+        {
+            await _dialogService.DisplayAlertAsync("无权限", "当前账号没有高龄编辑权限，不能同步已去世人员", "确定");
+            return;
+        }
+        if (SelectedCampaign == null)
+        {
+            await _dialogService.DisplayAlertAsync("提示", "请先选择认证批次", "确定");
+            return;
+        }
+
+        var confirm = await _dialogService.DisplayAlertAsync(
+            "同步已去世人员",
+            $"将在“已退出高龄”且停发原因为“去世”的档案中检索 {SelectedCampaign.DisplayName} 名单。认证状态为“待核查”的匹配人员将自动改为“已去世”并回填死亡日期；已通过、已停发等已有结论的人员不会改动。",
+            "开始同步", "取消");
+        if (!confirm) return;
+
+        var result = await _certificationService.SyncDeceasedFromStoppedArchivesAsync(
+            SelectedCampaign.Id, App.CurrentUserName, CancellationToken);
+        if (result.IsFailure)
+        {
+            await _dialogService.DisplayAlertAsync("同步失败", UserFriendlyMessages.Get(result.ErrorCode!, result.Message), "确定");
+            return;
+        }
+
+        await LoadDataAsync();
+        await LoadStatsAsync();
+        var value = result.Value;
+        var names = value.UpdatedNames.Count > 0
+            ? "：" + string.Join("、", value.UpdatedNames.Take(20)) + (value.UpdatedNames.Count > 20 ? " 等" : string.Empty)
+            : string.Empty;
+        var skipped = value.Skipped > 0 ? $"，跳过 {value.Skipped} 人（非待核查状态）" : string.Empty;
+        await _dialogService.DisplayAlertAsync(
+            "同步完成",
+            $"检索到匹配人员 {value.Matched} 人，已更新为“已去世” {value.Updated} 人{names}{skipped}",
+            "确定");
+    }
+
     /// <summary>
     /// 信息变更入口：改走档案补全页承载录入（合同 §6），保存时按白名单字段 diff 提交 Pending 变更单。
     /// 权限 ELDERLY_EDIT；名册未建档（ApplicationId 为空）先补建档 —— 合同 §4.1 只有已确认档案可写。

@@ -56,7 +56,7 @@
                                 ItemDisplayBinding="{Binding DisplayName, x:DataType=ent:ElderlyCertCampaign}"
                                 SelectedItem="{Binding SelectedCampaign}"
                                 HeightRequest="44" FontSize="14"/>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
                             <Button Grid.Row="0" Grid.Column="0" Text="新建任务" HeightRequest="40" FontSize="14" CornerRadius="8"
                                     BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
                                     Command="{Binding CreateCampaignCommand}" IsEnabled="{Binding CanManage}"/>
@@ -75,6 +75,9 @@
                             <Button Grid.Row="2" Grid.Column="1" Text="信息变更" HeightRequest="40" FontSize="14" CornerRadius="8"
                                     BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
                                     Command="{Binding OpenInfoChangeListCommand}" IsEnabled="{Binding CanView}"/>
+                            <Button Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Text="同步已去世人员" HeightRequest="40" FontSize="14" CornerRadius="8"
+                                    BackgroundColor="{StaticResource MobilePrimarySoft}" TextColor="{StaticResource MobilePrimaryDark}"
+                                    Command="{Binding SyncDeceasedCommand}" IsEnabled="{Binding CanManage}"/>
                         </Grid>
                         <Label Text="{Binding CampaignInfo}" FontSize="13" TextColor="{StaticResource MobileTextTertiary}" LineBreakMode="WordWrap"/>
                     </VerticalStackLayout>

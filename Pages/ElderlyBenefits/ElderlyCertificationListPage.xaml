@@ -171,17 +171,20 @@
                             IsEnabled="{Binding CanManage}" HeightRequest="44"/>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                     <Label Grid.Column="0" Text="{Binding CampaignInfo}" FontSize="14"
                            TextColor="{StaticResource TextSecondary}" VerticalOptions="Center"
                            LineBreakMode="TailTruncation"/>
                     <Button Grid.Column="1" Text="停发预览" Style="{StaticResource ButtonSmall}"
                             Command="{Binding OpenStopPreviewCommand}"
                             IsEnabled="{Binding CanView}"/>
-                    <Button Grid.Column="2" Text="报表" Style="{StaticResource ButtonSmall}"
+                    <Button Grid.Column="2" Text="同步已去世" Style="{StaticResource ButtonSmall}"
+                            Command="{Binding SyncDeceasedCommand}"
+                            IsEnabled="{Binding CanManage}"/>
+                    <Button Grid.Column="3" Text="报表" Style="{StaticResource ButtonSmall}"
                             Command="{Binding OpenReportCommand}"
                             IsEnabled="{Binding CanView}"/>
-                    <Button Grid.Column="3" Text="变更审批" Style="{StaticResource ButtonSmall}"
+                    <Button Grid.Column="4" Text="变更审批" Style="{StaticResource ButtonSmall}"
                             Command="{Binding OpenInfoChangeListCommand}"
                             IsEnabled="{Binding CanView}"/>
                 </Grid>

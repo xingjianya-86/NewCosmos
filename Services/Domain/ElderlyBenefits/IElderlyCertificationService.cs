@@ -32,6 +32,14 @@ public interface IElderlyCertificationService
     /// </summary>
     Task<Result<int>> GenerateRosterAsync(long campaignId, string operatorName, CancellationToken ct = default);
 
+    /// <summary>
+    /// 在当前批次名单中自动标记已去世人员：从已退出高龄（status=Stopped 且 stop_reason=DECEASED）的档案
+    /// 按身份证号检索匹配，仅把认证状态为“待核查”的任务改为“已去世”并回填死亡日期；
+    /// 已有结论（已通过/已停发/已去世等）不改动。返回命中/更新/跳过人数。
+    /// </summary>
+    Task<Result<ElderlyCertDeceasedSyncResult>> SyncDeceasedFromStoppedArchivesAsync(
+        long campaignId, string operatorName, CancellationToken ct = default);
+
     /// <summary>名单分页（关键字、认证状态、凭证状态）。</summary>
     Task<Result<PagedResult<ElderlyCertTask>>> GetTasksPagedAsync(
         long campaignId,

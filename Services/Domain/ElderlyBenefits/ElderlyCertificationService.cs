@@ -316,6 +316,109 @@ public class ElderlyCertificationService : BaseService, IElderlyCertificationSer
         }
     }
 
+    public async Task<Result<ElderlyCertDeceasedSyncResult>> SyncDeceasedFromStoppedArchivesAsync(
+        long campaignId, string operatorName, CancellationToken ct = default)
+    {
+        try
+        {
+            await using var tx = await _db.BeginTransactionScopeAsync(ct);
+
+            // 已退出高龄且停发原因为去世的档案：按身份证取最新一条（优先有死亡日期/实际停发日期的）
+            const string candidateSql = @"
+                WITH dead AS (
+                    SELECT DISTINCT ON (id_card)
+                           id_card,
+                           COALESCE(death_date, actual_stop_date, stopped_at::date, updated_at::date) AS death_date
+                    FROM nc_biz_elderly_applications
+                    WHERE deleted_at IS NULL
+                      AND status = $1
+                      AND stop_reason = $2
+                    ORDER BY id_card,
+                             COALESCE(death_date, actual_stop_date, stopped_at::date, updated_at::date) DESC NULLS LAST,
+                             id DESC
+                )
+                SELECT t.id AS task_id, t.name, t.cert_status, d.death_date
+                FROM nc_biz_elderly_cert_tasks t
+                JOIN dead d ON d.id_card = t.id_card
+                WHERE t.campaign_id = $3 AND t.deleted_at IS NULL
+                ORDER BY t.name, t.id";
+            var candidateResult = await _db.QueryAsync<ElderlyCertDeceasedCandidate>(candidateSql, ct,
+                ElderlyBenefitConstants.StatusStopped,
+                ElderlyBenefitConstants.StopReasonDeceased,
+                campaignId);
+            if (candidateResult.IsFailure)
+                return Result.Failure<ElderlyCertDeceasedSyncResult>(
+                    candidateResult.ErrorCode!, candidateResult.Message!);
+
+            var candidates = candidateResult.Value ?? new List<ElderlyCertDeceasedCandidate>();
+            var toUpdate = candidates
+                .Where(c => c.CertStatus == ElderlyCertificationConstants.CertStatusPending)
+                .ToList();
+
+            var updatedRows = new List<ElderlyCertDeceasedCandidate>();
+            if (toUpdate.Count > 0)
+            {
+                const string updateSql = @"
+                    UPDATE nc_biz_elderly_cert_tasks t
+                    SET cert_status = $3,
+                        death_date = COALESCE(t.death_date, v.death_date),
+                        result_note = CASE WHEN COALESCE(t.result_note, '') = '' THEN $4 ELSE t.result_note END,
+                        updated_at = NOW()
+                    FROM unnest($1::bigint[], $2::date[]) AS v(id, death_date)
+                    WHERE t.id = v.id
+                      AND t.campaign_id = $5
+                      AND t.deleted_at IS NULL
+                      AND t.cert_status = $6
+                    RETURNING t.id AS task_id, t.name";
+                var ids = toUpdate.Select(c => c.TaskId).ToArray();
+                var deathDates = toUpdate
+                    .Select(c => DateOnly.FromDateTime((c.DeathDate ?? DateTime.Today).Date))
+                    .ToArray();
+                var updateResult = await _db.QueryAsync<ElderlyCertDeceasedCandidate>(updateSql, ct,
+                    ids, deathDates,
+                    ElderlyCertificationConstants.CertStatusDeceased,
+                    "系统自动同步：已退出高龄档案（停发原因：去世）",
+                    campaignId,
+                    ElderlyCertificationConstants.CertStatusPending);
+                if (updateResult.IsFailure)
+                    return Result.Failure<ElderlyCertDeceasedSyncResult>(
+                        updateResult.ErrorCode!, updateResult.Message!);
+                updatedRows = updateResult.Value ?? new List<ElderlyCertDeceasedCandidate>();
+            }
+
+            var updatedIds = updatedRows.Select(r => r.TaskId).ToHashSet();
+            var result = new ElderlyCertDeceasedSyncResult
+            {
+                Matched = candidates.Count,
+                Updated = updatedIds.Count,
+                Skipped = candidates.Count - updatedIds.Count,
+                UpdatedNames = updatedRows
+                    .Select(r => r.Name)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToList(),
+                SkippedNames = candidates
+                    .Where(c => !updatedIds.Contains(c.TaskId))
+                    .Select(c => c.Name)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToList()
+            };
+
+            await tx.CommitAsync(ct);
+            Logger.LogBusiness("高龄年度认证同步已去世人员",
+                ("CampaignId", campaignId),
+                ("Matched", result.Matched),
+                ("Updated", result.Updated),
+                ("Skipped", result.Skipped),
+                ("Operator", operatorName));
+            return Result.Success(result);
+        }
+        catch (Exception ex)
+        {
+            LogException(ex, "SyncDeceasedFromStoppedArchivesAsync");
+            return Result.FromException<ElderlyCertDeceasedSyncResult>(ex);
+        }
+    }
+
     public async Task<Result<PagedResult<ElderlyCertTask>>> GetTasksPagedAsync(
         long campaignId,
         string? keyword,

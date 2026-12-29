@@ -248,3 +248,22 @@ public class ElderlyCertStats
     public decimal CompletionRate => Total > 0 ? Math.Round(Conclusive * 100m / Total, 1) : 0m;
     public string CompletionRateText => $"{CompletionRate:F1}%";
 }
+
+/// <summary>已退出高龄且停发原因为去世的档案 → 当前批次认证任务匹配行（自动同步用）。</summary>
+public class ElderlyCertDeceasedCandidate
+{
+    public long TaskId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string CertStatus { get; set; } = string.Empty;
+    public DateTime? DeathDate { get; set; }
+}
+
+/// <summary>同步已去世人员结果：matched=命中数，updated=实际更新为已去世数，skipped=非待核查状态未改动数。</summary>
+public class ElderlyCertDeceasedSyncResult
+{
+    public int Matched { get; set; }
+    public int Updated { get; set; }
+    public int Skipped { get; set; }
+    public List<string> UpdatedNames { get; set; } = new();
+    public List<string> SkippedNames { get; set; } = new();
+}
